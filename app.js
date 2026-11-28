@@ -285,7 +285,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v332';
+const APP_VERSION = 'v333';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10715,6 +10715,7 @@ function renderInstMueble(){
     <div id="i-max-wrap"></div>
     <label class="row" style="margin-top:10px;gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" id="i-corredera-ext" style="width:22px;min-height:22px;flex:0 0 22px"> <span>Las cajoneras <strong>del modelo</strong> llevan corredera de extensión <span class="hint" style="margin:0">(los extras se marcan aparte; la Max siempre la lleva)</span></span></label>
     <label class="row" style="margin-top:10px;gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" id="i-puertitas-modelo" style="width:22px;min-height:22px;flex:0 0 22px"> <span>Las cajoneras <strong>del modelo</strong> llevan <strong>puertitas</strong> <span class="hint" style="margin:0">(con sus bisagras y jaladeras; en Max, push)</span></span></label>
+    <label class="row" style="margin:6px 0 0 32px;gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" id="i-puertitas-sinjal" style="width:22px;min-height:22px;flex:0 0 22px" onchange="previewInst()"> <span>Las puertitas (del modelo o de los extras) van <strong>SIN push ni jaladeras</strong> <span class="hint" style="margin:0">(no se descuentan; si después se los ponen, se registran aparte)</span></span></label>
     <label class="row" style="margin-top:10px;gap:10px;font-size:14px;flex-wrap:nowrap;padding:8px 10px;border-radius:10px;border:2px solid #d97706"><input type="checkbox" id="i-sin-tubos" style="width:22px;min-height:22px;flex:0 0 22px"> <span><strong>NO lleva tubos</strong> <span class="hint" style="margin:0">(no se descuentan tubos ni juegos de bridas)</span></span></label>
     <button class="btn small" style="margin-top:10px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="iModoComp=!iModoComp;renderInstMueble()">${iModoComp?'← Elegir de la lista de modelos':'¿No está el modelo? Ármalo mueble por mueble'}</button>
 </div>`}
@@ -10860,10 +10861,14 @@ function previewInst(){
         for(let k=0;k<nCaj;k++) claves.push(maxOn2 ? 'max' : (porCaj===3?'3':(porCaj===5?'5':null))); } }
     if(!claves.length){ alert('Este modelo no tiene cajoneras para ponerles puertitas. Desmarca "llevan puertitas".'); return; }
     const addP = (nombre,cantidad,dim,colorDestino,estado,nota)=>piezasModelo.push({nombre,cantidad,dim,colorDestino,estado,nota:nota||''});
-    claves.forEach(k=>piezasPuertitaCajonera(addP, color, k, k==='max'?'cajonera Max':'cajonera de '+(k||'?')+' cajones'));
-    titulo += ' · cajoneras con puertitas';
+    // v333 (pedido por el usuario): puertitas que salen SIN push/jaladeras (no hay en el módulo) → no se descuentan.
+    const sinJalP = !!(document.getElementById('i-puertitas-sinjal') && document.getElementById('i-puertitas-sinjal').checked);
+    const addP2 = sinJalP ? ((n,...r)=>{ if(/^(Push \(puertita|Jaladera \(puertita)/.test(n)) return; addP(n,...r); }) : addP;
+    claves.forEach(k=>piezasPuertitaCajonera(addP2, color, k, k==='max'?'cajonera Max':'cajonera de '+(k||'?')+' cajones'));
+    titulo += ' · cajoneras con puertitas'+(sinJalP?' (sin push ni jaladeras)':'');
   }
-  const piezasAdic = iAdicionales.flatMap(a=>buildAdicionalPiezas(a.tipo, a.cajones, a.color, !!a.ext, a.conPuerta, a)); // cada extra con su propia corredera
+  let piezasAdic = iAdicionales.flatMap(a=>buildAdicionalPiezas(a.tipo, a.cajones, a.color, !!a.ext, a.conPuerta, a)); // cada extra con su propia corredera
+  if(document.getElementById('i-puertitas-sinjal') && document.getElementById('i-puertitas-sinjal').checked){ const n0 = piezasAdic.length; piezasAdic = piezasAdic.filter(p=>!/^(Push \(puertita|Jaladera \(puertita)/.test(p.nombre)); if(n0!==piezasAdic.length && !/sin push/.test(titulo)) titulo += ' · puertitas sin push ni jaladeras'; }
   const piezas = piezasModelo.concat(piezasAdic);
   const pendientes = piezas.filter(p=>p.estado==='pendiente');
   const consumo = piezasAConsumo(piezas, color);
