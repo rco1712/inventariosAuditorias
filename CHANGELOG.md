@@ -1,0 +1,418 @@
+# CHANGELOG — historial de versiones
+
+Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN — fecha` y en cada renglón qué cambió y por qué.
+Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
+Las versiones anteriores a este archivo se reconstruyeron del historial de git.
+
+## v333 — 2026-11-28
+- puertitas sin push ni jaladeras al capturar instalación
+
+## v332 — 2026-11-28
+- abrir rápido con datos débiles (app shell con 3 s de espera máx., sesión y perfil del celular)
+
+## v331 — 2026-11-27
+- correderas en la auditoría con faltante real (juegos, hembras y machos por mitades; separa juegos al aplicar)
+
+## v330 — 2026-11-27
+- candado en «Antes de contar» para cambios de modelo sin terminar
+
+## v329 — 2026-11-27
+- terminar cambio de modelo sin terminar (instalación vieja seguía descontando) y confirmar con el servidor antes del cambio
+
+## v328 — 2026-11-27
+- el stock de herramienta del módulo funciona como fondo
+
+## v327 — 2026-11-27
+- las capturas repetidas se ven como «Repetida» en Verificar (búsqueda y ya revisadas)
+
+## v326 — 2026-11-27
+- auditoría por pasos, secciones y sin huecos
+
+## v325 — 2026-11-26
+- aplicar auditoría sin perder decisiones ni duplicar movimientos
+
+## v324 — 2026-11-26
+- aplicar toda la auditoría, captura repetida sin regresar material y decisión en el PDF
+
+## v323 — 2026-11-26
+- corregir pieza mal anotada (Dirección) y mejoras del conteo
+
+## v322 — 2026-11-26
+- PDF de la auditoría ordenado: diferencias, hojas completas (verde), herrajes (naranja) y al final el conteo de piezas
+
+## v321 — 2026-11-26
+- «Actualizar lo que debe haber» sin borrar lo contado; borrador de auditoría hasta 3 días
+
+## v320 — 2026-11-26
+- auditoría segura: «Antes de contar» con botones, grupo «Se instala hoy», piezas en negativo como 0 y borrador guardado
+
+## v319 — 2026-11-26
+- el coordinador elige qué apartó en las instalaciones capturadas para otro día
+
+## v318 — 2026-11-26
+- instalaciones para otro día en la auditoría, detalle de material separado y sw.js restaurado
+
+## v317 — 2026-11-26
+- «Antes de contar» en la auditoría: avisa lo pendiente del módulo (aprobaciones, verificar, no salió, apartadas, en camino, diferencias, hoja de corte)
+
+## v316 — 2026-11-26
+- Dirección puede corregir la merma de la hoja de corte ya aprobada
+
+## v315 — 2026-11-26
+- las demás piezas pueden salir de lo que sobró de las hojas para puertas (sin marcar «no cabe»)
+
+## v314 — 2026-11-25
+- entrepaño de zapatera 27 y 30×40 como la misma pieza; Dirección corrige las hojas cortadas de un cierre
+
+## v313 — 2026-11-25
+- hoja de corte con PDF, acceso de Dirección dentro del módulo y aviso para corregir días anteriores
+
+## v312 — 2026-11-25
+- en recapturas se puede quitar la nueva (la vieja queda instalada sin mover nada) y cambiar la decisión si ya se quitó la vieja
+
+## v311 — 2026-11-25
+- 'Se instala hoy' en sistema nuevo, aviso al capturar una casa con algo apartado o no instalado, y quitar la instalación vieja cuando se volvió a capturar
+
+## v310 — 2026-11-25
+- la barra de abajo también respeta el bloqueo del acta / hoja del día
+
+## v309 — 2026-11-25
+- auditoría práctica (armados primero, colores en cuadrícula, ver por pieza, PDF con faltantes al inicio) y conteo que conserva la pieza al cambiar de color
+
+## v308 — 2026-11-25
+- Dirección puede borrar deudas entre módulos (con motivo), sin mover inventario
+
+## v307 — 2026-11-24
+- verificar instalaciones agendadas para hoy o después
+
+## v306 — 2026-11-24
+- piezas encontradas, garantías y mermas de armado en el inventario de piezas
+
+## v305 — 2026-11-23
+- retazo en el complemento del conteo inicial
+
+## v304 — 2026-11-23
+- el conteo inicial deja el módulo exactamente con lo contado
+
+## v303 — 2026-11-23
+- el conteo completo también cuenta retazo y sobrante
+
+## v302 — 2026-11-23
+- garantía con cajonera de espejo, puerta de espejo y puerta de zapatera
+
+## v301 — 2026-11-23
+- el conteo del sistema nuevo arranca el inventario de piezas
+
+## v300 — 2026-11-23
+- PDF del conteo con las entradas del día antes del conteo
+
+## v299 — 2026-11-22
+- conteo y auditoría más prácticos (armados, piezas y hojas en botones)
+
+## v298 — 2026-11-20
+- Auditoría de verificación para Dirección (todo lo que debe haber, ✅/❌, sumar, teórico vs físico, PDF)
+- las actas dicen quién firma (Apodaca Roberto, Escobedo Alexis, Saltillo Alexis)
+- texto: lo apartado va aparte pero está registrado y se cuenta en la auditoría
+- se quita el conteo de 3 al azar (pedido por el usuario)
+- la Hoja del día muestra TODO con su cantidad (también lo que no se movió) y la firma dice que verificó en físico
+- Hoja del día más rápida: lo que no se movió va junto y cada día 3 renglones al azar se cuentan a ciegas
+- la Hoja del día se guarda con su propio nombre (hdia_) para no pisar la hoja de corte del mismo día
+- aviso 'Sistema nuevo activo' antes del conteo (sirve para probar que llegó al teléfono)
+- texto más claro cuando una instalación no salió
+- Dirección ve en Verificar lo que dijo el coordinador (sí salió / no salió)
+- al no instalarse, el coordinador aparta eligiendo qué se queda apartado y qué entra a su inventario
+- Hoja del día dice por renglón con cuánto empezó y qué se movió (entró, cortó, instalaciones, mermas, garantías)
+- Hoja del día cuenta lo capturado (aunque esté pendiente) y pregunta qué instalaciones sí salieron; hoja de corte revisa que las piezas quepan de verdad
+- al guardar el Paso 0 se apaga el modo automático de ese módulo
+- 'Tus pasos de hoy' en el inicio del coordinador (sistema nuevo)
+- 'Regresó completo' con Acta de regreso en el sistema nuevo; piezas de más aceptadas suben al inventario de piezas
+
+## v297 — 2026-11-20
+- el modo automático llega al teléfono del coordinador (copia por módulo que sí puede leer)
+
+## v296 — 2026-11-20
+- botón temporal 'Instalaciones que se mandaron ayer' (modo automático)
+- TEMPORAL botón 'Instalaciones que se mandaron ayer' para el coordinador (modo automático)
+- acta al terminar de aplicar por color, tarjetas de firma arriba del inicio, nombres de PDF sin acentos
+- Hoja del día firmada (bloquea captura) y diferencias para Dirección (aceptar/deuda/recontar)
+- Acta de entrega del conteo, por grupos, firma bloqueante
+- sistema nuevo por módulo; se prende al guardar su Paso 0
+- día de lo separado (Sale / Otro día / Ya no va); separadas fuera de la verificación hasta que salen
+- actas separadas por tipo y PDF de cada una
+- registro de actas firmadas por día
+- Paso 0 antes del conteo y Hoja de material separado firmada
+- cuadro del cajón Emma cuenta como normal; solo el frente Emma 19×54 va aparte
+- cajón Emma rinde igual que el normal (35 y 49 por hoja)
+- piezas propias del cajón Emma (frente 19×54, cuadro 46.4×15 y 33×15)
+- Acta de regreso firmada, herraje por herraje y pieza por pieza
+
+## v295 — 2026-11-19
+- modo automático por módulo
+
+## v294 — 2026-11-19
+- modo automático temporal (todo entra aprobado y el coordinador confirma sus instalaciones)
+
+## v293 — 2026-11-19
+- toma en cuenta transformaciones del sobrante desde el día de la instalación
+- ligar una instalación de puertas con el sobrante del que salió
+
+## v292 — 2026-11-19
+- PDF de piezas por módulo desde Inicio
+- acceso directo a las piezas de cada módulo desde el Inicio de Dirección
+
+## v291 — 2026-11-18
+- las piezas que salen de un sobrante se suman solas al inventario de piezas; explicación de retazo vs sobrante
+
+## v290 — 2026-11-18
+- lo que sobró de las Hojas para PUERTAS se cierra como retazo medido o merma del corte (la aprueba Dirección)
+
+## v289 — 2026-11-18
+- regreso de instalación que no está en la app con destino por material (inventario, sobrantes, merma); también para coordinadores
+
+## v288 — 2026-11-17
+- lo recibido de otro módulo ya no se marca como entrada repetida
+
+## v287 — 2026-11-17
+- las correcciones por mala captura ya no se muestran en la auditoría ni en su PDF
+
+## v286 — 2026-11-17
+- cancelar un envío mandado al módulo equivocado y mandarlo al correcto
+
+## v285 — 2026-11-17
+- Quitar/Agregar también en Una por una y dentro de cada grupo
+- buscador de instalaciones en las últimas 6 semanas, incluidas las de hoy
+
+## v284 — 2026-11-17
+- almacén general — quitar/agregar herramienta igual con historial (no es merma); Taladro atornillador aparte
+
+## v283 — 2026-11-17
+- buscador en Verificar instalaciones con filtro verificadas / sin verificar
+
+## v282 — 2026-11-17
+- clavos en cajitas y corregir cantidad en la ferretería del almacén
+
+## v281 — 2026-11-16
+- aprobar/rechazar desde la lista con detalle, sonido y vibración
+- notificaciones en una sola lista con color por tipo; Entendido igual en todos los aparatos y módulos
+
+## v280 — 2026-11-16
+- el cierre avisa lo pendiente — bloquea si hay instalaciones sin resolver (material o modelo) y avisa las del reporte sin registrar
+
+## v279 — 2026-11-16
+- traspasos simples — un envío por día, recibir contando, una cuenta por módulo, el cierre pide recibir primero, Dirección decide lo que no llegó
+
+## v278 — 2026-11-14
+- verificar instalaciones ordenadas por calle; las del mismo domicilio juntas
+
+## v277 — 2026-11-13
+- entregar herramienta del almacén a una persona (préstamo o se queda con ella)
+
+## v276 — 2026-11-13
+- en módulos REAL cada pieza vale medida + sierra; arranque revalúa la auditoría; candado de orden
+- zóclo 10×52 se queda en 48 por hoja (tabla de corte del usuario, sierra 5 mm); 57×10 en 46
+- zóclos ajustados a lo que cabe en una hoja (10×52: 50; 57×10: 46)
+- hoja de corte en REAL con merma del corte y ajuste del corte a favor
+- la merma del corte se calcula con el rendimiento de las recetas (sin descuentos de más)
+- sistema de piezas en REAL al arrancar desde la auditoría
+- (sistema de piezas, modo práctica): listo para arrancar por módulo desde la auditoría
+
+## v275 — 2026-11-13
+- almacén de herramienta, las iguales juntas con su cantidad
+- (rama aparte): arranque del sistema de piezas desde una auditoría y comparación pieza por pieza
+
+## v274 — 2026-11-13
+- el cierre del turno guarda lo capturado si el coordinador se sale de la app
+- corregir un cierre con conteo ya no pregunta aplicar y conserva las respuestas del sobrante
+- la hoja del cortador sigue sola después del cierre; la merma ya no se captura en la hoja (va en «Salida o merma» como siempre)
+- el inventario de piezas va aparte: la hoja de corte ya no manda mermas ni desperdicio al inventario oficial (la merma de la hoja solo baja piezas)
+- arrancar el inventario de piezas y la hoja de corte desde un cierre con conteo SIN aplicarlo al inventario
+- el sobrante del corte de puertas sale solo de lo apartado para puertas (ya no queda «sin aclarar»)
+- la merma de una instalación que regresó pasa sola al inventario de piezas; la hoja del mismo día del cierre con conteo no se suma
+- numeración (hoja de corte)
+
+## v273 — 2026-11-11
+- sobrante registrado en la app: ¿aún lo tienes? Sí/No (No = ya se convirtió, no se suma); y pueden agregar otro sobrante
+- en el cierre con conteo, armados ya no pregunta herrajes (solo cuentan piezas de melamina y MDF)
+- en el cierre con conteo solo se cuenta el sobrante registrado en la app (con su lista); en armados se avisa que abajo salen colores y herrajes
+- «Mis conteos de piezas» siempre a la mano en el Inicio del coordinador
+- la medida de cada pieza se lee bien (fondo del color de su grupo)
+- ya no dice prueba: Inventario de piezas
+- aviso de hoja de corte faltante (coordinador y Dirección) y retazo tirado como merma pendiente
+- nombre claro del desperdicio del corte en pendientes
+- el desperdicio del corte se manda como merma pendiente (para que el oficial no se infle)
+- textos de Inventario de piezas; Dirección entra a Debe haber
+- la prueba pasa a ser el Inventario de piezas; comparación incluye sobrante y piezas a medida
+- ¿Sobró retazo útil? No / Sí con medida (obligatorio, igual que el papel)
+- solo el retazo medido es retazo; lo demás es desperdicio del corte
+- hoja de corte del cortador capturada por el coordinador
+- la app vieja ya no ve el «Conteo del almacén» cuando se activa el cierre con conteo; Dirección ve quién no ha actualizado
+- numeración (la v272 fue el arreglo de maquinaria)
+
+## v272 — 2026-11-11
+- «🧩 Conteo de piezas» aparte de Auditoría: activar, revisar e inventario de piezas en un solo lugar
+- la prueba de piezas ahora se llama Inventario de piezas
+- aplicar el cierre con conteo por color (aplicar, como base o no aplicar)
+- cierre con conteo de piezas (7 pasos), armados por colores, retazo y sobrante
+- maquinaria: desglose claro de piezas compradas en el PDF (cada pieza en su renglón, IVA aparte)
+- maquinaria: IVA por separado para mano de obra y piezas (y se puede corregir en lo ya guardado)
+
+## v271 — 2026-11-10
+- compensar deudas entre módulos sin mover inventario
+
+## v270 — 2026-11-10
+- lista completa de carros en multas (también los que no deben)
+
+## v269 — 2026-11-10
+- sin plan inventado al importar; plan de descuento explicado
+- pantalla de multas más clara con buscador y PDF compacto explicado
+- pagos editables, recordatorios sin descuento automático y reimportar Excel comparando cambios
+- PDF de multas con cada módulo en su hoja y botón por módulo
+- PDF de multas y adeudos
+- Multas y adeudos de carros (solo Dirección)
+
+## v268 — 2026-11-10
+- Auditoría de Melamina y MDF (solo mueve Melamina y MDF; herrajes y lo demás no se tocan)
+
+## v267 — 2026-11-10
+- Contar por color: eliges color y piezas, armados agrupados sin importar el frente
+
+## v266 — 2026-11-10
+- cambio de modelo guarda el detalle de piezas; la prueba entiende 'a 3 metros', 'sin tubos' y 'con puertitas'
+
+## v265 — 2026-11-10
+- color de la cajonera / paredes y entrepaños en extras, confirmar 'todo del mismo color', descarga sin saltarse documentos y repaso completo
+
+## v264 — 2026-11-09
+- en extras, cajonera completa o solo la cajonera (sin cajones); en Max maleteros y cargadores del color de la cajonera
+- lo Max siempre de un solo color (cajonera, frentes y cajones), en modelos, por muebles, extras y armados
+- Max por pieza (la estructura de la cajonera Max completa = 1 hoja; cajones aparte) y frentes en su propio color
+- cajoneras de 6/8/10 solo dentro de modelos dobles/triples; ya no se capturan solas en extras, por muebles ni armados
+- textos del cajón suelto
+- incluye v263 (paso de retazo en verde)
+- cajón suelto (normal, Emma o Max) como extra en instalaciones
+
+## v263 — 2026-11-07
+- el paso 'Piezas de retazo' se pone en verde cuando se anotaron piezas de retazo
+
+## v262 — 2026-11-07
+- la cuenta 'Solo reportes' no intenta escribir nada (sin cambio pendiente) y no muestra el botón de módulo arriba
+
+## v261 — 2026-11-07
+- rol 'Solo reportes' (solo ve los reportes de instalaciones) + regla para Supabase
+
+## v260 — 2026-11-07
+- el reporte de instalaciones se ve en la app (salida/cierre, un módulo o los 5) y acceso directo para cuentas de solo lectura
+
+## v259 — 2026-11-06
+- prueba más clara: encabezado compacto, 4 pestañas (Capturar, Debe haber, Contar, Cómo va), pasos del día, piezas con día por día; ignora renglón de hoja Max
+- la prueba ignora el renglón 'Melamina (cajonera Max)' (es la hoja del inventario oficial, no una pieza)
+
+## v258 — 2026-11-06
+- prueba con 'Debe haber' por pieza (inició, cortadas, instaladas, otros) con PDF, y conteo rápido diario con armados
+
+## v257 — 2026-11-06
+- en la prueba, una instalación reprogramada cuenta el día original (cuando se cortó); el respaldo incluye prueba y maquinaria
+
+## v256 — 2026-11-06
+- en retazo, elegir si lo que queda sigue como retazo o ya es desperdicio
+
+## v255 — 2026-11-06
+- piezas de retazo de antes de la prueba (se suman sin restar de nada y se muestran aparte)
+- prueba muestra si está guardada o con cambios sin guardar; retazo/desperdicio con ✓ y aviso
+
+## v254 — 2026-11-06
+- Dirección puede anotar un corte de otro día (sale en ese día y en la prueba), con aviso de doble corte
+
+## v253 — 2026-11-05
+- prueba de piezas por secciones desplegables y borrador que no se pierde
+- marcos de puerta en piezas cortadas de la auditoría (tira completa y ya cortado, 11 por hoja)
+
+## v252 — 2026-11-05
+- montacargas, apilador semieléctrico y Almacén general en maquinaria
+- maquinaria con IVA, datos de compra, lo que trae y reportes de piezas faltantes/dañadas
+
+## v251 — 2026-11-05
+- si escriben 100 o más taquetes, la app pregunta cuántas CAJAS son (entradas, pedidos, ferretería, cierre y auditoría)
+- taquetes se cuentan en cajas de 100 (unidad), y la ferretería no los convierte a piezas
+
+## v250 — 2026-11-05
+- en la prueba, los regresos de instalación y lo mandado a sobrantes se llenan solos con las piezas de la instalación
+
+## v249 — 2026-11-04
+- cajón completo Emma (sin jaladera, corredera normal o extensión) en auditoría, garantías, merma de armados y prueba
+
+## v248 — 2026-11-04
+- zóclos 10×52 = 2 por cada mueble (sin contar el de espejo) en los modelos con nombre
+
+## v247 — 2026-11-04
+- totales del reporte ordenados (melamina por color, MDF aparte, completas vs piezas, qué significa)
+- Reporte completo día por día (cómo empezó y cerró el inventario cada día; sin verificar = descontada; regresó al inventario)
+
+## v246 — 2026-11-04
+- reporte completo y revisión de herraje siguen las instalaciones cambiadas; garantías aprobadas por sus movimientos
+- Reporte completo del módulo (instalaciones con calle, regresos, rechazadas, garantías y material hasta la auditoría) con PDF
+
+## v245 — 2026-11-04
+- arregla 'Volver a abrir para corregir' (redondeo al revisar los números) y avisa al tocarlo
+
+## v244 — 2026-11-04
+- volver a abrir una auditoría sin aplicar para corregirla (misma auditoría, mismo teórico)
+
+## v243 — 2026-11-04
+- el aviso de la auditoría ya no cuenta instalaciones sin verificar (ya están descontadas)
+
+## v242 — 2026-11-04
+- el cierre ya no suma entradas/regresos pendientes de aprobación; los muestra aparte
+
+## v241 — 2026-11-04
+- al tocar 'por sincronizar' se ve qué cambio falta y por qué (incluye v240)
+
+## v240 — 2026-11-04
+- Revisión de un herraje muestra lo descontado por instalación, separado en verificadas y pendientes
+
+## v239 — 2026-11-04
+- reporte Revisión de un herraje (desde el stock inicial, instalación por instalación)
+
+## v238 — 2026-11-04
+- reporte de bridas sin descontar por tubos extra (después de la última auditoría)
+
+## v237 — 2026-11-04
+- cada tubo extra descuenta su juego de bridas
+
+## v236 — 2026-11-04
+- Dirección puede recibir un envío de ferretería en nombre del módulo
+
+## v235 — 2026-11-04
+- envíos de ferretería también en Por llegar y en el Inicio de Dirección dentro del módulo
+
+## v234 — 2026-11-03
+- las puertas de hoy no usan la hoja apartada hoy para otro día; el apartado dice qué puertas lo usaron
+
+## v233 — 2026-11-03
+- el aviso de ferretería/herramienta se actualiza cuando llega el envío
+
+## v232 — 2026-11-03
+- Piezas (prueba) sobre v231
+
+## v231 — 2026-11-03
+- Recortar una pieza y merma 'se tiró completa' o 'se aprovechó lo bueno' en la prueba de piezas
+- el resultado solo cuenta lo capturado antes de la hora del conteo final (conteos entre semana)
+- Piezas (prueba) solo para Dirección, interruptor por módulo con PIN y confirmación, y resultado contra el conteo final
+- Zapatera grande (extra y mueble de Lateral/Central), piezas en auditoría
+
+## v230 — 2026-11-03
+- en la corrección de una instalación, Dirección ve qué extras agregó o quitó el coordinador
+- al rechazar una instalación, el coordinador puede decir que se instala hoy u otro día
+
+## v229 — 2026-11-03
+- traspaso ya confirmado deja de salir en camino y no se puede sumar dos veces
+
+## v228 — 2026-10-31
+- entrepaño 52×40 como pieza suelta extra en instalaciones (solo descuenta material)
+
+## v227 — 2026-10-30
+- aviso en Dirección de quién tiene la app sin actualizar
+- puertas con el corte real (marcos y fijo en los sobrantes de las hojas de puertas, sierra de 5 mm)
+
+## v226 — 2026-10-30
+- Dirección (o el módulo que debe) recupera un envío de pago desde la salida que sí se subió
