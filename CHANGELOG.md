@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v335 — 2026-11-30
+- Pedido por Dirección (va a capturar el conteo inicial de Saltillo como auditor): en el Inicio del módulo, Dirección tiene **«🧮 Conteo inicial (lo capturas tú)»**.
+  - Abre el conteo inicial aunque el módulo ya esté en el sistema nuevo. Antes, la pestaña 📋 Auditoría lo mandaba siempre a la auditoría de verificación.
+  - También deja usar el simulador. Variable `_audConteoDir`, función `audConteoDir()`.
+
 ## v334 — 2026-11-30
 - Pedido por Dirección (muchas instalaciones rezagadas y capturadas dos veces en Apodaca): **los muebles ya no se pasan a otro día**.
   - Sin «⏳ Se instala otro día» en Verificar, sin «Se instala hoy / otro día» para el coordinador, sin «Sale / Otro día» en lo apartado y sin captura con fecha futura.

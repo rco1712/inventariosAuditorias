@@ -12,6 +12,7 @@ const $=s=>document.querySelector(s);
 let inicialMap={}, inicialCortadoMap={}, inicialFechaMap={}, movs=[], resetMap={}, auditorias=[], deudas=[], histTab='aud', current='inv', conteoMap={}, pedidos=[], minimosMap={};
 let auditCat=null, auditCapturas={}, auditDesglose={}, auditMelFuera=[]; // auditMelFuera: melaminas que ya no se usan, escritas a mano (solo registro) // desglose de herrajes por lugar {id:{alm,tal,otro}}
 // Piezas cortadas contadas en la auditoría: { 'Blanco': {pared:3, ...}, 'MDF': {fondocajon:10} }
+let _audConteoDir = false; // v335
 let auditPiezas={}, auditPiezaGrupo=null, audTipo='seguimiento', audAuditor='', audPaso=0, audHechas={};
 // Contar a ciegas (confirmado por el usuario): oculta el teórico mientras se cuenta; se puede prender o
 // apagar en cualquier momento. Por default prendido. El resultado siempre muestra teórico vs. físico.
@@ -285,7 +286,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v334';
+const APP_VERSION = 'v335';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -755,7 +756,9 @@ function setView(v){
   if(esSoloReportes() && !(v==='repver' && repSec==='rinstDir')){ repSec = 'rinstDir'; if(!repRiDia) repRiDia = fechaHoyLocal(); v = 'repver'; }
   if(enDirModo() && VISTAS_MODULO.includes(v)) return renderElegirModulo(v); // Dirección: primero ¿de qué módulo?
   // v323: para Dirección, la pestaña 📋 Auditoría abre la auditoría nueva (verificar) en los módulos del sistema nuevo.
-  if(v==='aud' && esAdmin() && typeof sisNuevoMod==='function' && sisNuevoMod(modulo()) && typeof audVAbrir==='function'){ v = 'home'; setTimeout(()=>audVAbrir(), 60); }
+  // v335 (pedido por el usuario): Dirección como auditor también puede hacer el CONTEO INICIAL (y el simulador) en un módulo del sistema nuevo.
+  if(v!=='aud') _audConteoDir = false;
+  if(v==='aud' && esAdmin() && !_audConteoDir && audTipo!=='simulacion' && typeof sisNuevoMod==='function' && sisNuevoMod(modulo()) && typeof audVAbrir==='function'){ v = 'home'; setTimeout(()=>audVAbrir(), 60); }
   current=v;
   if(esSoloLectura() && ['mov','inst','trasp','pend','mas','pzenc','gas'].includes(v)){
     document.querySelectorAll('#nav button[data-v]').forEach(b=>b.classList.toggle('active',b.dataset.v===v));
@@ -9160,6 +9163,11 @@ async function verifCoordCargar(){
 //  🚚 Ya se fue: el material ya no está en el almacén; se verifica después como siempre.
 // Luego se manda la Hoja de material separado al coordinador para que la firme.
 let paso0 = null;
+function audConteoDir(){
+  if(!esAdmin()) return;
+  if(!confirm(`🧮 Conteo inicial de ${modulo()} (lo capturas tú como auditor)\n\nCuentas todo lo que hay: hojas completas, herrajes, piezas cortadas, armados, retazo y piezas a medida.\nAl terminar lo revisas y, si está bien, «✅ Usar como stock inicial»: ${modulo()} queda exactamente con lo contado.\n\n¿Empezar?`)) return;
+  _audConteoDir = true; setAudTipo('conteo'); irA('aud'); window.scrollTo(0,0);
+}
 const sepAbierto = l => !!(l && l.separado && !l.separado.resuelto);
 function paso0Candidatas(todos){
   return (todos||[]).filter(l=>l.estado!=='rechazado' && !l.cambiadaPor && !l.duplicadoAnulado && !(l.cambioDe && l.estado==='pendiente')
@@ -14020,7 +14028,7 @@ async function entrarModulo(n, v){
   } else { renderModBar(); ajustarNavSticky(); }
   if(v==='herr') herrTab = 'inst';
   // v309 (pedido por el usuario): en un módulo con el sistema nuevo, "Hacer auditoría" abre directo la auditoría de verificar.
-  if(v==='aud' && esAdmin() && sisNuevoMod(n)){ setView('home'); window.scrollTo(0,0); return audVAbrir(); }
+  if(v==='aud' && esAdmin() && sisNuevoMod(n) && !_audConteoDir && audTipo!=='simulacion'){ setView('home'); window.scrollTo(0,0); return audVAbrir(); }
   setView(v||'home'); window.scrollTo(0,0);
 }
 function volverDireccion(){ dirModo = true; renderModBar(); ajustarNavSticky(); setView('home'); window.scrollTo(0,0); }
@@ -14233,6 +14241,7 @@ function renderHomeModDir(){
     ${hdDifsHtml(mod)}
     <div class="card" style="padding:12px;border:2px solid #0f172a;cursor:pointer" onclick="audVAbrir()"><div style="font-size:16px;font-weight:900">🔍 Auditoría (verificar)</div><p class="hint" style="margin:2px 0 0">Te sale todo lo que debe haber en ${mod}. Solo verificas ✅ / ❌ y cuentas lo que no cuadre. Al final: teórico vs físico.</p></div>
     ${hcActivo(mod)?`<div class="card" style="padding:12px;border:2px solid #0e7490;cursor:pointer" onclick="hcFecha=null;hcCap=null;pzpD=null;irA('hcorte')"><div style="font-size:16px;font-weight:900">✂️ Hoja de corte (ver, corregir y PDF)</div><p class="hint" style="margin:2px 0 0">Lo que capturó el coordinador de la hoja del cortador, por día. Puedes corregirla y bajar el PDF.</p></div>`:''}
+    <div class="card" style="padding:12px;border:2px solid #b91c1c;cursor:pointer" onclick="audConteoDir()"><div style="font-size:16px;font-weight:900">🧮 Conteo inicial (lo capturas tú)</div><p class="hint" style="margin:2px 0 0">Arranque desde cero de ${mod}: cuentas todo y, al aplicarlo, ${mod} queda exactamente con lo contado. Primero haz el Paso 0.</p></div>
     <div class="card" style="padding:12px;border:2px solid #7c3aed;cursor:pointer" onclick="abrirPaso0()"><div style="font-size:16px;font-weight:900">📌 Paso 0 · antes del conteo</div><p class="hint" style="margin:2px 0 0">Decide qué instalaciones sin verificar quedan separadas, se cuentan o ya se fueron, y manda la Hoja de separado a firmar.</p></div>
     ${cp.length?`<div class="card" style="padding:12px"><div class="pend"><div>✂️ <strong>Corte sin anotar</strong>: ${cp.map(x=>`${fmtNum(x.f.autoCortes)} hoja(s) de ${x.it.nombre.replace('Melamina ','')}`).join(', ')}</div><button class="btn small" onclick="irA('cierre')">Cierre</button></div></div>`:''}
     ${fV.length?`<div class="card" style="padding:12px;border:2px solid #ca8a04;cursor:pointer" onclick="pedSub='camino';irA('ped')"><strong>🚚 Ferretería en camino a ${mod}</strong><p class="hint" style="margin:2px 0 0">${fV.reduce((s,m)=>s+ferPiezas(m),0)} pieza(s). Falta que ${mod} toque "Ya lo recibí". Toca para verlo.</p></div>`:''}
