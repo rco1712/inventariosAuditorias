@@ -4,6 +4,13 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v334 — 2026-11-30
+- Pedido por Dirección (muchas instalaciones rezagadas y capturadas dos veces en Apodaca): **los muebles ya no se pasan a otro día**.
+  - Sin «⏳ Se instala otro día» en Verificar, sin «Se instala hoy / otro día» para el coordinador, sin «Sale / Otro día» en lo apartado y sin captura con fecha futura.
+  - Si un mueble no se instaló, el coordinador solo elige a dónde va el material: inventario, sobrantes o merma. Sale un aviso rojo: si después sí sale, se captura de nuevo y no antes, para no descontar dos veces.
+- **Puertas** sí se pueden reagendar. «Se instala hoy» deja todo apartado. «Otro día» aparta solo las puertas: los herrajes regresan al inventario y se vuelven a descontar en «🚚 Sale». Lleva aviso morado.
+- Guardas en `verifOtroDia`, `verifCoordReprogramar`, `ayerOtro` y `apartGuardar` (función `reagendable(l)`).
+
 ## v333 — 2026-11-28
 - puertitas sin push ni jaladeras al capturar instalación
 

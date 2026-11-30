@@ -285,7 +285,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v333';
+const APP_VERSION = 'v334';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -8706,7 +8706,7 @@ function verifPintar(){
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
         ${btn(l.id,'ok','✅ Se instaló','#16a34a')}${btn(l.id,'parte','🔸 Una parte','#d97706')}
         ${btn(l.id,'no','❌ No se instaló','#dc2626')}${btn(l.id,'modelo','❓ No coincide','#3E5CDE')}
-        <div style="grid-column:1/-1;display:grid">${btn(l.id,'otro','⏳ Se instala otro día','#7c3aed')}</div>
+        ${reagendable(l)?`<div style="grid-column:1/-1;display:grid">${btn(l.id,'otro','⏳ Se instala otro día','#7c3aed')}</div>`:''}
         ${esAdmin()?`<button class="btn small" style="grid-column:1/-1;background:transparent;color:#6b7280;border:1.5px dashed #6b7280;box-shadow:none" onclick="verifRepetida('${l.id}',true)">🗂️ Se capturó dos veces (el material regresa)</button><button class="btn small" style="grid-column:1/-1;background:transparent;color:#6b7280;border:1.5px dashed #6b7280;box-shadow:none" onclick="verifRepetida('${l.id}')">🗂️ Es captura repetida (el material no regresa)</button>`:''}</div>
       ${verifPanel && verifPanel.id===l.id ? verifPanelHtml(l) : ''}</div>`; };
   $('#main').innerHTML = `${esAdmin()?cambiosRotosHtml():''}
@@ -8914,6 +8914,7 @@ async function verifAccion(id, acc){
 // v210 (pedido por el usuario): "⏳ Se instala otro día". No es un rechazo: el material sigue descontado y
 // la instalación cambia su fecha al día elegido; Dirección la vuelve a verificar con el reporte de ese día.
 async function verifOtroDia(id){
+  { const lx = (verifLogs||[]).find(x=>x.id===id) || (instLog||[]).find(x=>x.id===id); if(lx && !reagendable(lx)) return alert('Los muebles ya no se pasan a otro día (v334). Si no se instaló, márcalo ❌ No se instaló y el coordinador decide a dónde va el material.'); }
   const l = verifLog(id); if(!l) return;
   const el = document.getElementById('verif-otro-f'), nueva = el && el.value, hoy = fechaHoyLocal();
   if(!nueva || nueva < hoy) return alert('Elige un día de hoy en adelante.');
@@ -9407,9 +9408,10 @@ function sepHtml(){
     return `<div style="padding:10px;border-radius:12px;border:2px solid ${hoyT?'#7c3aed':'var(--line)'};margin-top:8px;background:var(--card)">
       <strong>${l.descripcion.split(' · ').slice(0,3).join(' · ')}</strong>${calleHtml(l)}
       <div class="hint" style="margin:2px 0 0">${hoyT?'<strong style="color:#7c3aed">📅 Se instala HOY</strong>':'Se instala el '+fCorta(d)}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
-        <button class="btn small" style="margin:0;min-height:44px;padding:2px;background:#16a34a" onclick="sepSaleAbrir('${l.id}')">🚚 Sale</button>
-        <button class="btn small" style="margin:0;min-height:44px;padding:2px;background:#ea580c" onclick="sepOtro='${l.id}';renderHome()">⏳ Otro día</button>
+      ${reagendable(l)?'':`<div style="margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#fee2e2;color:#7f1d1d;border:2px solid #dc2626;font-size:14px;line-height:1.4"><strong>⚠️ Los muebles ya no se pasan a otro día.</strong><br>Si este mueble <strong>sí va a salir</strong>: 1️⃣ primero toca <strong>«❌ Ya no va»</strong> para que el material regrese, 2️⃣ después <strong>captúralo de nuevo</strong> el día que sale.<br><strong>🚫 Si lo capturas sin regresarlo, se descuenta DOS veces.</strong></div>`}
+      <div style="display:grid;grid-template-columns:${reagendable(l)?'1fr 1fr 1fr':'1fr'};gap:6px;margin-top:8px">
+        ${reagendable(l)?`<button class="btn small" style="margin:0;min-height:44px;padding:2px;background:#16a34a" onclick="sepSaleAbrir('${l.id}')">🚚 Sale</button>`:''}
+        ${reagendable(l)?`<button class="btn small" style="margin:0;min-height:44px;padding:2px;background:#ea580c" onclick="sepOtro='${l.id}';renderHome()">⏳ Otro día</button>`:''}
         <button class="btn small" style="margin:0;min-height:44px;padding:2px;background:#dc2626" onclick="sepYaNoVa('${l.id}')">❌ Ya no va</button></div>
       ${sepOtro===l.id?`<div style="display:flex;gap:6px;margin-top:6px"><input type="date" id="sep-f-${l.id}" min="${sumarDiasISO(hoy,1)}" value="${sumarDiasISO(hoy,1)}" style="flex:1;min-width:0;margin:0"><button class="btn small" style="margin:0;background:#ea580c" onclick="sepOtroGuardar('${l.id}')">Guardar</button></div>`:''}</div>`; };
   const nHoy = xs.filter(l=>diaValorInst(l)<=hoy).length;
@@ -9811,9 +9813,9 @@ function ayerPintar(){
         ${typeof verifDetalleHtml==='function'?verifDetalleHtml(l):''}</div></div>
       ${e && !e.pend ? `<div style="margin-top:8px;font-weight:900;color:${e.c}">${e.t}</div>` : `
       <button class="btn" style="width:100%;min-height:50px;margin-top:10px;background:#16a34a" onclick="ayerOk('${l.id}')">✅ Se instal${pl?'aron':'ó'}</button>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+      <div style="display:grid;grid-template-columns:${reagendable(l)?'1fr 1fr':'1fr'};gap:6px;margin-top:6px">
         <button class="btn small" style="margin:0;min-height:50px;padding:4px;background:#ea580c" onclick="ayerRegresa('${l.id}')">↩️ No se instaló:<br>regresa a mi inventario</button>
-        <button class="btn small" style="margin:0;min-height:50px;padding:4px;background:#7c3aed" onclick="ayerV.otro='${l.id}';ayerPintar()">⏳ Se instala<br>otro día</button></div>
+        ${reagendable(l)?`<button class="btn small" style="margin:0;min-height:50px;padding:4px;background:#7c3aed" onclick="ayerV.otro='${l.id}';ayerPintar()">⏳ Se instala<br>otro día</button>`:''}</div>
       ${V.otro===l.id?`<div style="display:flex;gap:6px;margin-top:6px"><input type="date" id="ayer-f" min="${fechaHoyLocal()}" value="${man}" style="flex:1;min-width:0;margin:0"><button class="btn small" style="margin:0;background:#7c3aed" onclick="ayerOtro('${l.id}')">Guardar</button></div><div class="hint" style="margin:4px 0 0">El material se queda apartado. No la vuelvas a capturar.</div>`:''}`}</div>`; };
   ov.innerHTML = `<div style="width:100%;max-width:470px;background:var(--bg);color:var(--ink);border-radius:18px;padding:14px;margin-top:8px">
     <div style="display:flex;justify-content:space-between"><div style="font-size:19px;font-weight:900">🚚 Instalaciones que se mandaron ayer</div><button onclick="ayerV=null;ayerPintar();renderHome()" style="all:unset;cursor:pointer;font-size:22px;color:var(--sub)">✕</button></div>
@@ -9833,7 +9835,7 @@ async function ayerRegresa(id){
     ayerV = null; ayerPintar(); await verifDestino(id, 'inv'); }catch(e){ alert('Error: '+e.message); }
 }
 async function ayerOtro(id){
-  const l = ayerV.ls.find(x=>x.id===id); if(!l) return; const el = document.getElementById('ayer-f'), nueva = el && el.value;
+  const l = ayerV.ls.find(x=>x.id===id); if(!l) return; if(!reagendable(l)) return alert('Los muebles ya no se pasan a otro día.'); const el = document.getElementById('ayer-f'), nueva = el && el.value;
   if(!nueva || nueva<fechaHoyLocal()) return alert('Elige hoy o un día después.');
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), P = l.pospuesta || {};
   try{ try{ await verifAprobarSiPend(l); }catch(e){}
@@ -9873,9 +9875,13 @@ let apartV = null;
 async function apartarAbrir(id, elegir){
   await cargarInstLog(); const l = (instLog||[]).find(x=>x.id===id); if(!l) return;
   if(regresoDeInstalacion(id)) return alert('Esta instalación ya se regresó al inventario.');
-  apartV = {l, items:{}, fecha:elegir?diaValorInst(l):verifManana(), elegir:!!elegir}; apartPintar();
+  apartV = {l, items:{}, fecha:elegir?diaValorInst(l):verifManana(), elegir:!!elegir};
+  // v334 (pedido por el usuario): en puertas apartadas para otro día solo se apartan las puertas; los herrajes regresan
+  // al inventario y se vuelven a descontar en «🚚 Sale».
+  if(reagendable(l)) paso0Cons(l).forEach(c=>{ if(!esHojaId(c.itemId)) apartV.items[c.itemId] = 'cuenta'; });
+  apartPintar();
 }
-function apartToggle(itemId){ const m = apartV.items; if(m[itemId]==='cuenta') delete m[itemId]; else m[itemId] = 'cuenta'; apartPintar(); }
+function apartToggle(itemId){ if(apartV && reagendable(apartV.l) && !esHojaId(itemId)) return alert('🚪 En puertas los herrajes siempre regresan a tu inventario. Se vuelven a descontar el día que toques 🚚 Sale.'); const m = apartV.items; if(m[itemId]==='cuenta') delete m[itemId]; else m[itemId] = 'cuenta'; apartPintar(); }
 function apartHerrajes(){ paso0Cons(apartV.l).forEach(c=>{ if(!esHojaId(c.itemId)) apartV.items[c.itemId] = 'cuenta'; }); apartPintar(); }
 function apartPintar(){
   let ov = document.getElementById('apart-ov'); const V = apartV;
@@ -9889,12 +9895,13 @@ function apartPintar(){
     ${V.elegir?`<div class="hint" style="margin:6px 0 0">Se instala el <strong>${fCorta(V.fecha)}</strong></div>`:`<label class="hint" style="display:block;margin-top:10px">¿Qué día se instala?</label><input type="date" min="${verifManana()}" value="${V.fecha}" onchange="apartV.fecha=this.value" style="margin:2px 0 0">`}
     <div class="hint" style="margin:10px 0 4px">Toca cada renglón: <strong style="color:#7c3aed">📌 apartado</strong> (se queda para esta instalación) o <strong style="color:#16a34a">📦 a mi inventario</strong>.</div>
     ${cons.map(c=>{ const k = V.items[c.itemId]==='cuenta', pz = esHojaId(c.itemId) ? paso0PzTxt(l, c.itemId) : ''; return `<div onclick="apartToggle('${c.itemId}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:8px 10px;margin-top:4px;border-radius:10px;border:1.5px solid ${k?'#16a34a':'#7c3aed'};background:${k?'rgba(22,163,74,.08)':'rgba(124,58,237,.08)'}"><span>${nom(c.itemId)} <span class="hint" style="margin:0">${fmtNum(c.cantidad)} ${un(c.itemId)}</span>${pz?`<span class="hint" style="display:block;margin:0">${pz}</span>`:''}</span><strong style="color:${k?'#16a34a':'#7c3aed'};white-space:nowrap">${k?'📦 a inventario':'📌 apartado'}</strong></div>`; }).join('')}
-    <button class="btn small" style="margin-top:6px;background:transparent;color:#16a34a;border:1px solid var(--line);box-shadow:none" onclick="apartHerrajes()">🔩 Los herrajes a mi inventario, aparto solo la melamina</button>
+    ${reagendable(l)?`<div style="margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#ede9fe;color:#3b0764;border:2px solid #7c3aed;font-size:14px;line-height:1.4"><strong>🚪 Solo se apartan las puertas.</strong> Los herrajes regresan a tu inventario y se vuelven a descontar solos el día que toques <strong>🚚 Sale</strong>.</div>`:`<button class="btn small" style="margin-top:6px;background:transparent;color:#16a34a;border:1px solid var(--line);box-shadow:none" onclick="apartHerrajes()">🔩 Los herrajes a mi inventario, aparto solo la melamina</button>`}
     <button class="btn" style="width:100%;min-height:52px;margin-top:12px;background:linear-gradient(135deg,#7c3aed,#5b21b6)" onclick="apartGuardar()">📌 ${V.elegir?'Guardar':'Apartar'}${nCu?` (${nCu} a mi inventario)`:''}</button>
     <p class="hint" style="margin:6px 0 0">Lo apartado va aparte, pero sigue registrado y se cuenta en la auditoría. Ese día le das 🚚 Sale en «Material separado».</p></div>`;
 }
 async function apartGuardar(){
   const V = apartV; if(!V) return; const l = V.l, nueva = V.fecha, hoy = fechaHoyLocal();
+  if(!V.elegir && !reagendable(l)) return alert('Los muebles ya no se pasan a otro día. Elige a dónde va el material: inventario, sobrantes o merma.'); // v334
   if(!V.elegir && (!nueva || nueva<=hoy)) return alert('Elige un día de mañana en adelante.');
   if(V.elegir && l.separado) return alert('Esta ya tiene su material separado.');
   const cons = paso0Cons(l), quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), loteId = cryptoId(), cuenta = {};
@@ -10391,6 +10398,7 @@ function verifCoordHtml(){
         txt = (v.intentos?`Dirección marcó <strong>otra vez</strong> que no se instal${pl?'aron':'ó'}. `:`No se instal${pl?'aron':'ó'}. `)+`El material quedó apartado (ya descontado): ¿qué pasa con ${pl?'ellas':'él'}?`;
         if(v.sinCambio) txt = `Dirección verificó que el modelo corregido <strong>tampoco</strong> se instaló. El material sigue apartado: ¿a dónde va?`;
         txt = (v.intentos?`Dirección marcó <strong>otra vez</strong> que no se instal${pl?'aron':'ó'}. `:`No se instal${pl?'aron':'ó'}. `)+`¿Se va a instalar? Elige <strong>hoy</strong> u <strong>otro día</strong> (no se mueve material). Si ya <strong>no</strong> se va a instalar, elige a dónde va cada pieza de <strong>melamina</strong> (los herrajes regresan a tu inventario).`;
+        if(!pl) txt = (v.intentos?`Dirección marcó <strong>otra vez</strong> que no se instaló. `:`No se instaló. `)+`Elige a dónde va cada pieza de <strong>melamina</strong> (los herrajes regresan a tu inventario).`; // v334: los muebles ya no se reagendan
         if(v.sinCambio) txt = `Dirección verificó que el modelo corregido <strong>tampoco</strong> se instaló. Los herrajes regresan solos. ¿A dónde va la melamina?`;
         bt = verifCoordReprogHtml(l) + `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px"><button class="btn small" style="min-height:46px;padding:4px;background:#16a34a" onclick="verifDestino('${l.id}','inv')">📦 A mi inventario</button><button class="btn small" style="min-height:46px;padding:4px;background:#0e8a8a" onclick="verifDestino('${l.id}','sob')">🧩 A Sobrantes</button><button class="btn small" style="min-height:46px;padding:4px;background:#dc2626" onclick="verifDestino('${l.id}','merma')">🗑️ A Merma</button>${v.sinCambio?'':`<button class="btn small" style="min-height:42px;background:#3E5CDE;grid-column:1/-1" onclick="verifCambioTrasNo('${l.id}')">✏️ Sí se instaló, pero otro modelo: corregir y mandar a verificar</button>`}</div>`; }
       else if(v.estado==='no' && v.puertas==='cambio'){ ic='✏️'; txt = 'Corregiste el modelo: Dirección lo va a volver a verificar.'; }
@@ -10424,19 +10432,25 @@ function verifCoordHtml(){
 // cambia su fecha a ese día y Dirección la vuelve a verificar con el reporte de ese día (igual que
 // "⏳ Se instala otro día" de Dirección). Si ya no se va a instalar, sigue eligiendo a dónde va el material.
 let verifCoordOtro = null;
+// v334 (pedido por el usuario: muchas instalaciones rezagadas en Apodaca): solo las PUERTAS se pueden pasar a otro día.
+// Un mueble que no se instaló regresa al inventario y se vuelve a capturar el día que de verdad sale.
+function reagendable(l){ return !!l && l.categoria==='Puerta'; }
 function verifManana(){ const d = new Date(fechaHoyLocal()+'T12:00:00'); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); }
 function verifCoordReprogHtml(l){
   const m = verifManana();
+  const avP = reagendable(l) ? `<div style=\"margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#ede9fe;color:#3b0764;border:2px solid #7c3aed;font-size:14px;line-height:1.4\"><strong>🚪 ¿Qué pasa con el material de las puertas?</strong><br>📅 <strong>Se instala hoy:</strong> todo se queda apartado (puertas y herrajes).<br>⏳ <strong>Otro día:</strong> solo las <strong>puertas</strong> se quedan apartadas; los <strong>herrajes regresan a tu inventario</strong> y se vuelven a descontar solos el día que toques <strong>🚚 Sale</strong>.</div>` : '';
+  if(!reagendable(l)) return `<div style=\"margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#fee2e2;color:#7f1d1d;border:2px solid #dc2626;font-size:14px;line-height:1.4\"><strong>⚠️ Este mueble NO se instaló.</strong><br>1️⃣ Elige abajo a dónde va el material: <strong>inventario, sobrantes o merma</strong>.<br>2️⃣ Si después <strong>sí sale</strong>, captúralo de nuevo ese día.<br><strong>🚫 No lo vuelvas a capturar sin decidir aquí primero:</strong> se descontaría DOS veces.</div>`;
   // v298 (pedido por el usuario): en el sistema nuevo, al apartar elige qué se queda apartado y qué entra a su inventario.
   // v311 (pedido por el usuario): también "Se instala hoy" (no mueve nada, solo pasa la fecha a hoy).
-  if(sisNuevoMod(l.modulo)) return `<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#16a34a" onclick="verifCoordReprogramar('${l.id}','hoy')">📅 Se instala hoy</button><button class="btn" style="width:100%;min-height:50px;margin-top:6px;background:#7c3aed" onclick="apartarAbrir('${l.id}')">📌 Se instala otro día: apartar (eliges qué piezas)</button><div class="hint" style="margin:10px 0 0;font-weight:800">Si ya NO se va a instalar:</div>`;
-  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><button class="btn small" style="min-height:46px;padding:4px;background:#7c3aed" onclick="verifCoordReprogramar('${l.id}','hoy')">📅 Se instala hoy</button><button class="btn small" style="min-height:46px;padding:4px;background:${verifCoordOtro===l.id?'#5b21b6':'#7c3aed'}" onclick="verifCoordOtro=(verifCoordOtro==='${l.id}'?null:'${l.id}');renderHome()">⏳ Se instala otro día</button></div>`
+  if(sisNuevoMod(l.modulo)) return avP + `<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#16a34a" onclick="verifCoordReprogramar('${l.id}','hoy')">📅 Se instala hoy</button><button class="btn" style="width:100%;min-height:50px;margin-top:6px;background:#7c3aed" onclick="apartarAbrir('${l.id}')">📌 Se instala otro día: apartar (eliges qué piezas)</button><div class="hint" style="margin:10px 0 0;font-weight:800">Si ya NO se va a instalar:</div>`;
+  return avP + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><button class="btn small" style="min-height:46px;padding:4px;background:#7c3aed" onclick="verifCoordReprogramar('${l.id}','hoy')">📅 Se instala hoy</button><button class="btn small" style="min-height:46px;padding:4px;background:${verifCoordOtro===l.id?'#5b21b6':'#7c3aed'}" onclick="verifCoordOtro=(verifCoordOtro==='${l.id}'?null:'${l.id}');renderHome()">⏳ Se instala otro día</button></div>`
     + (verifCoordOtro===l.id ? `<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><input type="date" id="vco-f-${l.id}" min="${m}" value="${m}" style="flex:1;min-width:0"><button class="btn small" style="min-height:44px;background:#7c3aed;white-space:nowrap" onclick="verifCoordReprogramar('${l.id}','otro')">Pasar a ese día</button></div>` : '')
     + `<div class="hint" style="margin:10px 0 0;font-weight:800">Si ya NO se va a instalar:</div>`;
 }
 async function verifCoordReprogramar(id, cuando){
   let l = null; try{ const d = await db.collection('instalacionesLog').doc(id).get(); l = d && d.data ? d.data() : null; }catch(e){}
   if(!l || !l.verif || l.verif.estado!=='no' || l.verif.puertas!=='pendiente') return alert('Esta instalación ya se resolvió.');
+  if(!reagendable(l)) return alert('Los muebles ya no se pasan a otro día. Elige a dónde va el material: inventario, sobrantes o merma.'); // v334
   try{ await cargarInstLog(); }catch(e){}
   if(regresoDeInstalacion(id)) return alert('Esta instalación ya se regresó al inventario.');
   const hoy = fechaHoyLocal();
@@ -10736,7 +10750,7 @@ function renderInstMueble(){
   <div class="card">
     <div class="paso">4</div><strong>${reg?'Datos del regreso':'Datos de la instalación'}</strong>
     <div class="grid2" style="margin-top:10px">
-      <div><label class="hint">Fecha</label><input id="i-fecha" type="date" value="${hoyStr}" style="margin-top:4px"></div>
+      <div><label class="hint">Fecha</label><input id="i-fecha" type="date" value="${hoyStr}" max="${fechaHoyLocal()}" style="margin-top:4px"></div>
       <div><label class="hint">${reg?'¿De dónde viene? (opcional)':'Cliente (opcional)'}</label><input id="i-nota" placeholder="${reg?'Cliente o motivo del regreso':'Nombre o referencia'}" style="margin-top:4px"></div>
     </div>
     ${reg?'':calleCampoHtml('i')}
@@ -11492,6 +11506,7 @@ async function confirmarInst(){
   if(!(await verifAvisoRecaptura('Mueble', instPreview.modeloKey||null))) return; // v181
   if(!(await avisoMismoMueble(calle, `${instPreview.modeloNombre} · ${instPreview.color}${instPreview.colorCajonera?(' · Cajonera '+instPreview.colorCajonera):''}`))) return; // v331
   const fechaDia = $('#i-fecha').value || new Date().toISOString().slice(0,10);
+  if(fechaDia > fechaHoyLocal() && !instCambio) return alert('📅 Los muebles se capturan el día que salen a instalar (hoy).\n\nSi sale otro día, captúralo ese día.'); // v334
   const mod = modulo();
   const desc = `${instPreview.modeloNombre} · ${instPreview.color}${instPreview.colorCajonera?(' · Cajonera '+instPreview.colorCajonera):''}`;
   try{
