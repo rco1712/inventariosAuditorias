@@ -80,6 +80,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Sistema nuevo por módulo** (v296+): Paso 0 / conteo inicial → cierre del turno → hoja de corte del cortador →
   hoja del día (conteo diario con firma) → actas firmadas. El conteo inicial deja el módulo exactamente con lo contado (`resets`).
   **Lo anterior al reset ya no afecta** el inventario.
+  Dirección captura el conteo inicial desde «🧮 Conteo inicial (lo capturas tú)» en el Inicio del módulo (`audConteoDir`, v335); la pestaña 📋 Auditoría en módulos del sistema nuevo abre la auditoría de verificación.
 
 ## 5. Flujos importantes y sus reglas
 
