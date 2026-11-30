@@ -19,6 +19,7 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
 ## v331 — 2026-11-27
 - correderas en la auditoría con faltante real (juegos, hembras y machos por mitades; separa juegos al aplicar)
+- (Se subió por error en esta versión; el 30-nov Dirección decidió dejarlo) Al capturar un mueble igual en la misma calle en los últimos 3 días sale el aviso «Ese mueble ya está capturado» (`avisoMismoMueble`). En Verificar se agrega el botón «🗂️ Se capturó dos veces (el material regresa)», que anula los descuentos de la captura repetida.
 
 ## v330 — 2026-11-27
 - candado en «Antes de contar» para cambios de modelo sin terminar

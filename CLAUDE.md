@@ -85,7 +85,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 
 - **Instalaciones.** Se capturan el mismo día, con calle obligatoria, y el material se descuenta al capturar (queda pendiente).
   - Dirección verifica en **🔍 Verificar**: «Se instaló», «No se instaló» (el coordinador decide regreso, apartado o merma),
-    «Se capturó repetida» (`verifRepetida`: el material no regresa), «Se instala otro día».
+    «Se capturó dos veces» (`verifRepetida(id,true)`: anula sus descuentos y el material regresa) o «Es captura repetida» (`verifRepetida(id)`: el material se queda), «Se instala otro día».
   - **Cambio de modelo** (`guardarCambioModelo`):
     - Mueve solo la diferencia.
     - Desde v329 confirma con el servidor si la vieja ya estaba aprobada.
@@ -166,4 +166,4 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - candado de merma (más de 12% y más de 0.75 hoja → registrar en 🧩 Sobrantes o foto);
   - conteo diario aleatorio de 3 piezas.
 - Cosmético: el aviso «Ya estaba aplicada» queda tapado por «✅ Listo».
-- Rama `v331-doble-captura` (aviso al capturar un mueble igual en la misma calle) **descartada** por Dirección.
+- El aviso «Ese mueble ya está capturado» (`avisoMismoMueble` / `calleParecida`) y el botón «🗂️ Se capturó dos veces (el material regresa)» (`verifRepetida(id,true)`) se subieron por error con la v331. El 30-nov Dirección decidió **dejarlos**.
