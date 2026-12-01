@@ -4,6 +4,17 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v340 — 2026-12-01
+- **En el sistema nuevo todo se descuenta por medida.** El celular de Saltillo seguía descontando las instalaciones con la receta
+  (no le llegó la configuración de piezas); los de Apodaca y Escobedo ya iban por medida. Ahora `valPorMedida` también es «sí» en
+  cualquier módulo del sistema nuevo cuando el celular no tiene esa configuración (`valCfgReal` guarda la pregunta de antes).
+- **El ajuste de valuación resta solo lo que falta**: descuenta lo que ya bajaron las instalaciones (y sus regresos, merma o
+  sobrantes) capturadas con la receta después del conteo (`valYaAbsorbido`). Con el respaldo de las 3:30 pm de Saltillo:
+  −14.38 del conteo, +1.78 que ya bajaron 13 instalaciones de hoy. Se recalcula justo antes de aplicar y avisa si el
+  coordinador del módulo no ha actualizado la app.
+- **La configuración de piezas se busca en la nube si no está en el celular** (`hcCfgDe`): al de Saltillo no le llegó, por eso no
+  le salía «Hoja de corte» (donde se anota el retazo y la merma de cada hoja). Si tampoco está en la nube, lo vuelve a intentar al minuto.
+
 ## v339 — 2026-12-01
 - **Conteo inicial por medida (arreglo de raíz).** En el sistema nuevo, el conteo pasaba las piezas a hojas con la **receta**
   si el inventario de piezas todavía no estaba prendido (le pasó a Saltillo el 30-nov: se prendió 2 segundos después de aplicar).

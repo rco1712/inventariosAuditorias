@@ -288,7 +288,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v339';
+const APP_VERSION = 'v340';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -5775,7 +5775,7 @@ async function usarConteoComoInicial(id, a){
   // v339: en el sistema nuevo las piezas de este módulo arrancan de este conteo contando por MEDIDA. Si el conteo se pasó
   // a hojas con la receta (se guardó antes de prender las piezas o antes de la v339), primero se vuelve a valuar por
   // medida; si no, el módulo nace con más cortado del que valen sus piezas (Saltillo, 30-nov: 14.38 hojas de más).
-  if(sisNuevoMod(a.modulo) && !a.valorMedida && !valPorMedida(a.modulo)){
+  if(sisNuevoMod(a.modulo) && !a.valorMedida && !valCfgReal(a.modulo)){
     try{ await audRevaluarMedida(a); }catch(e){ return alert('No se pudo valuar el conteo por medida: '+e.message+'\n\nNo se cambió nada. Intenta otra vez.'); } }
   const res = a.resultados||[];
   const hojas = res.filter(r=>r.teoricoCompletas!==undefined);
@@ -6370,16 +6370,34 @@ async function audRevaluarMedida(a){
 // 983 frentes de cajón = 41 hojas por receta y 33.3 por medida). Dirección lo corrige UNA vez: por color, el cortado
 // cambia la diferencia. No se mueve ninguna pieza ni se cobra nada. Los conteos nuevos ya salen por medida (audValMedida).
 let _valPend = [], _valPendT = 0;
-function valDeltas(a){
-  const v = audHojasPiezas(a, false), m = audHojasPiezas(a, true), out = [];
-  Object.keys(Object.assign({}, v, m)).forEach(id=>{ const it = CATALOGO.find(i=>i.id===id); if(!it || !esHoja(it)) return;
-    const d = fmtNum((m[id]||0) - (v[id]||0)); if(Math.abs(d) >= 0.005) out.push({id, nombre:it.nombre, d}); });
+// v340: lo que ya «se comieron» de la diferencia los movimientos que se capturaron con la receta después del conteo
+// (instalaciones, y sus regresos, merma o sobrantes): cada uno movió el cortado con la receta y las piezas con su medida.
+// Por artículo: + = la diferencia ya bajó eso.
+function valYaAbsorbido(mod, t0, M, L){
+  const logs = new Map((L||[]).filter(l=>l.modulo===mod).map(l=>[l.id, l])), k = {}, out = {};
+  const ratio = (l, id)=>{ const key = l.id+'|'+id; if(k[key]!==undefined) return k[key]; let r = 0, m = 0;
+    (l.piezasMel||[]).forEach(p=>{ if(p.itemId!==id) return; const v = pzValorMedida(p.dim), w = Number(p.w)||0, q = Number(p.q)||0; if(!(v>0) || !(w>0) || !(q>0)) return; r += q*w; m += q*v; });
+    return k[key] = r>0 ? m/r : 1; };
+  (M||[]).forEach(m=>{ if(m.modulo!==mod || (m.fecha||'')<=t0 || !esHojaId(m.itemId) || m.anulado || m.cambioModelo || !cuentaEnInventario(m)) return;
+    let l = null, s = 0;
+    if(m.tipo==='instalacion'){ l = logs.get(m.loteId) || logs.get(m.instalacionId); s = 1; }
+    else if(m.tipo==='devolucion' && m.motivo==='regresoInstalacion'){ l = logs.get(m.instalacionId); s = -1; }
+    else if((m.tipo==='merma' && m.motivo==='regresoMerma') || (m.tipo==='sobrante' && m.motivo==='regresoSobrante')){ l = logs.get(m.instalacionId); s = 1; }
+    if(!l) return; const kk = ratio(l, m.itemId); if(Math.abs(1-kk) < 1e-6) return;
+    out[m.itemId] = (out[m.itemId]||0) + s*(Number(m.cantidad)||0)*(1-kk); });
+  return out;
+}
+function valDeltas(a, ya){
+  const v = audHojasPiezas(a, false), m = audHojasPiezas(a, true), out = []; ya = ya || {};
+  Object.keys(Object.assign({}, v, m, ya)).forEach(id=>{ const it = CATALOGO.find(i=>i.id===id); if(!it || !esHoja(it)) return;
+    const val = (m[id]||0) - (v[id]||0), d = fmtNum(val + (ya[id]||0));
+    if(Math.abs(d) >= 0.005) out.push({id, nombre:it.nombre, d, val:fmtNum(val), ya:fmtNum(ya[id]||0)}); });
   return out.sort((x,y)=>x.d-y.d);
 }
 async function valPendCargar(forzar){
   if(!esAdmin() || (!forzar && Date.now()-_valPendT < 120000)) return;
   _valPendT = Date.now();
-  const out = [];
+  const out = []; let M = null, L = null;
   try{
     const rs = (await db.collection('resets').get()).docs.map(d=>({id:d.id, ...d.data()}));
     for(const r of rs){ const mod = r.modulo || r.id;
@@ -6390,8 +6408,9 @@ async function valPendCargar(forzar){
       if((c.historial||[]).some(h=>h.accion==='on' && h.desde==='auditoria' && (h.en||'') < (r.fecha||''))) continue;
       const da = await db.collection('auditorias').doc(r.porConteo).get(), a = da && da.data && da.data() ? Object.assign({id:r.porConteo}, da.data()) : null;
       if(!a || !a.usadoComoInicial || a.valorMedida || a.ajusteValuacion) continue;
-      const items = valDeltas(a); if(!items.length) continue;
-      out.push({mod, a, items, total:fmtNum(items.reduce((s,x)=>s+x.d,0))});
+      if(!M){ M = (await db.collection('movimientos').get()).docs.map(d=>({id:d.id, ...d.data()})); L = (await db.collection('instalacionesLog').get()).docs.map(d=>({id:d.id, ...d.data()})); }
+      const ya = valYaAbsorbido(mod, r.fecha || a.fecha || '', M, L), items = valDeltas(a, ya); if(!items.length) continue;
+      out.push({mod, a, items, total:fmtNum(items.reduce((s,x)=>s+x.d,0)), val:fmtNum(items.reduce((s,x)=>s+x.val,0)), ya:fmtNum(items.reduce((s,x)=>s+x.ya,0))});
     }
   }catch(e){ console.warn('valuación', e); return; }
   const k = xs => JSON.stringify(xs.map(x=>x.mod+':'+x.total)), antes = k(_valPend); _valPend = out;
@@ -6415,6 +6434,7 @@ function valRender(x){
   let ov = document.getElementById('val-aj');
   if(!ov){ ov = document.createElement('div'); ov.id = 'val-aj'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
   const td = 'text-align:right;white-space:nowrap';
+  const atras = valCoordAtras(x.mod);
   const ids = new Set(x.items.map(r=>r.id)), manual = (movs||[]).filter(m=>m.modulo===x.mod && m.motivo==='correccionDireccion' && ids.has(m.itemId) && Number(m.cortadoDelta) && (m.fecha||'')>(x.a.fecha||''));
   const filas = x.items.map(r=>{ const f = calcFormula(r.id); return `<tr><td>${r.nombre.replace(/^Melamina /,'')}</td><td style="${td}">${fmtNum(f.cortado)}</td><td style="${td};font-weight:900;color:#15803d">${fmtNum(f.cortado + r.d)}</td><td style="${td};color:${r.d<0?'#b91c1c':'#15803d'}">${r.d>0?'+':''}${fmtNum(r.d)}</td></tr>`; }).join('');
   ov.innerHTML = `<div style="width:100%;max-width:480px;background:var(--card);color:var(--ink);border:2px solid #dc2626;border-radius:18px;padding:16px;margin-top:20px">
@@ -6422,13 +6442,22 @@ function valRender(x){
     <p class="hint" style="margin:6px 0 0">Las piezas del conteo inicial del ${fCorta(diaLocal(x.a.fecha))} están bien contadas. Lo que cambia es cuánto valen en hojas: <strong>por su medida</strong>, que es como las descuentan las instalaciones y la hoja de corte. Ej.: de una hoja salen <strong>29.5 frentes de cajón</strong>, no 24.</p>
     <div class="wrap-x"><table style="margin-top:8px"><tr><th>Color</th><th style="${td}">Cortado hoy</th><th style="${td}">Queda</th><th style="${td}">Cambia</th></tr>${filas}
       <tr><td><strong>Total</strong></td><td></td><td></td><td style="${td};font-weight:900;color:#b91c1c">${x.total>0?'+':''}${fmtNum(x.total)}</td></tr></table></div>
+    ${Math.abs(x.ya)>=0.005 ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.12);font-size:13.5px">Del conteo: <strong>${fmtNum(x.val)}</strong> · ya lo bajaron instalaciones capturadas con la receta: <strong>${x.ya>0?'+':''}${fmtNum(x.ya)}</strong> · <strong>falta: ${fmtNum(x.total)}</strong></div>` : ''}
+    ${atras.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:13.5px;font-weight:700">⚠️ ${atras.map(v=>String(v.id||v.email||'').split('@')[0]+' tiene la '+v.version).join(', ')}. Pídele que cierre y abra la app ANTES de aplicar: si no, sus instalaciones siguen descontando con la receta.</div>` : ''}
     ${manual.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:13.5px">⚠️ Después del conteo corregiste a mano el cortado de: <strong>${manual.slice(0,6).map(m=>String(m.itemNombre||'').replace(/^Melamina /,'')+' '+(m.cortadoDelta>0?'+':'')+fmtNum(m.cortadoDelta)).join(', ')}</strong>. Si fue por esto mismo, <strong>no apliques</strong> el ajuste: se restaría dos veces.</div>` : ''}
     <p class="hint" style="margin:8px 0 0">✅ Las hojas completas no cambian · ✅ No se mueve ninguna pieza · ✅ No se le cobra nada a nadie · Queda en el historial como «Ajuste de valuación».</p>
     <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="valAplicar('${x.mod}')">✅ Aplicar ajuste</button></div>`;
 }
+// Coordinadores del módulo con una versión anterior (siguen descontando con la receta hasta que actualicen).
+function valCoordAtras(mod){ return (_dirVers||[]).filter(v=>v.rol==='coordinador' && v.modulo===mod && v.version && numVersion(v.version) < numVersion(APP_VERSION) && (v.fecha||'') > new Date(Date.now()-14*864e5).toISOString()); }
 async function valAplicar(mod){
   if(!esAdmin()) return;
-  const x = _valPend.find(v=>v.mod===mod); if(!x) return;
+  const x0 = _valPend.find(v=>v.mod===mod); if(!x0) return;
+  // Se vuelve a calcular justo antes de aplicar (por si entró otra instalación mientras veías la tabla).
+  await valPendCargar(true); const x = _valPend.find(v=>v.mod===mod); if(!x) return alert('Ya no hay nada que ajustar en '+mod+'.');
+  if(JSON.stringify(x.items.map(r=>[r.id,r.d]))!==JSON.stringify(x0.items.map(r=>[r.id,r.d]))){ valRender(x); return alert('Los números cambiaron (entró algo nuevo en '+mod+'). Revisa la tabla otra vez.'); }
+  const atras = valCoordAtras(mod);
+  if(atras.length && !confirm(`⚠️ ${atras.map(v=>String(v.id||'').split('@')[0]+' tiene la '+v.version).join(', ')}.\n\nSi aplicas antes de que actualice, sus instalaciones van a seguir descontando con la receta y el cortado se vuelve a descuadrar.\n\n¿Aplicar de todos modos?`)) return;
   if(modulo()!==mod) return alert('Entra a '+mod+' para aplicar el ajuste.');
   if(movs.some(m=>m.motivo==='ajusteValuacion' && m.valuacionDe===x.a.id)) return alert('Este ajuste ya se aplicó. Revisa el historial de '+mod+'.');
   if(!confirm(`🔧 Ajuste de valuación de ${mod}\n\n${x.items.map(r=>`• ${r.nombre.replace(/^Melamina /,'')}: ${r.d>0?'+':''}${fmtNum(r.d)}`).join('\n')}\n\nTotal: ${x.total>0?'+':''}${fmtNum(x.total)} hojas de cortado.\n\n¿Aplicar?`)) return;
@@ -6717,7 +6746,7 @@ async function sisNuevoArranquePiezas(id, a){
     const d = await db.collection('piezasPrueba').doc('cfg_'+a.modulo).get(), c = d && d.data ? d.data() : null;
     if(c && c.activo && c.auditoriaId===id) return false;
     // v339: si lo contado se pasó a hojas con la receta, se vuelve a valuar por medida ANTES de arrancar (v276).
-    if(!a.valorMedida && !valPorMedida(a.modulo)){ try{ await audRevaluarMedida(a); }catch(e){ console.warn('valuar por medida', e); } }
+    if(!a.valorMedida && !valCfgReal(a.modulo)){ try{ await audRevaluarMedida(a); }catch(e){ console.warn('valuar por medida', e); } }
     await pzpArrancarDesde(a.modulo, id, 'auditoria');
     _hcCfg[a.modulo] = Object.assign({}, c||{}, {tipo:'cfg', modulo:a.modulo, activo:true, auditoriaId:id, hojaCoord:true, modo:'real'});
     toast('✂️ Las piezas de '+a.modulo+' arrancan desde este conteo.');
@@ -7717,8 +7746,13 @@ let _valMedidaMod = null; // para pruebas / casos donde el módulo no es el actu
 function valPorMedida(mod){
   mod = mod || _valMedidaMod || (typeof modulo==='function' ? modulo() : '');
   if(!mod || typeof hcCfgDe!=='function') return false;
-  const c = hcCfgDe(mod); return !!(c && c.activo && c.modo==='real');
+  const c = hcCfgDe(mod); if(c && c.activo) return c.modo==='real';
+  // v340: en el sistema nuevo se descuenta SIEMPRE por medida, aunque al celular no le haya llegado la configuración de
+  // piezas (le pasó al de Saltillo el 1-dic: seguía descontando con la receta y el cortado se descuadraba).
+  return typeof sisNuevoMod==='function' && sisNuevoMod(mod);
 }
+// ¿El inventario de piezas del módulo ya está prendido en real? (lo que antes respondía valPorMedida)
+function valCfgReal(mod){ const c = typeof hcCfgDe==='function' ? hcCfgDe(mod) : null; return !!(c && c.activo && c.modo==='real'); }
 function pzValorMedida(dim){
   const m = String(dim||'').match(/([\d.]+)\s*×\s*([\d.]+)/); if(!m) return 0;
   const a = Number(m[1]), b = Number(m[2]); if(!(a>0 && b>0)) return 0;
@@ -18647,8 +18681,15 @@ async function pzpElegirMod(m){ pzpMod = m; pzpCap = null; pzpFinalId = null; aw
 // de piezas ('piezasPrueba', doc dia_<módulo>_<fecha>) para que el inventario de piezas la tome. No mueve el
 // inventario oficial (en hojas). v274: nada de la hoja (ni la merma) mueve el inventario oficial.
 let hcFecha = null, hcCap = null, hcColor = null, hcTab = 'mel', hcRF = null, hcRC = null, hcMR = null, hcOtra = null, _hcCfg = {};
+// v340: si la configuración de piezas no está en el celular (al de Saltillo no le llegó: no veía «Hoja de corte» y descontaba con
+// la receta), se busca directo en la nube; si tampoco está, se vuelve a intentar al minuto en vez de darla por apagada todo el día.
+let _hcCfgT = {};
 function hcCfgDe(mod){
-  if(_hcCfg[mod]===undefined){ _hcCfg[mod] = null; db.collection('piezasPrueba').doc('cfg_'+mod).get().then(d=>{ _hcCfg[mod] = d && d.data ? d.data() : false; if(current==='home') renderHome(); }).catch(()=>{ _hcCfg[mod] = false; }); }
+  if(_hcCfg[mod]===false && Date.now()-(_hcCfgT[mod]||0) > 60000) _hcCfg[mod] = undefined;
+  if(_hcCfg[mod]===undefined){ _hcCfg[mod] = null; _hcCfgT[mod] = Date.now();
+    db.collection('piezasPrueba').doc('cfg_'+mod).get().then(async d=>{ let c = d && d.data ? d.data() : null;
+      if(!c && window.buscarRemotos){ try{ const r = await buscarRemotos('piezasPrueba', ['cfg_'+mod]); c = (r && r[0]) || null; }catch(e){} }
+      _hcCfg[mod] = c || false; _hcCfgT[mod] = Date.now(); if(c && current==='home') renderHome(); }).catch(()=>{ _hcCfg[mod] = false; _hcCfgT[mod] = Date.now(); }); }
   return _hcCfg[mod] || null;
 }
 // v273 (pedido por el usuario): asegurar que la hoja de corte se capture TODOS los días con corte. Si un día con corte
