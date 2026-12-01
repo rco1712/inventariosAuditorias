@@ -93,6 +93,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - Si quedó a medias, se detecta con `cambiosRotos()` y Dirección lo termina con `terminarCambioRoto`. Si es aviso falso (dos capturas iguales), «No, está bien» (`cambioRotoNo`). Desde v336 la nueva guarda `cambioOrigen`.
     - Ya no se puede cambiar una instalación verificada ✅ ni una de más de 7 días (`DIAS_CAMBIO_MODELO`).
   - Puertitas sin push o jaladeras: casilla `i-puertitas-sinjal` (v333).
+  - Extras sueltos (v337): «Puertita suelta (de cajonera)» (cada una con 1 bisagra y 1 jaladera; Max 1 push por par) y «Puerta de zapatera suelta» (1.5 bisagras y 1 jaladera).
   - **Reagendar (v334):** solo las **puertas** (`reagendable(l)`). Al apartar una puerta para otro día, solo quedan apartadas
     las puertas; los herrajes regresan al inventario y se descuentan otra vez en «🚚 Sale». Un **mueble** que no se instaló
     nunca se reagenda: el material va a inventario, sobrantes o merma, y se vuelve a capturar el día que sale (no se puede capturar con fecha futura).

@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v337 — 2026-12-01
+- Extras nuevos en la instalación (pedido por Dirección para Apodaca): **Puertita suelta (de cajonera)** (de 3, de 5/Emma o Max;
+  cada puertita cuenta sola, con 1 bisagra y 1 jaladera; Max: 1 push por par) y **Puerta de zapatera suelta** (172×30, con 1.5 bisagras
+  y 1 jaladera, igual que «zapatera con puerta»). Casilla «Lleva sus herrajes» para quitarlos. Solo descuentan material (`EXTRAS_SIN_VALOR`).
+
 ## v336 — 2026-11-30
 - Aviso falso de «Cambio de modelo sin terminar» en Escobedo (Paseo del Gran Parque 100). Había dos capturas iguales: el coordinador cambió la que estaba pendiente y la app tomó como «vieja» la otra, que sí se instaló.
   - La tarjeta ahora muestra cuándo se capturó cada una y si la vieja ya estaba verificada.
