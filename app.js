@@ -100,7 +100,9 @@ const TIPOS_ADICIONAL = {
   repisa: 'Repisa',
   piso_zoclo: 'Piso y zóclo',
   piezas_sueltas: 'Piezas sueltas (tubos, maleteros, cargadores, zóclos, entrepaños)',
-  cajon: 'Cajón suelto' // v264 (pedido por el usuario)
+  cajon: 'Cajón suelto', // v264 (pedido por el usuario)
+  puertita: 'Puertita suelta (de cajonera)', // v337 (pedido por el usuario): cada puertita con su bisagra y su jaladera
+  puerta_zapatera: 'Puerta de zapatera suelta' // v337 (pedido por el usuario): con 1.5 bisagras y 1 jaladera
 };
 // Piso y zóclo (confirmado por el usuario): el coordinador elige cuánto de cada pieza y de qué color.
 const PISO_ZOCLO_PIEZAS = [
@@ -121,7 +123,7 @@ const PIEZAS_SUELTAS = [
   // v228 (pedido por el usuario): entrepaño suelto 52×40 como extra; solo descuenta material.
   {k:'entrepano', t:'Entrepaño 52×40', nombre:'Entrepaño', dim:'52×40 cm'}
 ];
-const EXTRAS_SIN_VALOR = ['piezas_sueltas','cajon']; // v264: el cajón suelto solo descuenta material, no suma valor
+const EXTRAS_SIN_VALOR = ['piezas_sueltas','cajon','puertita','puerta_zapatera']; // v264: el cajón suelto solo descuenta material, no suma valor
 
 // ===== Composición por muebles: en vez de elegir un modelo con nombre, se arma la familia
 // mueble por mueble (entrepañera / cajonera / Emma / espejo / Max), confirmado por el usuario:
@@ -286,7 +288,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v336';
+const APP_VERSION = 'v337';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -7457,6 +7459,24 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
       else add('Juego de corredera', n, '—', '—', 'ok', '1 por cajón');
       if(v!=='emma') add('Jaladera (por cajón)', n, '—', color, 'ok');
     }
+  } else if(tipo==='puertita'){
+    // v337 (pedido por el usuario): puertita suelta. Se cuenta CADA puertita (no el par): una cajonera con 2
+    // puertitas = 2 puertitas + 2 bisagras + 2 jaladeras. La Max lleva push (1 por par). Misma receta que la auditoría.
+    const n = Math.max(1, Number(extra && extra.cantidad)||1), v = (extra && extra.variante) || '5', sp = PUERTITA_CAJONERA[v] || PUERTITA_CAJONERA['5'];
+    add('Puertita de cajonera', n, sp.dim, color, 'ok', 'Puertita suelta ('+(v==='max'?'Max':'de '+v)+')');
+    if(!(extra && extra.sinHerrajes)){
+      add('Bisagra de puertita de cajonera', n, '—', '—', 'ok', '1 bisagra por puertita');
+      if(v==='max') add('Push (puertita Max)', n*0.5, '—', '—', 'ok', '1 push por par de puertitas Max');
+      else add('Jaladera (puertita de cajonera)', n, '—', color, 'ok', '1 jaladera por puertita');
+    }
+  } else if(tipo==='puerta_zapatera'){
+    // v337 (pedido por el usuario): puerta de zapatera suelta (172×30), con los mismos herrajes que «zapatera con puerta».
+    const n = Math.max(1, Number(extra && extra.cantidad)||1);
+    add('Puerta de zapatera', n, '172×30 cm', color, 'ok', 'Puerta de zapatera suelta');
+    if(!(extra && extra.sinHerrajes)){
+      add('Bisagra (zapatera)', n*1.5, '—', '—', 'ok', '1.5 bisagras por puerta de zapatera');
+      add('Jaladera (zapatera)', n, '—', color, 'ok', '1 jaladera por puerta de zapatera');
+    }
   } else if(tipo==='piso_zoclo'){
     (extra && extra.pz || []).forEach(r=>{ const d = PISO_ZOCLO_PIEZAS.find(x=>x.k===r.k); if(d && r.cantidad>0) add(d.nombre, r.cantidad, d.dim, r.color||color, 'ok', 'Piso y zóclo'); });
   } else if(tipo==='repisa'){
@@ -7794,7 +7814,7 @@ function renderAdicBox(prefix){
   if(!box) return;
   const list = prefix==='d' ? dAdicionales : iAdicionales;
   const rows = list.map((a,idx)=>`<tr>
-      <td>${TIPOS_ADICIONAL[a.tipo]}${a.tipo==='cajonera'?(' ('+a.cajones+' cajones)'):''}${/^cajonera(_emma|_max)?$/.test(a.tipo)?(a.sinCajones?' · <strong>sin cajones</strong>':' · completa'):''}${a.tipo==='cajon'?(' · '+({normal:'Normal',emma:'Emma',max:'Max'}[a.variante]||'')+' ×'+a.cantidad+(a.colorCuadro?' · cuadro '+a.colorCuadro:'')):''}${a.tipo==='repisa'?(' ('+a.cantidad+' de '+fmtNum(a.largo)+'×'+fmtNum(a.fondo)+' cm)'):''}${a.tipo==='piezas_sueltas'?'<div class="hint" style="margin:2px 0 0">'+(a.ps||[]).map(r=>{ const d=PIEZAS_SUELTAS.find(x=>x.k===r.k); return r.cantidad+' '+(d?d.t:r.k)+(r.color?' '+r.color:''); }).join('<br>')+'</div>':''}${a.tipo==='piso_zoclo'?'<div class="hint" style="margin:2px 0 0">'+(a.pz||[]).map(r=>{ const d=PISO_ZOCLO_PIEZAS.find(x=>x.k===r.k); return r.cantidad+' '+(d?d.t:r.k)+' '+r.color; }).join('<br>')+'</div>':''}${a.conPuerta?(a.tipo==='zapatera'?' + puerta':' + puertitas'):''}${a.ext?' · corredera de extensión':''}</td>
+      <td>${TIPOS_ADICIONAL[a.tipo]}${a.tipo==='cajonera'?(' ('+a.cajones+' cajones)'):''}${/^cajonera(_emma|_max)?$/.test(a.tipo)?(a.sinCajones?' · <strong>sin cajones</strong>':' · completa'):''}${a.tipo==='cajon'?(' · '+({normal:'Normal',emma:'Emma',max:'Max'}[a.variante]||'')+' ×'+a.cantidad+(a.colorCuadro?' · cuadro '+a.colorCuadro:'')):''}${a.tipo==='puertita'?(' · '+(a.variante==='max'?'Max':'de '+(a.variante||'5'))+' ×'+a.cantidad+(a.sinHerrajes?' · sin herrajes':'')):''}${a.tipo==='puerta_zapatera'?(' ×'+a.cantidad+(a.sinHerrajes?' · sin herrajes':'')):''}${a.tipo==='repisa'?(' ('+a.cantidad+' de '+fmtNum(a.largo)+'×'+fmtNum(a.fondo)+' cm)'):''}${a.tipo==='piezas_sueltas'?'<div class="hint" style="margin:2px 0 0">'+(a.ps||[]).map(r=>{ const d=PIEZAS_SUELTAS.find(x=>x.k===r.k); return r.cantidad+' '+(d?d.t:r.k)+(r.color?' '+r.color:''); }).join('<br>')+'</div>':''}${a.tipo==='piso_zoclo'?'<div class="hint" style="margin:2px 0 0">'+(a.pz||[]).map(r=>{ const d=PISO_ZOCLO_PIEZAS.find(x=>x.k===r.k); return r.cantidad+' '+(d?d.t:r.k)+' '+r.color; }).join('<br>')+'</div>':''}${a.conPuerta?(a.tipo==='zapatera'?' + puerta':' + puertitas'):''}${a.ext?' · corredera de extensión':''}</td>
       <td>${a.tipo==='piso_zoclo'||a.tipo==='piezas_sueltas'?'—':(ADIC_CON_CAJA.includes(a.tipo)?(adicEsCajonera(a.tipo)?'cajonera ':'paredes y entrepaños ')+a.color:a.color)}${a.colorFrente?'<div class="hint" style="margin:0">'+(a.tipo==='zapatera'?'frente (zóclos y puerta): ':'frentes y zóclos: ')+a.colorFrente+'</div>':''}</td>
       <td><button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line)" onclick="quitarAdicional('${prefix}',${idx})">Quitar</button></td>
     </tr>`).join('');
@@ -7845,6 +7865,15 @@ function toggleAdicionalCajones(prefix){
       </div>
       <label class="hint" style="display:block;margin-top:8px">Color del cuadro</label><select id="${prefix}-cj-cuadro" style="margin-top:4px">${MEL_COLORES.map(c=>`<option ${c===base?'selected':''}>${c}</option>`).join('')}</select>
       <label id="${prefix}-cj-extw" class="hint" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="${prefix}-adic-ext" style="width:auto"> Lleva corredera de extensión</label>`;
+  }
+  if(sel.value==='puertita' || sel.value==='puerta_zapatera'){ // v337
+    const pu = sel.value==='puertita';
+    html = `<p class="hint" style="margin-top:8px">El <strong>Color</strong> de arriba es el de la ${pu?'puertita':'puerta'}. Solo descuenta material; no suma valor a la instalación.</p>
+      <div class="grid2" style="margin-top:6px">
+        ${pu?`<div><label class="hint">¿De qué cajonera?</label><select id="${prefix}-pu-var" style="margin-top:4px"><option value="3">Cajonera de 3 (70×27.3)</option><option value="5" selected>Cajonera de 5 o Emma (80×27.3)</option><option value="max">Max (83×30.3)</option></select></div>`:''}
+        <div><label class="hint">¿Cuántas? ${pu?'(cada una, no el par)':''}</label><input type="number" min="1" inputmode="numeric" id="${prefix}-pu-n" value="1" style="margin-top:4px"></div>
+      </div>
+      <label class="hint" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="${prefix}-pu-herr" checked style="width:auto"> Lleva sus herrajes (${pu?'1 bisagra y 1 jaladera por puertita; Max: 1 push por par':'1.5 bisagras y 1 jaladera'})</label>`;
   }
   if(sel.value==='repisa'){
     html = `<div class="grid2" style="margin-top:8px">
@@ -7915,6 +7944,12 @@ function agregarAdicional(prefix){
     if(!(nuevo.cantidad>0)) return alert('Escribe cuántos cajones.');
     nuevo.colorCuadro = (document.getElementById(prefix+'-cj-cuadro')||{}).value || color;
     if(nuevo.variante==='max') delete nuevo.ext;
+  }
+  if(tipo==='puertita' || tipo==='puerta_zapatera'){ // v337
+    nuevo.cantidad = Math.round(Number((document.getElementById(prefix+'-pu-n')||{}).value)||0);
+    if(!(nuevo.cantidad>0)) return alert('Escribe cuántas '+(tipo==='puertita'?'puertitas':'puertas')+'.');
+    if(tipo==='puertita') nuevo.variante = (document.getElementById(prefix+'-pu-var')||{}).value || '5';
+    if(!((document.getElementById(prefix+'-pu-herr')||{}).checked)) nuevo.sinHerrajes = true;
   }
   const cf = document.getElementById(prefix+'-adic-colorfrente');
   if(cf && (String(tipo).startsWith('cajonera') || tipo==='zapatera' || tipo==='zapatera_grande' || String(tipo).startsWith('entrepanera')) && cf.value && cf.value!==color) nuevo.colorFrente = cf.value;
@@ -16120,6 +16155,8 @@ function instCuenta(log, regresadas){
 // Texto de los extras de una instalación (confirmado por el usuario: que se vea qué extra sumó).
 function describirExtra(a){
   if(a.tipo==='cajon') return 'Cajón suelto '+({normal:'normal',emma:'Emma',max:'Max'}[a.variante]||'')+' ×'+(Number(a.cantidad)||1)+' · frente '+a.color+(a.colorCuadro&&a.colorCuadro!==a.color?' · cuadro '+a.colorCuadro:'')+(a.ext?' · extensión':'')+' (no suma)';
+  if(a.tipo==='puertita') return (Number(a.cantidad)||1)+' puertita(s) '+(a.variante==='max'?'Max':'de cajonera de '+(a.variante||'5'))+' · '+a.color+(a.sinHerrajes?' · sin herrajes':'')+' (no suma)';
+  if(a.tipo==='puerta_zapatera') return (Number(a.cantidad)||1)+' puerta(s) de zapatera · '+a.color+(a.sinHerrajes?' · sin herrajes':'')+' (no suma)';
   if(a.tipo==='piezas_sueltas') return 'Piezas sueltas: '+(a.ps||[]).map(r=>{ const d=PIEZAS_SUELTAS.find(x=>x.k===r.k); return r.cantidad+' '+(d?d.t:r.k)+(r.color?' '+r.color:''); }).join(', ')+' (no suma)';
   return (TIPOS_ADICIONAL[a.tipo]||a.tipo).replace(' (cantidad libre)','')
     + (a.tipo==='cajonera'?' de '+a.cajones+' cajones':'')
