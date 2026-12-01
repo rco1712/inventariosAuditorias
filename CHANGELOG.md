@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v338 — 2026-12-01
+- El aviso «⚠️ Este mueble ya está capturado» ya no salta por una instalación que Dirección marcó «No se instaló» y cuyo material
+  ya regresó con el acta (regreso, sobrantes o merma): esa se tiene que volver a capturar. Caso real: Valle del Ródano 102, Apodaca.
+
 ## v337 — 2026-12-01
 - Extras nuevos en la instalación (pedido por Dirección para Apodaca): **Puertita suelta (de cajonera)** (de 3, de 5/Emma o Max;
   cada puertita cuenta sola, con 1 bisagra y 1 jaladera; Max: 1 push por par) y **Puerta de zapatera suelta** (172×30, con 1.5 bisagras

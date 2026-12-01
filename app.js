@@ -288,7 +288,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v337';
+const APP_VERSION = 'v338';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10697,7 +10697,9 @@ function calleParecida(a, b){ const A = calleNorm(a), B = calleNorm(b); if(!A ||
 async function avisoMismoMueble(calle, desc){
   try{ await cargarInstLog(); }catch(e){ return true; }
   const lim = new Date(Date.now()-3*864e5).toISOString(), k = String(desc||'').split(' · ').slice(0,3).join(' · ');
-  const xs = (instLog||[]).filter(l=>l.modulo===modulo() && (l.fecha||'')>lim && l.estado!=='rechazado' && !l.cambiadaPor && !l.registroDuplicado && !l.duplicadoAnulado
+  // v338: no avisa por una que Dirección marcó «No se instaló» y cuyo material ya regresó (acta firmada): esa se captura otra vez.
+  const yaRegreso = l => l.verif && l.verif.estado==='no' && ['regreso','sobrantes','merma'].includes(l.verif.puertas);
+  const xs = (instLog||[]).filter(l=>l.modulo===modulo() && (l.fecha||'')>lim && l.estado!=='rechazado' && !l.cambiadaPor && !l.registroDuplicado && !l.duplicadoAnulado && !yaRegreso(l)
     && String(l.descripcion||'').split(' · ').slice(0,3).join(' · ')===k && calleParecida(l.calle, calle));
   if(!xs.length) return true;
   const h = t => { try{ return new Date(t).toLocaleString('es-MX',{weekday:'short', hour:'numeric', minute:'2-digit'}); }catch(e){ return ''; } };
