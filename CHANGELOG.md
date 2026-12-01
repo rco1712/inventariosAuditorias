@@ -4,6 +4,20 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v339 — 2026-12-01
+- **Conteo inicial por medida (arreglo de raíz).** En el sistema nuevo, el conteo pasaba las piezas a hojas con la **receta**
+  si el inventario de piezas todavía no estaba prendido (le pasó a Saltillo el 30-nov: se prendió 2 segundos después de aplicar).
+  Las instalaciones y la hoja de corte descuentan por **medida**, así que el módulo nacía con más cortado del que valen sus piezas
+  (983 frentes de cajón = 41 hojas por receta y 33.3 por medida; en total 14.38 hojas).
+  - Al guardar un conteo de un módulo del sistema nuevo, las piezas se pasan a hojas por medida (`audValMedida`) y se marca `valorMedida`.
+  - Al usar un conteo como inicial (o arrancar las piezas desde una auditoría) que se valuó con la receta, primero se revalúa
+    por medida (`audRevaluarMedida`, como pedía la v276).
+  - `audHojasPiezas` no reconocía el grupo «Melamina Blanco» de las piezas contadas (`audGrupoColor`).
+- **🔧 Ajuste de valuación del conteo inicial** (una vez, solo Dirección): tarjeta en el Inicio de Dirección cuando un conteo ya
+  aplicado salió con la receta (hoy solo Saltillo; Apodaca y Escobedo ya contaban por medida). Enseña color por color cuánto
+  cambia el cortado y, con PIN, crea ajustes `motivo:'ajusteValuacion'` (`valuacionDe`, sin tocar completas). El inventario de
+  piezas no los toma como material que entra o sale (`pzpEsOtro`). Avisa si ya se corrigió a mano el cortado de esos colores.
+
 ## v338 — 2026-12-01
 - El aviso «⚠️ Este mueble ya está capturado» ya no salta por una instalación que Dirección marcó «No se instaló» y cuyo material
   ya regresó con el acta (regreso, sobrantes o merma): esa se tiene que volver a capturar. Caso real: Valle del Ródano 102, Apodaca.

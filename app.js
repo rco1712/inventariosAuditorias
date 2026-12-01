@@ -288,7 +288,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v338';
+const APP_VERSION = 'v339';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -1551,6 +1551,7 @@ let movTipo='entrada', movLado='completas', movVals={}, movBuscar='';
 const TIPO_LABEL = {entrada:'Entrada', salida:'Salida', instalacion:'Instalación', merma:'Merma', corte:'Corte', ajuste:'Ajuste auditoría', garantia:'Garantía', devolucion:'Regresó de garantía', sobrante:'A sobrantes'};
 function etiquetaTipoMov(m){
   if(m.motivo==='correccionDireccion') return '✏️ Corrección de Dirección';
+  if(m.motivo==='ajusteValuacion') return '🔧 Ajuste de valuación (conteo inicial)';
   if(m.motivo==='cierreCompletasDeMas') return 'Hojas completas de más (cierre)';
   if(m.motivo==='armarJuegos') return 'Armado de juegos';
   if(m.motivo==='autoJuntar') return 'Se juntaron solos (correderas)';
@@ -4973,6 +4974,8 @@ function agregarRetazo(){
   renderAud();
 }
 function quitarRetazo(i){ const r = auditRetazos[i]; if(!r) return; if(!confirm('¿Quitar '+r.cantidad+' × '+retDescribir(r)+'?')) return; auditRetazos.splice(i,1); if(r.sobId && !auditRetazos.some(x=>x.sobId===r.sobId)) delete auditSobResp[r.sobId]; guardarBorradorAud(); renderAud(); }
+// v339: ¿el conteo de este módulo se pasa a hojas por medida? Sí si sus piezas ya cuentan por medida o si está en el sistema nuevo.
+function audValMedida(){ const mod = _valMedidaMod || (typeof modulo==='function' ? modulo() : ''); return valPorMedida(mod) || (!!mod && sisNuevoMod(mod)); }
 function piezasAuditAHojas(){
   const pool = [];
   Object.keys(auditPiezas).forEach(grupo=>{
@@ -4988,8 +4991,12 @@ function piezasAuditAHojas(){
   const porColor = {};
   pool.forEach(p=>{ (porColor[p.colorDestino] = porColor[p.colorDestino]||[]).push(p); });
   const out = {};
+  // v339: en el sistema nuevo las piezas SIEMPRE se pasan a hojas por medida (aunque el inventario de piezas todavía
+  // no esté prendido), porque arrancan de este conteo contando por medida. Antes se usaba la receta y el módulo nacía
+  // con más cortado del que valen sus piezas (Saltillo, 30-nov: 14.38 hojas).
+  const conv = audValMedida() ? piezasAConsumoMedida : piezasAConsumoReceta;
   Object.keys(porColor).forEach(c=>{
-    piezasAConsumo(porColor[c], c).forEach(r=>{ out[r.itemId]=(out[r.itemId]||0)+r.cantidad; });
+    conv(porColor[c], c).forEach(r=>{ out[r.itemId]=(out[r.itemId]||0)+r.cantidad; });
   });
   // v272: retazo, piezas a medida y sobrante a medida, por área
   auditRetazos.forEach(r=>{ if(r.clase==='danada' || retPiezaLista(r)) return; const it = retItemDe(r.color); const h = retHojas(r); if(it && h>0) out[it.id] = (out[it.id]||0) + h; });
@@ -5609,6 +5616,7 @@ async function saveAudit(){
     if(tipo==='conteo') doc.conteoInicial = true;
     if(comp){ doc.complemento = true; doc.totalDiff = 0; }
     if(piezasContadas.length) doc.piezasContadas = piezasContadas;
+    if(audValMedida()) doc.valorMedida = true; // v339: ya se pasó a hojas por medida (no se vuelve a valuar)
     if(auditMelFuera.length) doc.melaminasFuera = auditMelFuera.map(x=>({nombre:x.nombre, hojas:Number(x.hojas)||0}));
     if(auditArmados.length) doc.armadosContados = auditArmados.map(a=>({descripcion:describirArmado(a), cantidad:a.cantidad, ...a}));
     const bc = melA ? [] : balanceCorrederas();
@@ -5764,6 +5772,11 @@ async function usarConteoComoInicialUI(id){ const a = auditorias.find(x=>x.id===
 async function usarConteoComoInicial(id, a){
   if(!esAdmin()) return alert('Solo Dirección puede usar un conteo como stock inicial.');
   if(a.aplicada) return alert('Este conteo ya se usó.');
+  // v339: en el sistema nuevo las piezas de este módulo arrancan de este conteo contando por MEDIDA. Si el conteo se pasó
+  // a hojas con la receta (se guardó antes de prender las piezas o antes de la v339), primero se vuelve a valuar por
+  // medida; si no, el módulo nace con más cortado del que valen sus piezas (Saltillo, 30-nov: 14.38 hojas de más).
+  if(sisNuevoMod(a.modulo) && !a.valorMedida && !valPorMedida(a.modulo)){
+    try{ await audRevaluarMedida(a); }catch(e){ return alert('No se pudo valuar el conteo por medida: '+e.message+'\n\nNo se cambió nada. Intenta otra vez.'); } }
   const res = a.resultados||[];
   const hojas = res.filter(r=>r.teoricoCompletas!==undefined);
   const tc = hojas.reduce((s,r)=>s+(Number(r.fisicoCompletas)||0),0), tk = hojas.reduce((s,r)=>s+(Number(r.fisicoCortado)||0),0);
@@ -6328,10 +6341,12 @@ function audPiezasHtml(a){
 }
 // v276: hojas que vale lo contado en una auditoría (piezas, armados, piezas de la lista en retazo), con la receta o
 // con medida + sierra. El retazo medido y lo demás por área no cambian entre las dos formas.
+// v339: las piezas contadas se guardan con grupo «Melamina Blanco» (o «MDF»); la receta espera solo el color («Blanco»).
+function audGrupoColor(g){ g = String(g||''); return g===AUD_GRUPO_MDF ? g : g.replace(/^Melamina /,''); }
 function audHojasPiezas(a, porMedida){
   const conv = porMedida ? piezasAConsumoMedida : piezasAConsumoReceta, pool = [];
   (a.piezasContadas||[]).forEach(pc=>{ const P = piezaAuditDeLabel(pc.pieza, pc.dim); if(!P) return;
-    pool.push({nombre:P.nombre, cantidad:Number(pc.cantidad)||0, dim:P.dim, colorDestino:pc.grupo, estado:'ok'}); });
+    pool.push({nombre:P.nombre, cantidad:Number(pc.cantidad)||0, dim:P.dim, colorDestino:audGrupoColor(pc.grupo), estado:'ok'}); });
   (a.armadosContados||[]).forEach(x=>{ try{ piezasDeArmado(x).forEach(p=>pool.push(p)); }catch(e){} });
   (a.retazos||[]).forEach(r=>{ if(r.clase==='danada') return; const P = retPiezaLista(r); if(!P) return;
     pool.push({nombre:P.nombre, cantidad:Number(r.cantidad)||0, dim:P.dim, colorDestino:P.tipo==='mdf' ? AUD_GRUPO_MDF : r.color, estado:'ok'}); });
@@ -6348,6 +6363,86 @@ async function audRevaluarMedida(a){
     x.fisico = fmtNum(Number(r.fisico)+d); x.diff = fmtNum(Number(r.diff)+d); if(r.hojasEnPiezas!==undefined) x.hojasEnPiezas = fmtNum(Number(r.hojasEnPiezas)+d); x.ajusteMedida = d; return x; });
   await db.collection('auditorias').doc(a.id).update({resultados:res, valorMedida:true, resultadosReceta:a.resultados||[]});
   Object.assign(a, {resultados:res, valorMedida:true});
+}
+// ===== v339 · Ajuste de valuación del conteo inicial (pedido por el usuario, 1-dic) =====
+// Un conteo inicial del sistema nuevo que se pasó a hojas con la RECETA (antes de la v339) dejó el cortado más alto de lo
+// que valen sus piezas por MEDIDA, que es como las descuentan las instalaciones y la hoja de corte (Saltillo, 30-nov:
+// 983 frentes de cajón = 41 hojas por receta y 33.3 por medida). Dirección lo corrige UNA vez: por color, el cortado
+// cambia la diferencia. No se mueve ninguna pieza ni se cobra nada. Los conteos nuevos ya salen por medida (audValMedida).
+let _valPend = [], _valPendT = 0;
+function valDeltas(a){
+  const v = audHojasPiezas(a, false), m = audHojasPiezas(a, true), out = [];
+  Object.keys(Object.assign({}, v, m)).forEach(id=>{ const it = CATALOGO.find(i=>i.id===id); if(!it || !esHoja(it)) return;
+    const d = fmtNum((m[id]||0) - (v[id]||0)); if(Math.abs(d) >= 0.005) out.push({id, nombre:it.nombre, d}); });
+  return out.sort((x,y)=>x.d-y.d);
+}
+async function valPendCargar(forzar){
+  if(!esAdmin() || (!forzar && Date.now()-_valPendT < 120000)) return;
+  _valPendT = Date.now();
+  const out = [];
+  try{
+    const rs = (await db.collection('resets').get()).docs.map(d=>({id:d.id, ...d.data()}));
+    for(const r of rs){ const mod = r.modulo || r.id;
+      if(!r.porConteo || !sisNuevoMod(mod)) continue;
+      const dc = await db.collection('piezasPrueba').doc('cfg_'+mod).get(), c = dc && dc.data ? dc.data() : null;
+      if(!(c && c.activo && c.modo==='real')) continue;
+      // Si las piezas ya contaban por medida cuando se hizo el conteo, el conteo ya salió por medida: no hay nada que ajustar.
+      if((c.historial||[]).some(h=>h.accion==='on' && h.desde==='auditoria' && (h.en||'') < (r.fecha||''))) continue;
+      const da = await db.collection('auditorias').doc(r.porConteo).get(), a = da && da.data && da.data() ? Object.assign({id:r.porConteo}, da.data()) : null;
+      if(!a || !a.usadoComoInicial || a.valorMedida || a.ajusteValuacion) continue;
+      const items = valDeltas(a); if(!items.length) continue;
+      out.push({mod, a, items, total:fmtNum(items.reduce((s,x)=>s+x.d,0))});
+    }
+  }catch(e){ console.warn('valuación', e); return; }
+  const k = xs => JSON.stringify(xs.map(x=>x.mod+':'+x.total)), antes = k(_valPend); _valPend = out;
+  if(k(out)!==antes && current==='home' && enDirModo()) renderHomeDir();
+}
+function valCardHtml(){
+  if(!esAdmin() || !_valPend.length) return '';
+  return _valPend.map(x=>`<div class="card" style="border:2px solid #dc2626;background:rgba(220,38,38,.07)">
+    <div style="font-size:17px;font-weight:900">🔧 ${x.mod}: falta ajustar el conteo inicial</div>
+    <p class="hint" style="margin:4px 0 0">El conteo del ${fCorta(diaLocal(x.a.fecha))} se pasó a hojas con la receta. Las piezas sí están, pero el cortado quedó <strong>${fmtNum(Math.abs(x.total))} hojas ${x.total<0?'más alto':'más bajo'}</strong> de lo que valen. Si no se ajusta, en la próxima auditoría saldría como ${x.total<0?'faltante':'sobrante'}.</p>
+    <button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#dc2626" onclick="valAbrir('${x.mod}')">🔧 Ver y ajustar</button></div>`).join('');
+}
+async function valAbrir(mod){
+  if(!esAdmin()) return;
+  await valPendCargar(true);
+  const x = _valPend.find(v=>v.mod===mod); if(!x) return alert('Ya no hay nada que ajustar en '+mod+'.');
+  await entrarModulo(mod, 'home');
+  valRender(x);
+}
+function valRender(x){
+  let ov = document.getElementById('val-aj');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'val-aj'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
+  const td = 'text-align:right;white-space:nowrap';
+  const ids = new Set(x.items.map(r=>r.id)), manual = (movs||[]).filter(m=>m.modulo===x.mod && m.motivo==='correccionDireccion' && ids.has(m.itemId) && Number(m.cortadoDelta) && (m.fecha||'')>(x.a.fecha||''));
+  const filas = x.items.map(r=>{ const f = calcFormula(r.id); return `<tr><td>${r.nombre.replace(/^Melamina /,'')}</td><td style="${td}">${fmtNum(f.cortado)}</td><td style="${td};font-weight:900;color:#15803d">${fmtNum(f.cortado + r.d)}</td><td style="${td};color:${r.d<0?'#b91c1c':'#15803d'}">${r.d>0?'+':''}${fmtNum(r.d)}</td></tr>`; }).join('');
+  ov.innerHTML = `<div style="width:100%;max-width:480px;background:var(--card);color:var(--ink);border:2px solid #dc2626;border-radius:18px;padding:16px;margin-top:20px">
+    <div class="row" style="justify-content:space-between"><div style="font-size:18px;font-weight:900">🔧 Ajuste de valuación · ${x.mod}</div><button onclick="document.getElementById('val-aj').remove()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
+    <p class="hint" style="margin:6px 0 0">Las piezas del conteo inicial del ${fCorta(diaLocal(x.a.fecha))} están bien contadas. Lo que cambia es cuánto valen en hojas: <strong>por su medida</strong>, que es como las descuentan las instalaciones y la hoja de corte. Ej.: de una hoja salen <strong>29.5 frentes de cajón</strong>, no 24.</p>
+    <div class="wrap-x"><table style="margin-top:8px"><tr><th>Color</th><th style="${td}">Cortado hoy</th><th style="${td}">Queda</th><th style="${td}">Cambia</th></tr>${filas}
+      <tr><td><strong>Total</strong></td><td></td><td></td><td style="${td};font-weight:900;color:#b91c1c">${x.total>0?'+':''}${fmtNum(x.total)}</td></tr></table></div>
+    ${manual.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:13.5px">⚠️ Después del conteo corregiste a mano el cortado de: <strong>${manual.slice(0,6).map(m=>String(m.itemNombre||'').replace(/^Melamina /,'')+' '+(m.cortadoDelta>0?'+':'')+fmtNum(m.cortadoDelta)).join(', ')}</strong>. Si fue por esto mismo, <strong>no apliques</strong> el ajuste: se restaría dos veces.</div>` : ''}
+    <p class="hint" style="margin:8px 0 0">✅ Las hojas completas no cambian · ✅ No se mueve ninguna pieza · ✅ No se le cobra nada a nadie · Queda en el historial como «Ajuste de valuación».</p>
+    <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="valAplicar('${x.mod}')">✅ Aplicar ajuste</button></div>`;
+}
+async function valAplicar(mod){
+  if(!esAdmin()) return;
+  const x = _valPend.find(v=>v.mod===mod); if(!x) return;
+  if(modulo()!==mod) return alert('Entra a '+mod+' para aplicar el ajuste.');
+  if(movs.some(m=>m.motivo==='ajusteValuacion' && m.valuacionDe===x.a.id)) return alert('Este ajuste ya se aplicó. Revisa el historial de '+mod+'.');
+  if(!confirm(`🔧 Ajuste de valuación de ${mod}\n\n${x.items.map(r=>`• ${r.nombre.replace(/^Melamina /,'')}: ${r.d>0?'+':''}${fmtNum(r.d)}`).join('\n')}\n\nTotal: ${x.total>0?'+':''}${fmtNum(x.total)} hojas de cortado.\n\n¿Aplicar?`)) return;
+  if(!(await pedirPinAdmin('ajustar la valuación del conteo inicial de '+mod))) return;
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', fecha = new Date().toISOString(), loteId = cryptoId(), dia = fCorta(diaLocal(x.a.fecha));
+  try{
+    for(const r of x.items) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:r.id, itemNombre:r.nombre, tipo:'ajuste', motivo:'ajusteValuacion', cantidad:r.d, completasDelta:0, cortadoDelta:r.d,
+      nota:`Ajuste de valuación del conteo inicial del ${dia}: las piezas se valúan por su medida (antes, con la receta)`, fecha, estado:'aprobado', loteId, valuacionDe:x.a.id, creadoPor:quien});
+    await db.collection('auditorias').doc(x.a.id).update({ajusteValuacion:{en:fecha, por:quien, loteId, total:x.total, items:x.items.map(r=>({itemId:r.id, d:r.d}))}});
+  }catch(e){ return alert('Error: '+e.message+'\n\nRevisa el historial de '+mod+' antes de intentar otra vez.'); }
+  _valPend = _valPend.filter(v=>v.mod!==mod); _valPendT = 0;
+  const ov = document.getElementById('val-aj'); if(ov) ov.remove();
+  alert(`✅ Listo. El cortado de ${mod} quedó ajustado (${x.total>0?'+':''}${fmtNum(x.total)} hojas).`);
+  if(current==='home') renderHome();
 }
 async function audPzArrancar(id){
   if(!esAdmin()) return;
@@ -6621,6 +6716,8 @@ async function sisNuevoArranquePiezas(id, a){
     if(!((a.piezasContadas||[]).length || (a.armadosContados||[]).length || (a.resultados||[]).length)) return false;
     const d = await db.collection('piezasPrueba').doc('cfg_'+a.modulo).get(), c = d && d.data ? d.data() : null;
     if(c && c.activo && c.auditoriaId===id) return false;
+    // v339: si lo contado se pasó a hojas con la receta, se vuelve a valuar por medida ANTES de arrancar (v276).
+    if(!a.valorMedida && !valPorMedida(a.modulo)){ try{ await audRevaluarMedida(a); }catch(e){ console.warn('valuar por medida', e); } }
     await pzpArrancarDesde(a.modulo, id, 'auditoria');
     _hcCfg[a.modulo] = Object.assign({}, c||{}, {tipo:'cfg', modulo:a.modulo, activo:true, auditoriaId:id, hojaCoord:true, modo:'real'});
     toast('✂️ Las piezas de '+a.modulo+' arrancan desde este conteo.');
@@ -14152,6 +14249,7 @@ async function cargarPendDir(forzar){
   if(_dirCargando || (!forzar && Date.now()-_dirCargadoT < 3000)) return;
   _dirCargando = true;
   try{
+    try{ await valPendCargar(); }catch(e){}
     try{ await cargarPrestamos(); }catch(e){}
     try{ _dirVers = (await db.collection('versiones').get()).docs.map(d=>({id:d.id,...d.data()})); }catch(e){ _dirVers = []; }
     try{ const hace2 = new Date(Date.now()-2*864e5).toISOString(); _dirSobPu = sobPuertasSinRegistrar((await db.collection('sobrantes').get()).docs.map(d=>({id:d.id,...d.data()}))).filter(x=>(x.fecha||'')<hace2); }catch(e){}
@@ -14256,6 +14354,7 @@ function renderHomeDir(){
   const est = modEstados();
   $('#main').innerHTML = `
     <div class="hello">Hola${nombre?' '+nombre:''} 👋<div class="hint" style="margin:2px 0 0;font-size:14px">Esto es lo que necesita tu atención hoy</div></div>
+    ${valCardHtml()}
     ${pendDirHtml()}
     ${prestFaltDirHtml()}
     ${avisosCardHtml()}
@@ -18175,7 +18274,7 @@ function unaSolaVez(nombre, fn){
  'guardarCierre','guardarMermaArm','guardarMermaPiezas','confirmarSobrante','confirmarTransformacion','guardarPzEnc',
  'guardarTubos','guardarGas','guardarPedido','borrarInstalacionError','aplicarAuditoriaUI','guardarIni',
  'verifRegresa','verifDestino','prestConfirmar','traspConfirmar','verifOtroDia','verifDestGuardar','sobCerrarPuertas','verifPuertasSob','verifPuertasMerma','verifPuertasReinstalar','verifYaRegresado','verifDirReinstalada','verifDirRedecidir','verifEnterado',
- 'dupQuitar','dupIgnorar','verifCambiarFecha','verifCoordReprogramar','herrMeterAjuste','maqGuardar','maqServGuardar','maqBorrar','maqServBorrar','riAgregarTexto','riAgregarTarde','riMandar','riSalida','riTodasSalen','riGuardarMotivo','riCierre','riGuardarEdit','riBorrarDir','riBorrarTodo'
+ 'dupQuitar','dupIgnorar','verifCambiarFecha','verifCoordReprogramar','herrMeterAjuste','maqGuardar','maqServGuardar','maqBorrar','maqServBorrar','riAgregarTexto','riAgregarTarde','riMandar','riSalida','riTodasSalen','riGuardarMotivo','riCierre','riGuardarEdit','riBorrarDir','riBorrarTodo','valAplicar'
 ].forEach(n=>{ try{ const f = window[n]; if(typeof f==='function') window[n] = unaSolaVez(n, f); }catch(e){} });
 // v194: después de dibujar el formulario de instalación, pregunta de qué día es si ayer no se capturó nada.
 ['renderInstMueble','renderInstPuertas'].forEach(n=>{ try{ const f = window[n]; if(typeof f==='function') window[n] = function(...a){ const r = f.apply(this, a); try{ instDiaPintar(n==='renderInstMueble'?'i':'p'); }catch(e){} return r; }; }catch(e){} });
@@ -18232,6 +18331,7 @@ function pzpArmTxt(a){ try{ return describirArmado(a).replace(/ · corredera (no
 // Movimientos oficiales que mueven material CORTADO y que la prueba necesita en piezas (signo: +1 entra, -1 sale).
 function pzpEsOtro(m){
   if(!esHojaId(m.itemId) || !cuentaEnInventario(m)) return 0;
+  if(m.motivo==='ajusteValuacion') return 0; // v339: solo cambia lo que valen las mismas piezas; no entra ni sale ninguna
   if(m.motivo==='hojaCorteDesperdicio' || m.motivo==='hojaCorteRetBasura' || m.motivo==='hojaCorteAjuste') return 0; // v273: el inventario de piezas ya resta ese desperdicio por su cuenta
   if(m.tipo==='garantia' || m.tipo==='sobrante') return -1;
   if(m.tipo==='devolucion') return 1;
