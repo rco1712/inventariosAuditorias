@@ -84,6 +84,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   **Desde v339 el conteo de un módulo del sistema nuevo se pasa a hojas por medida** (`audValMedida`, `valorMedida`), igual que
   descuentan las instalaciones y la hoja de corte; un conteo con receta se revalúa al usarlo (`audRevaluarMedida`). Para los ya
   aplicados con receta (Saltillo, 30-nov) está la tarjeta «🔧 Ajuste de valuación» (`valPendCargar`, `valAplicar`, `motivo:'ajusteValuacion'`).
+  Desde v340 `valPorMedida` es «sí» en todo módulo del sistema nuevo aunque el celular no tenga `cfg_<módulo>` (el de Saltillo
+  descontaba con la receta), y el ajuste resta lo que ya absorbieron los movimientos con receta (`valYaAbsorbido`).
+  Si `cfg_<módulo>` no está en el celular, `hcCfgDe` lo busca en la nube (`buscarRemotos`) y reintenta cada minuto.
 
 ## 5. Flujos importantes y sus reglas
 
