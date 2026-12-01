@@ -81,6 +81,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   hoja del día (conteo diario con firma) → actas firmadas. El conteo inicial deja el módulo exactamente con lo contado (`resets`).
   **Lo anterior al reset ya no afecta** el inventario.
   Dirección captura el conteo inicial desde «🧮 Conteo inicial (lo capturas tú)» en el Inicio del módulo (`audConteoDir`, v335); la pestaña 📋 Auditoría en módulos del sistema nuevo abre la auditoría de verificación.
+  **Desde v339 el conteo de un módulo del sistema nuevo se pasa a hojas por medida** (`audValMedida`, `valorMedida`), igual que
+  descuentan las instalaciones y la hoja de corte; un conteo con receta se revalúa al usarlo (`audRevaluarMedida`). Para los ya
+  aplicados con receta (Saltillo, 30-nov) está la tarjeta «🔧 Ajuste de valuación» (`valPendCargar`, `valAplicar`, `motivo:'ajusteValuacion'`).
 
 ## 5. Flujos importantes y sus reglas
 
