@@ -286,7 +286,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v335';
+const APP_VERSION = 'v336';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -8270,7 +8270,7 @@ async function guardarCambioModelo(n){
       const viejos = movs.filter(m=>m.loteId===L.id);
       for(const x of n.consumo) await mov(CATALOGO.find(i=>i.id===x.itemId), 'instalacion', x.cantidad);
       await apartarSobrante();
-      await db.collection('instalacionesLog').doc(newId).set({modulo:mod, categoria:n.categoria, descripcion:n.desc, nota, fechaDia:L.fechaDia, modeloKey:n.modeloKey, esMax:!!n.esMax, extras:n.extras||0, extrasDetalle:n.extrasDetalle||[], consumo:n.consumo, piezasMel:n.piezasMel||null, fecha, estado, creadoPor, cambioDeDesc:L.descripcion, calle:L.calle||'', correccion, ...verifNuevo});
+      await db.collection('instalacionesLog').doc(newId).set({cambioOrigen:L.id, cambioOrigenBorrado:true, modulo:mod, categoria:n.categoria, descripcion:n.desc, nota, fechaDia:L.fechaDia, modeloKey:n.modeloKey, esMax:!!n.esMax, extras:n.extras||0, extrasDetalle:n.extrasDetalle||[], consumo:n.consumo, piezasMel:n.piezasMel||null, fecha, estado, creadoPor, cambioDeDesc:L.descripcion, calle:L.calle||'', correccion, ...verifNuevo});
       for(const m of viejos) await db.collection('movimientos').doc(m.id).delete();
       await db.collection('instalacionesLog').doc(L.id).delete();
       movs = movs.filter(m=>!viejos.includes(m));
@@ -8623,7 +8623,7 @@ async function verifRepetida(id, regresa){
 let verifMovsAll = [];
 function cambiosRotos(){
   const L = verifLogs || [], nrm = x => String(x||'').toLowerCase().replace(/\s+/g,' ').trim(), out = [];
-  L.forEach(n=>{ const nt = String(n.nota||''); if(!nt.startsWith('Cambio de modelo · antes: ') || n.cambioDe || n.estado==='rechazado' || !nrm(n.calle)) return;
+  L.forEach(n=>{ const nt = String(n.nota||''); if(!nt.startsWith('Cambio de modelo · antes: ') || n.cambioDe || n.cambioOrigen || n.cambioRotoNo || n.estado==='rechazado' || !nrm(n.calle)) return; // v336
     const antes = nt.slice('Cambio de modelo · antes: '.length).split(' · ')[0];
     const olds = L.filter(o=>o.id!==n.id && o.modulo===n.modulo && nrm(o.calle)===nrm(n.calle) && String(o.descripcion||'').split(' · ')[0]===antes && (o.fecha||'')<(n.fecha||'') && o.estado!=='rechazado' && !o.cambiadaPor && !o.duplicadoAnulado && !o.registroDuplicado && (o.fechaDia||'')===(n.fechaDia||''))
       .filter(o=>{ const ms = (verifMovsAll||[]).filter(m=>(m.loteId===o.id || m.instalacionId===o.id) && m.tipo==='instalacion' && !m.anulado && m.estado!=='rechazado');
@@ -8641,7 +8641,16 @@ function cambiosRotosHtml(){
         <div style="font-weight:800">${o.modulo} · 📍 ${o.calle||''}</div>
         <div style="font-size:13.5px;margin-top:4px">❌ Vieja (sigue descontando): <b>${o.descripcion.split(' · ').slice(0,3).join(' · ')}</b><br>✅ Nueva: <b>${n.descripcion.split(' · ').slice(0,3).join(' · ')}</b></div>
         <div class="hint" style="margin:4px 0 0">Regresa al inventario: ${ms.map(m=>fmtNum(m.cantidad)+' '+String(m.itemNombre||'').replace(/^Melamina /,'')).join(' · ')}</div>
-        <button class="btn small" style="width:100%;margin-top:8px;background:#dc2626" onclick="terminarCambioRoto('${o.id}','${n.id}')">🔁 Terminar cambio de modelo</button></div>`; }).join('')}</div>`;
+        <div class="hint" style="margin:6px 0 0">Vieja: capturada ${fHora(o.fecha)}${o.verif&&o.verif.estado==='ok'?' · <b>✅ ya verificada como instalada</b>':''} · Nueva: ${fHora(n.fecha)}</div>
+        <div class="hint" style="margin:4px 0 0;color:#92400e">⚠️ Si en esa calle <b>sí había dos instalaciones iguales</b> (la vieja es otra captura que sí se instaló), toca <b>«No, está bien»</b>.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><button class="btn small" style="margin:0;background:#dc2626" onclick="terminarCambioRoto('${o.id}','${n.id}')">🔁 Terminar cambio</button><button class="btn small" style="margin:0;background:#16a34a" onclick="cambioRotoNo('${n.id}')">✅ No, está bien</button></div></div>`; }).join('')}</div>`;
+}
+function fHora(f){ try{ return new Date(f).toLocaleString('es-MX',{weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}); }catch(e){ return ''; } }
+async function cambioRotoNo(newId){ // v336: falso aviso (había dos capturas iguales y la del cambio ya se había quitado)
+  if(!esAdmin()) return; const n = (verifLogs||[]).find(x=>x.id===newId); if(!n) return;
+  if(!confirm('✅ No es un cambio sin terminar\n\nLas dos instalaciones se quedan como están (no se mueve material). ¿Seguro?')) return;
+  try{ await db.collection('instalacionesLog').doc(newId).update({cambioRotoNo:{por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()}}); n.cambioRotoNo = true; }catch(e){ return alert('Error: '+e.message); }
+  toast('✅ Listo'); verifPintar();
 }
 async function terminarCambioRoto(oldId, newId){
   if(!esAdmin()) return; const o = (verifLogs||[]).find(x=>x.id===oldId), n = (verifLogs||[]).find(x=>x.id===newId); if(!o || !n) return;
