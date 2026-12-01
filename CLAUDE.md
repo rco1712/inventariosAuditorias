@@ -90,7 +90,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Cambio de modelo** (`guardarCambioModelo`):
     - Mueve solo la diferencia.
     - Desde v329 confirma con el servidor si la vieja ya estaba aprobada.
-    - Si quedó a medias, se detecta con `cambiosRotos()` y Dirección lo termina con `terminarCambioRoto`.
+    - Si quedó a medias, se detecta con `cambiosRotos()` y Dirección lo termina con `terminarCambioRoto`. Si es aviso falso (dos capturas iguales), «No, está bien» (`cambioRotoNo`). Desde v336 la nueva guarda `cambioOrigen`.
     - Ya no se puede cambiar una instalación verificada ✅ ni una de más de 7 días (`DIAS_CAMBIO_MODELO`).
   - Puertitas sin push o jaladeras: casilla `i-puertitas-sinjal` (v333).
   - **Reagendar (v334):** solo las **puertas** (`reagendable(l)`). Al apartar una puerta para otro día, solo quedan apartadas

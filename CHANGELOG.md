@@ -4,6 +4,12 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v336 — 2026-11-30
+- Aviso falso de «Cambio de modelo sin terminar» en Escobedo (Paseo del Gran Parque 100). Había dos capturas iguales: el coordinador cambió la que estaba pendiente y la app tomó como «vieja» la otra, que sí se instaló.
+  - La tarjeta ahora muestra cuándo se capturó cada una y si la vieja ya estaba verificada.
+  - Nuevo botón **«✅ No, está bien»** (`cambioRotoNo`) que quita el aviso sin mover material.
+  - Desde ahora, el cambio de una instalación pendiente guarda `cambioOrigen`, para que no vuelva a salir este aviso falso.
+
 ## v335 — 2026-11-30
 - Pedido por Dirección (va a capturar el conteo inicial de Saltillo como auditor): en el Inicio del módulo, Dirección tiene **«🧮 Conteo inicial (lo capturas tú)»**.
   - Abre el conteo inicial aunque el módulo ya esté en el sistema nuevo. Antes, la pestaña 📋 Auditoría lo mandaba siempre a la auditoría de verificación.
