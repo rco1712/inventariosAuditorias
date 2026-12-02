@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v343';
+const APP_VERSION = 'v344';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -867,7 +867,7 @@ function invCorrRender(){
   if(it){ const f = calcFormula(it.id), h = esHoja(it);
     cuerpo = `<div style="margin-top:12px;padding:12px;border-radius:14px;background:rgba(217,119,6,.12)"><div style="font-size:16px;font-weight:900;color:#f59e0b">${it.nombre}</div><div class="hint" style="margin:0">${it.cat} · ${it.unidad}</div>
       ${h ? `<div class="hint" style="margin:10px 0 4px;font-weight:800">La app dice que hay</div><div style="display:flex;gap:6px">${caja('Completas', fmtNum(f.completas))}${caja('Cortado', fmtNum(f.cortado))}${caja('Total', fmtNum(f.final), true)}</div>
-          <div class="hint" style="margin:10px 0 4px;font-weight:800">Lo correcto</div><div style="display:flex;gap:6px"><input id="inv-corr-c" type="number" min="0" inputmode="decimal" value="${fmtNum(f.completas)}" placeholder="Completas" style="margin:0;text-align:center;font-size:18px;font-weight:900"><input id="inv-corr-k" type="number" min="0" inputmode="decimal" value="${fmtNum(f.cortado)}" placeholder="Cortado" style="margin:0;text-align:center;font-size:18px;font-weight:900"></div><div class="hint" style="margin:2px 0 0">Hojas completas · material cortado (en hojas)</div>`
+          <div class="hint" style="margin:10px 0 4px;font-weight:800">Lo correcto</div><div style="display:flex;gap:6px"><input id="inv-corr-c" type="number" min="0" inputmode="decimal" value="${fmtNum(f.completas)}" placeholder="Completas" style="margin:0;text-align:center;font-size:18px;font-weight:900"><input id="inv-corr-k" type="number" min="0" inputmode="decimal" value="${fmtNum(f.cortado)}" placeholder="Cortado" style="margin:0;text-align:center;font-size:18px;font-weight:900${sisNuevoMod()?';opacity:.45':''}" ${sisNuevoMod()?'disabled':''}></div><div class="hint" style="margin:2px 0 0">Hojas completas · material cortado (en hojas)</div>${sisNuevoMod() ? `<div style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(124,58,237,.12);border:1px solid #7c3aed;font-size:14px"><b>✂️ El cortado se corrige con piezas</b>, para que el inventario de piezas y el cortado digan lo mismo.<div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" style="flex:1;margin:0;background:#0e7490" onclick="invCorrCerrar();pzSetModo('enc');irA('pzenc')">🧩 Piezas encontradas (sube)</button><button class="btn small" style="flex:1;margin:0;background:#c0620f" onclick="invCorrCerrar();pzSetModo('merma');irA('pzenc')">✂️ Merma de piezas (baja)</button></div></div>` : ''}`
         : `<div style="display:flex;gap:8px;margin-top:10px;align-items:center">${caja('La app dice', fmtNum(f.final)+' <span style="font-size:12px">'+it.unidad+'</span>', true)}<div style="font-size:22px">➜</div><div style="flex:1;text-align:center"><div class="hint" style="margin:0">Lo correcto</div><input id="inv-corr-v" type="number" min="0" inputmode="decimal" placeholder="?" style="margin:2px 0 0;text-align:center;font-size:22px;font-weight:900"></div></div>`}
       <input id="inv-corr-n" placeholder="¿Por qué? Ej. el coordinador capturó 500 y eran 50" style="margin-top:10px">
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="flex:1;margin:0;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="invCorrGuardar()">✅ Guardar corrección</button><button class="btn small" style="margin:0;background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="invCorr.sel='';invCorrRender()">← Otro</button></div></div>`;
@@ -884,7 +884,7 @@ async function invCorrGuardar(){
   const f = calcFormula(it.id), h = esHoja(it), num = id => { const e = document.getElementById(id); return e && e.value!=='' && !isNaN(Number(e.value)) && Number(e.value)>=0 ? fmtNum(Number(e.value)) : null; };
   const nota = (document.getElementById('inv-corr-n').value||'').trim();
   let dC, dK, txt;
-  if(h){ const c = num('inv-corr-c'), k = num('inv-corr-k'); if(c===null || k===null) return alert('Escribe las hojas completas y el cortado (0 o más).');
+  if(h){ const c = num('inv-corr-c'), k = sisNuevoMod() ? fmtNum(f.cortado) : num('inv-corr-k'); if(c===null || k===null) return alert('Escribe las hojas completas y el cortado (0 o más).'); // v344: en sistema nuevo el cortado solo se corrige con piezas
     dC = fmtNum(c - f.completas); dK = fmtNum(k - f.cortado); txt = `Completas: ${fmtNum(f.completas)} → ${fmtNum(c)}\nCortado: ${fmtNum(f.cortado)} → ${fmtNum(k)}`; }
   else { const v = num('inv-corr-v'); if(v===null) return alert('Escribe cuánto hay de verdad (0 o más).'); dC = fmtNum(v - f.final); dK = 0; txt = `${fmtNum(f.final)} → ${fmtNum(v)} ${it.unidad}`; }
   const tot = fmtNum(dC + dK); if(Math.abs(dC)<0.0005 && Math.abs(dK)<0.0005) return alert('Es lo mismo que ya dice la app.');
@@ -6062,6 +6062,8 @@ async function corregirCorte(id){
   try{ const hist = (m.correcciones||[]).concat([{en:ahora, por:quien, antes:Number(m.cantidad), ahora:v, nota}]);
     await db.collection('movimientos').doc(id).update({cantidad:v, correcciones:hist, nota:(m.nota||'')+` · Corregido por Dirección: ${fmtNum(m.cantidad)} → ${fmtNum(v)} (${nota})`});
     m.cantidad = v; m.correcciones = hist; toast('✏️ Corte corregido'); try{ await loadStock(); }catch(e){} renderMovHist();
+    // v344: con el corte corregido se vuelve a calcular la merma de la hoja de corte de ese día (antes se quedaba sin hacer: Apodaca MDF, 25-nov).
+    try{ if(hcActivo(m.modulo)){ pzpD = null; await hcDesperdicioSync(m.modulo, diaLocal(m.fecha)); } }catch(e){}
   }catch(e){ alert('Error: '+e.message); }
 }
 async function borrarCorte(id){
@@ -6076,6 +6078,7 @@ async function borrarCorte(id){
     movs = movs.filter(x=>x.id!==id);
     toast('🗑️ Corte borrado. Captura el corte correcto en Anotar → Corte del día.');
     renderMovHist();
+    try{ if(hcActivo(m.modulo)){ pzpD = null; await hcDesperdicioSync(m.modulo, diaLocal(m.fecha)); } }catch(e){} // v344
   }catch(e){ alert('Error: '+e.message); }
 }
 
@@ -7024,6 +7027,7 @@ function buildDespiece(fam, cajones, espejos, color, todoColor, maxOn, colorCajo
   const add=(nombre,cantidad,dim,colorDestino,estado,nota)=>piezas.push({nombre,cantidad,dim,colorDestino,estado,nota:nota||''});
   let maxNota = '';
   let mueblesCajonera = 0; // cuántos "muebles" ocupa la cajonera normal (no espejo) — usado también para el fondo de cajonera
+  let mueblesEntrepanera = 0; // v344: cuántos muebles son entrepañera normal (para el color de sus zóclos)
 
   {
     // Base por familia (paredes/maleteros).
@@ -7102,6 +7106,7 @@ function buildDespiece(fam, cajones, espejos, color, todoColor, maxOn, colorCajo
           ? 'Asumido igual que Lateral (1 mueble = 1 entrepañera); no confirmado explícitamente para Central'
           : numMuebles+' mueble(s) = entrepañera(s) = '+(numMuebles*5)+' entrepaños (confirmado por el usuario)';
         add('Entrepaño', numMuebles*5, '52×40 cm', estructuraColor, 'ok', notaBase);
+        mueblesEntrepanera = numMuebles;
       }
     } else if(cajones>0 && MUEBLES_CAJONERA[cajones]===undefined){
       add('Entrepaño','Pendiente','—','—','pendiente','La cantidad de entrepaños/muebles que ocupa la cajonera de '+cajones+' cajones no está confirmada; no se inventa');
@@ -7123,7 +7128,7 @@ function buildDespiece(fam, cajones, espejos, color, todoColor, maxOn, colorCajo
         else if(espejos>0) add('Entrepaño', espejos*5, '52×40 cm', colorCaj, 'ok', espejos+' espejo(s) = '+espejos+' mueble(s) tipo "cajonera de espejo" (5 entrepaños cada uno, confirmado por el usuario)');
         if(restantes>0){
           if(maxOn) piezasEntrepaneraMax(add, color, restantes);
-          else add('Entrepaño', restantes*5, '52×40 cm', estructuraColor, 'ok', restantes+' mueble(s) restante(s) = entrepañera(s) (confirmado: los muebles no usados por cajonera/espejo son entrepañeras)');
+          else { add('Entrepaño', restantes*5, '52×40 cm', estructuraColor, 'ok', restantes+' mueble(s) restante(s) = entrepañera(s) (confirmado: los muebles no usados por cajonera/espejo son entrepañeras)'); mueblesEntrepanera = restantes; }
         }
       }
     }
@@ -7173,9 +7178,14 @@ function buildDespiece(fam, cajones, espejos, color, todoColor, maxOn, colorCajo
   // v248 (confirmado por el usuario): 2 zóclos de 10×52 POR CADA MUEBLE (entrepañera o cajonera);
   // el mueble de espejo lleva sus zóclos especiales en vez de estos. Antes eran 2 fijos por modelo.
   // Los modelos Max NO llevan zóclos de 10×52 (solo sus zóclos Max).
+  // v344 (confirmado por Dirección, 2-dic): la ENTREPAÑERA lleva 1 zóclo del color del frente y 1 del color de la
+  // estructura (si todo es blanco, los 2 blancos). Ej.: Doble 3 Cajones Durango = 2 Durango de la cajonera +
+  // 1 Durango y 1 Blanco de la entrepañera. La cajonera sigue con sus 2 zóclos del color del frente.
   if(!maxOn){
     const nZ = 2 * Math.max(0, (NUM_MUEBLES_FAM[fam]||1) - (Number(espejos)||0));
-    if(nZ>0) add('Zóclo normal',nZ,'10×52 cm',colorZoclo,'ok', '2 por cada mueble (sin contar el de espejo) · color del frente (confirmado por el usuario)');
+    const nZEst = estructuraColor!==colorZoclo ? Math.min(mueblesEntrepanera, nZ/2) : 0;
+    if(nZ-nZEst>0) add('Zóclo normal',nZ-nZEst,'10×52 cm',colorZoclo,'ok', nZEst ? '2 por cajonera y 1 por entrepañera · color del frente (confirmado por Dirección)' : '2 por cada mueble (sin contar el de espejo) · color del frente (confirmado por el usuario)');
+    if(nZEst>0) add('Zóclo normal',nZEst,'10×52 cm',estructuraColor,'ok', '1 por entrepañera · color de la estructura (confirmado por Dirección, v344)');
   }
 
   // Fondo de cajonera: confirmado por el usuario — "cada mueble que sea cajonera de 1, de 3,
@@ -7496,7 +7506,10 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
   if(tipo==='entrepanera'){
     add('Pared',2,'191×40 cm',color,'ok','Adicional: entrepañera (2 paredes + 5 entrepaños + 2 zóclos)');
     add('Entrepaño',5,'52×40 cm',color,'ok');
-    add('Zóclo normal',2,'10×52 cm',color,'ok');
+    // v344 (confirmado por Dirección): con frente de otro color, 1 zóclo del frente y 1 del color de la entrepañera.
+    const cfE = extra && extra.colorFrente;
+    if(cfE && cfE!==color){ add('Zóclo normal',1,'10×52 cm',color,'ok','Zóclo del frente'); add('Zóclo normal',1,'10×52 cm',color,'ok','1 zóclo del color de la entrepañera (v344)'); piezas[piezas.length-1].zocloEstructura = true; }
+    else add('Zóclo normal',2,'10×52 cm',color,'ok');
   } else if(tipo==='cajonera'){
     add('Pared',2,'191×40 cm',color,'ok','Adicional: cajonera de '+cajones+' cajones');
     if(CAJONERA_ENTREPANOS[cajones]) add('Entrepaño',CAJONERA_ENTREPANOS[cajones],'40×52 cm',color,'ok');
@@ -7630,7 +7643,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
     piezas.forEach(p=>{ if(PIEZAS_COLOR_FRENTE.includes(p.nombre)) p.colorDestino = colorFrente; });
   // Zapatera (confirmado por el usuario): los zóclos y la puerta van del color del frente.
   if(colorFrente && colorFrente!==color && String(tipo).startsWith('entrepanera') && !/_max$/.test(tipo))
-    piezas.forEach(p=>{ if(p.nombre==='Zóclo normal' || p.nombre==='Zóclo Max') p.colorDestino = colorFrente; });
+    piezas.forEach(p=>{ if((p.nombre==='Zóclo normal' && !p.zocloEstructura) || p.nombre==='Zóclo Max') p.colorDestino = colorFrente; });
   if(colorFrente && colorFrente!==color && (tipo==='zapatera' || tipo==='zapatera_grande'))
     piezas.forEach(p=>{ if(PIEZAS_ZAPATERA_FRENTE.includes(p.nombre)) p.colorDestino = colorFrente; });
   // v264 (pedido por el usuario): en extras se puede poner la pura cajonera (sin cajones). Los cajones
@@ -7703,11 +7716,14 @@ function buildComposicion(fam, muebles, color, todoColor, maxOn, colorCajonera, 
   if(numMueblesMax>0 || maxOn) piezasFijas.forEach(p=>{ if(/^Maletero|^Cargador/.test(p.nombre)) p.colorDestino = color; }); // v264
 
   // v264 (confirmado por el usuario): los muebles Max van siempre de un solo color (el elegido).
-  const piezasMuebles = muebles.flatMap(m=>buildMueblePiezasComp(m.value, m.cajones, /_max$/.test(m.value) ? color : colorCaj, correderaExt));
+  const piezasMuebles = muebles.flatMap(m=>{ const ps = buildMueblePiezasComp(m.value, m.cajones, /_max$/.test(m.value) ? color : colorCaj, correderaExt);
+    // v344 (confirmado por Dirección): la entrepañera lleva 1 zóclo del frente y 1 de su propio color (el de la estructura).
+    if(m.value==='entrepanera' && colorCaj!==color){ const z = ps.find(p=>p.nombre==='Zóclo normal' && p.cantidad===2); if(z){ z.cantidad = 1; ps.push(Object.assign({}, z, {cantidad:1, colorDestino:colorCaj, zocloEstructura:true, nota:'1 zóclo del color de la entrepañera (v344)'})); } }
+    return ps; });
   // Confirmado por el usuario: los zóclos de una cajonera dependen del color del FRENTE, no
   // del color de la cajonera. Se corrige aquí (una sola vez, sobre lo que aportó cada mueble)
   // en vez de duplicar esta regla dentro de cada tipo de mueble en buildAdicionalPiezas.
-  piezasMuebles.forEach(p=>{ if(p.nombre==='Zóclo normal' || p.nombre==='Zóclo Max') p.colorDestino = color; });
+  piezasMuebles.forEach(p=>{ if((p.nombre==='Zóclo normal' && !p.zocloEstructura) || p.nombre==='Zóclo Max') p.colorDestino = color; });
   // El frente del espejo (zóclos especiales y marcos) va del color del FRENTE, no de la cajonera.
   piezasMuebles.forEach(p=>{ if(p.nombre==='Zóclo especial' || p.nombre==='Marco de espejo' || PIEZAS_ZAPATERA_FRENTE.includes(p.nombre)) p.colorDestino = color; });
 
@@ -8425,10 +8441,18 @@ async function guardarCambioModelo(n){
   // Dirección la vuelve a verificar cuando ella pidió la corrección o ya la había revisado.
   const correccion = {deDesc:L.descripcion, deExtras:L.extrasDetalle||[], regresa:d.regresa, descuenta:d.descuenta, destinos, pedidaPorDir:!!(L.verif || verifFlujo)}; // v230: también los extras de antes
   // Lo que sobró y va a sobrantes o merma: sale otra vez del inventario (como en un regreso).
+  // v344 (etapa 1): qué piezas sobran (las de la vieja que la nueva ya no lleva), para que el inventario de piezas las acomode solo.
+  const pzSobra = id => { const tp = String(id).startsWith('mdf_') ? 'mdf' : 'mel', o = {}, out = []; let extraA = 0;
+    // Se junta por pieza de la lista (misma medida = misma pieza, p. ej. pared y maletero chico); lo demás, por medida.
+    const cuenta = (ls, s) => (ls||[]).filter(p=>p.itemId===id && Number(p.q)>0).forEach(p=>{ const P = !PZP_A_LA_MEDIDA.includes(p.n) && PIEZAS_AUDIT.find(z=>z.tipo===tp && pzpNorm(z.dim)===pzpNorm(p.dim));
+      const k = P ? 'k:'+P.key : 'a:'+pzpNorm(p.dim); o[k] = o[k] || {P, dim:p.dim, q:0}; o[k].q += s*Number(p.q); });
+    try{ cuenta(L.piezasMel, 1); cuenta(n.piezasMel, -1); }catch(e){ return null; }
+    Object.values(o).forEach(x=>{ if(!(x.q>0)) return; if(x.P) out.push({k:x.P.key, q:x.q}); else extraA += x.q*pzpArea(x.dim); });
+    return (out.length || extraA>0) ? {piezasPz:out, extraRetA:Math.round(extraA)} : null; };
   const apartarSobrante = async () => {
     const sobs = hojasSob.filter(x=>destinos[x.itemId]==='sob'), merm = hojasSob.filter(x=>destinos[x.itemId]==='merma');
-    for(const x of sobs){ const it = CATALOGO.find(i=>i.id===x.itemId); await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'sobrante', motivo:'cambioSobrante', instalacionId:L.id, cantidad:Number(x.cantidad), nota:'A sobrantes (sobró del cambio de modelo) · '+nota, fecha:fechaM, estado, loteId:newId, sobranteId:newId, cambioModelo:true, creadoPor}); }
-    for(const x of merm){ const it = CATALOGO.find(i=>i.id===x.itemId); await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'merma', lado:'cortado', motivo:'cambioMerma', instalacionId:L.id, cantidad:Number(x.cantidad), nota:'Merma (sobró del cambio de modelo) · '+nota, fecha:fechaM, estado, loteId:newId, cambioModelo:true, creadoPor}); }
+    for(const x of sobs){ const it = CATALOGO.find(i=>i.id===x.itemId); await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'sobrante', motivo:'cambioSobrante', instalacionId:L.id, ...(pzSobra(x.itemId)||{}), cantidad:Number(x.cantidad), nota:'A sobrantes (sobró del cambio de modelo) · '+nota, fecha:fechaM, estado, loteId:newId, sobranteId:newId, cambioModelo:true, creadoPor}); }
+    for(const x of merm){ const it = CATALOGO.find(i=>i.id===x.itemId); await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'merma', lado:'cortado', motivo:'cambioMerma', instalacionId:L.id, ...(pzSobra(x.itemId)||{}), cantidad:Number(x.cantidad), nota:'Merma (sobró del cambio de modelo) · '+nota, fecha:fechaM, estado, loteId:newId, cambioModelo:true, creadoPor}); }
     if(sobs.length){ const material = sobs.map(x=>({itemId:x.itemId, cantidad:fmtNum(x.cantidad)})), restante = {}; material.forEach(m=>{ restante[m.itemId]=m.cantidad; });
       await db.collection('sobrantes').doc(newId).set({modulo:mod, fecha, calle:L.calle||'', nota:'Sobró del cambio de modelo: '+antes+' → '+n.desc.split(' · ')[0], lineas:[L.descripcion+' → '+n.desc+' · sobró'], lineasData:[], material, restante, estado:'abierto', transformaciones:[], creadoPor, deInstalacion:L.id, deCambio:newId}); }
   };
@@ -11962,6 +11986,14 @@ function devolucionDeComps(comps, estadoBuscado){
   });
   return Object.keys(out).map(itemId=>({itemId, cantidad: Math.round(out[itemId]*1000)/1000})).filter(x=>x.cantidad>0);
 }
+// v344 (etapa 1): qué piezas regresan de una garantía, por color, para que el inventario de piezas las sume solo (antes «sin acomodar»).
+function garRetPiezas(comps){ const out = {}, o = id => (out[id] = out[id] || {piezasPz:[], extraRetA:0});
+  comps.forEach(c=>{ const k = c.estado==='sirve' ? Math.min(c.n, Number(c.sirven)||0) : 0; if(!(k>0) || c.kind==='item') return;
+    (c.pool||[]).forEach(p=>{ let r = []; try{ r = (piezasAConsumo([Object.assign({}, p, {cantidad:k})], p.colorDestino)||[]).filter(x=>esHojaId(x.itemId) && x.cantidad>0); }catch(e){} if(r.length!==1) return;
+      const tp = String(r[0].itemId).startsWith('mdf_') ? 'mdf' : 'mel', P = !PZP_A_LA_MEDIDA.includes(p.nombre) && PIEZAS_AUDIT.find(z=>z.tipo===tp && pzpNorm(z.dim)===pzpNorm(p.dim));
+      if(P){ const L = o(r[0].itemId).piezasPz, x = L.find(z=>z.k===P.key); if(x) x.q += k; else L.push({k:P.key, q:k}); } else o(r[0].itemId).extraRetA += k*pzpArea(p.dim); });
+    (c.medidas||[]).forEach(m=>{ const it = itemByName('Melamina '+m.color); if(it) o(it.id).extraRetA += k*(Number(m.ancho)||0)*(Number(m.alto)||0); }); });
+  Object.values(out).forEach(x=>{ x.extraRetA = Math.round(x.extraRetA); }); return out; }
 async function confirmarRetornoGar(){
   if(!garRet || !garRet.comps) return;
   const log = garRet.log, comps = garRet.comps;
@@ -11984,9 +12016,10 @@ async function confirmarRetornoGar(){
     const loteId = cryptoId();
     const fecha = new Date().toISOString();
     const nota = `Regresó de garantía${log.cliente?' · '+log.cliente:''}${log.motivo?' · '+log.motivo:''}`;
+    const pzRet = garRetPiezas(comps); // v344
     for(const d of devuelto){
       const it = CATALOGO.find(i=>i.id===d.itemId);
-      await db.collection('movimientos').doc(cryptoId()).set({modulo:log.modulo||modulo(), itemId:d.itemId, itemNombre:it.nombre, tipo:'devolucion', cantidad:d.cantidad, nota, fecha, estado, loteId, garantiaId:log.id, creadoPor});
+      await db.collection('movimientos').doc(cryptoId()).set({modulo:log.modulo||modulo(), itemId:d.itemId, itemNombre:it.nombre, tipo:'devolucion', cantidad:d.cantidad, nota, fecha, estado, loteId, garantiaId:log.id, creadoPor, ...(pzRet[d.itemId]||{})});
     }
     const nFotosRet = await guardarFotos('ret', 'retorno', loteId, log.modulo||modulo());
     // Confirmado por el usuario: lo que regresa de una garantía también puede ir a Sobrantes. Esa
@@ -14582,6 +14615,7 @@ let _dirAprPorMod = null, _dirDeudas = null, _dirCargando = false, _dirCargadoT 
 // v341 · 🚦 Bandeja de Dirección: lo que antes solo veías entrando a cada módulo.
 let _dirRotos = [], _dirDifs = {}, _dirHC = {}, _dirHCT = 0, _dirCpz = 0;
 // v341 · Etapa 2: hoja del día firmada hoy por módulo y colores donde las piezas no cuadran con el cortado (≥ 1 hoja).
+let _dirSinPz = {}; // v344: movimientos del cortado sin piezas, por módulo
 let _dirHdHoy = {}, _dirPzc = {}, _dirPasoAbierto = {2:true}, _dirRIHoy = {};
 // v341 · ¿Todo fluye?: hora desde la que algo que falta sale ⚠️ (antes sale ⏳). Sacadas de los respaldos (14-nov a 1-dic):
 // la hoja del día se firma de 8 a 11; el reporte de salida casi siempre de 10 a 12; el cierre de 3:45 a 6:40 pm.
@@ -14606,9 +14640,14 @@ async function dirHcCargar(){ // hoja de corte que falta (días anteriores a hoy
     _dirHCEsp = _dirHCEsp || Date.now(); // con mala señal no se espera más de 30 s (como antes: ese módulo se salta 10 min)
     if(Date.now()-_dirHCEsp < 30000){ setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 3000); return; } }
   _dirHCEsp = 0; _dirHCT = Date.now();
-  const out = {}, hoy = fechaHoyLocal(), pzc = {}, sx = {};
+  const out = {}, hoy = fechaHoyLocal(), pzc = {}, sx = {}, spz = {};
   for(const m of MODULOS){ const mod = m.nombre; try{ if(!hcActivo(mod)) continue;
     await pzpCargar(mod); const R = pzpCalcular(pzpD); if(!R) continue;
+    // v344 (etapa 1): movimientos que movieron el cortado sin decir qué piezas («sin acomodar» en el inventario de piezas).
+    try{ const L = []; Object.keys(R.porDia||{}).sort().forEach(dia=>{ const c = (pzpD.dias||[]).find(x=>x.fecha===dia);
+        ((R.porDia[dia]||{}).otros||[]).forEach(mv=>{ const sg = pzpEsOtro(mv); if(!sg || (c && (c.otros||{})[mv.id]) || pzpOtroAuto(pzpD, mv)) return;
+          L.push({dia, t:pzpOtroTxt(mv), c:pzpColor(mv.itemId), q:sg*pzpOtroQ(mv), nota:String(mv.nota||'').slice(0,90)}); }); });
+      if(L.length) spz[mod] = L; }catch(e){}
     // v341: piezas sin explicar (lo que contestó el coordinador y falta que decidas; lo de antes que no ha contestado)
     try{ const A = pzSxAntes(pzpD); sx[mod] = {pend:pzSxPend(pzpD).filter(e=>!e.dec), antesSin:A.hecho ? 0 : A.items.reduce((t,e)=>t+e.q,0)}; }catch(e){}
     // Piezas contra cortado. Entre el cierre (que ya sumó el corte de hoy al cortado) y la hoja de corte de hoy (que suma esas
@@ -14620,8 +14659,15 @@ async function dirHcCargar(){ // hoja de corte que falta (días anteriores a hoy
     const d0 = resetMap[mod] ? diaLocal(resetMap[mod]) : '';
     const ds = [...new Set((R.avisos||[]).filter(a=>a.falta && a.dia && a.dia < hoy && a.dia >= d0 && Object.keys(((R.porDia||{})[a.dia]||{}).cortes||{}).length).map(a=>a.dia))].sort(); // solo días en que sí se cortó
     if(ds.length) out[mod] = ds; }catch(e){} }
-  const cambio = JSON.stringify([out, pzc, sx])!==JSON.stringify([_dirHC, _dirPzc, _dirSx]); _dirHC = out; _dirPzc = pzc; _dirSx = sx;
+  const cambio = JSON.stringify([out, pzc, sx, spz])!==JSON.stringify([_dirHC, _dirPzc, _dirSx, _dirSinPz]); _dirHC = out; _dirPzc = pzc; _dirSx = sx; _dirSinPz = spz;
   if(cambio && current==='home' && enDirModo()) renderHomeDir();
+}
+// v344 (etapa 1): lista de lo que movió el cortado sin piezas; cada uno se acomoda en el inventario de piezas de su día (paso 5).
+function dirSinPzAbrir(mod){ const L = (_dirSinPz||{})[mod]||[]; let ov = document.getElementById('dir-sinpz');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'dir-sinpz'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
+  ov.innerHTML = `<div style="width:100%;max-width:520px;background:var(--card);color:var(--ink);border:2px solid #7c3aed;border-radius:18px;padding:16px;margin-top:20px"><div class="row" style="justify-content:space-between"><div style="font-size:18px;font-weight:900">✂️ Cortado sin piezas · ${mod}</div><button onclick="document.getElementById('dir-sinpz').remove()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
+    <p class="hint" style="margin:4px 0 0">Movieron el cortado pero no dicen qué piezas eran. Abre su día y en <b>5 · Otros movimientos</b> di qué piezas fueron (o si era retazo).</p>
+    ${L.map(x=>`<div style="display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:12px;margin-top:8px"><div style="flex:1;min-width:0"><b>${x.c} ${x.q>0?'+':''}${fmtNum(x.q)} h</b> · ${x.t}<div class="hint" style="margin:2px 0 0">${pzpFmtDia(x.dia)} · ${herrEsc(x.nota)}</div></div><button class="btn small" style="margin:0;background:#7c3aed" onclick="document.getElementById('dir-sinpz').remove();pzpMod='${mod}';pzpFecha='${x.dia}';pzpTab='captura';setView('pzp')">Abrir día</button></div>`).join('')}</div>`;
 }
 function modEstados(){
   const out = {}, hoy = fechaHoyLocal(), tarde = esHoraDeCierre();
@@ -14720,7 +14766,11 @@ async function cargarPendDir(forzar){
     try{ const sp = await db.collection('piezasPrueba').get(); const dd = {};
       sp.docs.map(x=>x.data()).filter(x=>(x.tipo==='hojaDia' || x.tipo==='audVerif') && x.modulo).forEach(x=>{ const n = (x.difs||[]).filter(k=>!(x.resol||{})[k.k]).length; if(n) dd[x.modulo] = (dd[x.modulo]||0) + n; });
       _dirDifs = dd;
-      const hoyL = fechaHoyLocal(), hh = {}; sp.docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia' && x.modulo && x.dia===hoyL && x.firma && x.firma.ok).forEach(x=>{ hh[x.modulo] = true; }); _dirHdHoy = hh; }catch(e){}
+      const hoyL = fechaHoyLocal(), hh = {}; sp.docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia' && x.modulo && x.dia===hoyL && x.firma).forEach(x=>{
+        // v344 (pedido por Dirección, 2-dic): firmar con objeción también es firmar. Si quedan diferencias que Dirección no ha
+        // decidido, se avisa; ya decididas, cuenta como firmada (antes salía «Falta firmar» aunque el coordinador sí firmó).
+        const pend = x.firma.ok ? [] : (x.difs||[]).filter(d=>!(x.resol||{})[d.k]);
+        hh[x.modulo] = pend.length ? {pend:pend.length, nota:x.firma.nota||''} : true; }); _dirHdHoy = hh; }catch(e){}
     try{ _dirCpz = (await cpzAudsTodos()).filter(cpzPendiente).length; }catch(e){}
     setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 0);
     _dirRI = riCalcDir(snapRI.docs.map(d=>({id:d.id,...d.data()})));
@@ -14785,7 +14835,7 @@ function pendDirHtml(){
   const ahora = new Date(), hora = ahora.getHours(), domingo = ahora.getDay()===0, jsRI = "repRiDia=fechaHoyLocal();repRiCache=null;repAbrir('rinstDir')";
   mods.forEach(m=>{ const k = m.nombre, L = [], ok = (b, t, js) => L.push({ok:!!b, t, js}), espera = (t, js) => L.push({ok:true, esp:true, t, js});
     if(!domingo){ // antes de su hora sale ⏳ (no cuenta en el semáforo); horas sacadas de lo real (DIR_HORA)
-      if(_dirHdHoy[k]) ok(true, 'Hoja del día firmada'); else if(hora < DIR_HORA.hoja) espera('Todavía no firma la hoja del día (se firma en la mañana)', `entrarModulo('${k}','home')`); else ok(false, 'Falta firmar la hoja del día', `entrarModulo('${k}','home')`);
+      if(_dirHdHoy[k]===true) ok(true, 'Hoja del día firmada'); else if(_dirHdHoy[k]) ok(false, `Hoja del día firmada con objeción: ${_dirHdHoy[k].pend} diferencia${_dirHdHoy[k].pend===1?'':'s'} por decidir`, `entrarModulo('${k}','home').then(()=>setTimeout(()=>{ const e=document.getElementById('hd-difs'); if(e) e.scrollIntoView({behavior:'smooth'}); },300))`); else if(hora < DIR_HORA.hoja) espera('Todavía no firma la hoja del día (se firma en la mañana)', `entrarModulo('${k}','home')`); else ok(false, 'Falta firmar la hoja del día', `entrarModulo('${k}','home')`);
       const ri = _dirRIHoy[k]; // solo si el módulo usa el reporte de instalaciones
       if(ri){ if(ri.salida) ok(true, 'Reporte de salida enviado', jsRI); else if(hora < DIR_HORA.salida) espera('Todavía no manda el reporte de salida', jsRI); else ok(false, 'Falta mandar el reporte de salida', jsRI); }
       if(tarde){ const c = cierresCache.some(x=>x.modulo===k && x.dia===hoy) || cierresMovHoy[k], jsC = "repCierresDia=fechaHoyLocal();repCierreAbierto='';repCierresCache=null;repAbrir('cierres')";
@@ -14799,6 +14849,7 @@ function pendDirHtml(){
     else if(hcEsp.length) espera('Esperando la hoja de corte '+hcEsp.join(' y ')+' (la pasan el mismo día o al siguiente)', jsHC);
     else ok(true, 'Hojas de corte al día', jsHC);
     if(pz && !pz.espera && !hc.length) ok(!pz.length, pz.length ? 'Piezas contra cortado: '+pz.slice(0,3).map(x=>x.n+' '+(x.d>0?'+':'')+fmtNum(x.d)).join(', ')+(pz.length>3?' y '+(pz.length-3)+' más':'')+' hojas' : 'Las piezas cuadran con el cortado', `pzpVerMod('${k}')`);
+    { const sp = (_dirSinPz||{})[k]||[]; if(sp.length) ok(false, `${sp.length} movimiento${sp.length===1?'':'s'} del cortado sin piezas: ${sp.slice(0,2).map(x=>x.c+' '+(x.q>0?'+':'')+fmtNum(x.q)).join(', ')}${sp.length>2?' y '+(sp.length-2)+' más':''}`, `dirSinPzAbrir('${k}')`); } // v344
     const esp = ((V||{}).esp||{})[k]; if(esp) ok(false, 'Material apartado sin definir: '+esp, "apMod='';irA('apart')");
     const deu = (_dirDeudas||[]).filter(d=>d.modulo===k).length; if(deu) ok(false, deu+' faltante'+(deu===1?'':'s')+' de auditoría sin saldar', `histTab='deuda';entrarModulo('${k}','hist')`);
     const sxA = ((_dirSx||{})[k]||{}).antesSin; if(sxA) ok(false, sxA+' pieza'+(sxA===1?'':'s')+' sin explicar de antes: el coordinador todavía no contesta', `pzSxDirAbrir('${k}')`); // v341
@@ -20075,7 +20126,7 @@ function pzpOtroModo(mid, modo){ pzpOtro(mid).modo = modo; pzpRender(); }
 // instalación COMPLETA de ese color (si fue parcial o una parte se fue a merma, se pregunta).
 function pzpOtroAuto(D, m){
   // v276: merma capturada contando piezas («Contar las piezas dañadas»): ya dice qué piezas eran.
-  if(m && m.tipo==='merma' && Array.isArray(m.piezasPz) && m.piezasPz.length) return {modo:'piezas', piezas:m.piezasPz.map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:0, auto:true};
+  if(m && m.tipo==='merma' && Array.isArray(m.piezasPz) && m.piezasPz.length) return {modo:'piezas', piezas:m.piezasPz.map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
   // v291: piezas que salieron de un sobrante registrado (al transformarlo): suben como piezas; lo hecho a medida, al retazo.
   if(m && m.tipo==='devolucion' && m.motivo==='deSobrante' && (Array.isArray(m.piezasPz) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true, deSobrante:true};
   // v306: garantía que trae qué piezas lleva (piezas de lista y muebles armados): bajan solas.
@@ -20093,6 +20144,24 @@ function pzpOtroAuto(D, m){
     if(pz.length) return {modo:'piezas', piezas:pz, extraRet:0, auto:true};
   }
   if(m && m.tipo==='devolucion' && m.motivo==='piezasEncontradas' && ((Array.isArray(m.piezasPz) && m.piezasPz.length) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
+  // v344 (etapa 1): lo que regresa de una garantía trae sus piezas (`garRetPiezas`).
+  if(m && m.tipo==='devolucion' && m.garantiaId && ((Array.isArray(m.piezasPz) && m.piezasPz.length) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
+  // v344 (etapa 1, pedido por Dirección): la garantía de puertas, fijos o piezas a la medida no trae lista de piezas: sale de lo
+  // apartado para puertas de ese color y, si no alcanza, del retazo (igual que el sobrante de puertas). Antes quedaba «sin acomodar».
+  if(m && m.tipo==='garantia' && !Array.isArray(m.piezasPz)) return {modo:'puertaSob', auto:true, gar:true};
+  // v344: lo que sobró de un cambio de modelo (a merma o a Sobrantes) son las piezas que tenía la instalación vieja y ya no lleva la nueva.
+  // Desde v344 el movimiento ya trae sus piezas; los de antes se sacan de los dos registros, si todavía existen.
+  if(m && (m.motivo==='cambioMerma' || m.motivo==='cambioSobrante') && (Array.isArray(m.piezasPz) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
+  if(m && m.instalacionId && (m.motivo==='cambioMerma' || m.motivo==='cambioSobrante')){
+    const L = ((D && D.logs) || []).find(x=>x.id===m.instalacionId), N = L && ((D && D.logs) || []).find(x=>(x.id===m.loteId || x.cambioDe===L.id) && x.estado!=='rechazado');
+    if(!L || !N) return null;
+    const tp = String(m.itemId||'').startsWith('mdf_') ? 'mdf' : 'mel';
+    const cuenta = l => { const o = {}; (pzpInstPiezas(l)||[]).filter(p=>p.itemId===m.itemId && Number(p.q)>0).forEach(p=>{ const P = !PZP_A_LA_MEDIDA.includes(p.n) && PIEZAS_AUDIT.find(x=>x.tipo===tp && pzpNorm(x.dim)===pzpNorm(p.dim)); const k = P ? 'k:'+P.key : 'a:'+pzpNorm(p.dim); o[k] = o[k] || {P, dim:p.dim, q:0}; o[k].q += Number(p.q); }); return o; };
+    const a = cuenta(L), b = cuenta(N), piezas = []; let extraRet = 0;
+    Object.keys(a).forEach(k=>{ const q = a[k].q - ((b[k]||{}).q||0); if(!(q>0)) return; if(a[k].P) piezas.push({k:a[k].P.key, q}); else extraRet += q*pzpArea(a[k].dim); });
+    if(!piezas.length && !(extraRet>0)) return null;
+    return {modo:'piezas', piezas, extraRet, auto:true, calle:L.calle||''};
+  }
   if(!m || !m.instalacionId) return null;
   // v274: lo que sobró de las hojas de puertas y se mandó a sobrantes sale de lo apartado para puertas de ese color.
   if(m.tipo==='sobrante' && m.motivo==='sobranteCortePuertas') return {modo:'puertaSob', auto:true};
@@ -20121,7 +20190,7 @@ function pzpOtroAuto(D, m){
   return {modo:'piezas', piezas, extraRet, auto:true, calle:l.calle||''};
 }
 function pzpAutoTxt(a){
-  if(a && a.modo==='puertaSob') return 'Sobrante del corte de puertas (sale de lo apartado para puertas)';
+  if(a && a.modo==='puertaSob') return a.gar ? 'Garantía de puerta o pieza a la medida (sale de lo apartado para puertas o del retazo)' : 'Sobrante del corte de puertas (sale de lo apartado para puertas)';
   const t = (a.piezas||[]).map(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); return fmtNum(r.q)+' '+(P?P.label:r.k); });
   if(a.extraRet>0) t.push(pzpH(a.extraRet)+(a.deSobrante?' hojas de piezas a la medida (al retazo)':' hojas de puerta (a la medida)'));
   return t.join(' · ') || '—';
