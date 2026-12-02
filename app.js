@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v341';
+const APP_VERSION = 'v342';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -11098,9 +11098,9 @@ async function verifDestGuardar(){
         await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'devolucion', motivo:'regresoInstalacion', instalacionId:id, cantidad:Math.max(0,qDev), nota, fecha, estado, loteId, creadoPor, porRechazo:true}); }
       const P = porItem[c.itemId], qMer = r4((P ? P.merma : 0) + qFal);
       if(qMer>0.00005){ nDir++; const txt = [P && P.merma>0.00005 ? 'A merma: '+pzTxt(P.mermaPz).join(', ') : '', qFal>0.00005 ? 'NO LO TIENE: '+(Pf && Pf.faltaPz.length ? pzTxt(Pf.faltaPz).join(', ') : fmtNum(qFal)+' '+(it.unidad||'')) : ''].filter(Boolean).join(' · ');
-        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'merma', ...(esHoja(it)?{lado:'cortado'}:{}), motivo:'regresoMerma', instalacionId:id, cantidad:qMer, ...(qFal>0.00005?{faltaron:qFal}:{}), nota:txt+(x.calle?' · 📍 '+x.calle:'')+' · '+x.descripcion.split(' · ')[0]+' (no se instaló) · Si la rechazas, cuenta como que sí está en el módulo', fecha:fechaM, estado:estadoDir, loteId:loteDir, creadoPor, ...(estadoDir==='pendiente'?{cuentaPendiente:true}:{})}); }
+        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'merma', ...(esHoja(it)?{lado:'cortado'}:{}), motivo:'regresoMerma', instalacionId:id, cantidad:qMer, ...(qFal>0.00005?{faltaron:qFal}:{}), ...(P && !P.mermaPz.concat(P.faltaPz).some(r=>r.n==='Melamina (toda)') && P.mermaPz.concat(P.faltaPz).length ? {actaPz:P.mermaPz.concat(P.faltaPz).map(r=>({n:r.n, dim:r.dim||'', q:r.q}))} : {}), nota:txt+(x.calle?' · 📍 '+x.calle:'')+' · '+x.descripcion.split(' · ')[0]+' (no se instaló) · Si la rechazas, cuenta como que sí está en el módulo', fecha:fechaM, estado:estadoDir, loteId:loteDir, creadoPor, ...(estadoDir==='pendiente'?{cuentaPendiente:true}:{})}); }
       if(!P) continue;
-      if(P.sob>0.00005) await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'sobrante', motivo:'regresoSobrante', instalacionId:id, cantidad:P.sob, nota:'A sobrantes: '+pzTxt(P.sobPz).join(', ')+' · '+nota, fecha:fechaM, estado, loteId, sobranteId:loteId, creadoPor});
+      if(P.sob>0.00005) await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'sobrante', motivo:'regresoSobrante', instalacionId:id, cantidad:P.sob, actaPz:P.sobPz.filter(r=>r.n!=='Melamina (toda)').map(r=>({n:r.n, dim:r.dim||'', q:r.q})), nota:'A sobrantes: '+pzTxt(P.sobPz).join(', ')+' · '+nota, fecha:fechaM, estado, loteId, sobranteId:loteId, creadoPor});
     }
     const sobIts = Object.keys(porItem).filter(k=>porItem[k].sob>0.00005);
     if(sobIts.length){ const material = sobIts.map(k=>({itemId:k, cantidad:porItem[k].sob})), restante = {}; material.forEach(m=>{ restante[m.itemId]=m.cantidad; });
@@ -18902,7 +18902,7 @@ async function pzpLeer(mod){
   const d = s => s.docs.map(x=>Object.assign({id:x.id}, x.data()));
   const pp = d(sP);
   return {mod, auds:d(sA), movs:d(sM), logs:d(sL), cfg:pp.find(x=>x.id==='cfg_'+mod)||null, dias:pp.filter(x=>x.tipo==='dia'), chks:pp.filter(x=>x.tipo==='chk'), reclas:pp.filter(x=>x.tipo==='reclas' && !x.anulado), cierres:d(sC),
-    antes:pp.find(x=>x.tipo==='pzAntes')||null, decs:pp.filter(x=>x.tipo==='pzDecide' && !x.anulado)};
+    antes:pp.find(x=>x.tipo==='pzAntes')||null, decs:pp.filter(x=>x.tipo==='pzDecide' && !x.anulado), actas:pp.filter(x=>x.tipo==='actaRegreso')};
 }
 async function pzpCargar(mod){ pzpD = await pzpLeer(mod); return pzpD; }
 function pzpAudsBase(D){ return D.auds.filter(a=>(a.piezasContadas&&a.piezasContadas.length) || (a.armadosContados&&a.armadosContados.length)).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')); }
@@ -20079,6 +20079,15 @@ function pzpOtroAuto(D, m){
   // v306: merma de un mueble armado: sus piezas se saben por la receta del armado.
   if(m && m.tipo==='merma' && m.motivo==='mermaArmado' && m.armado){ const R = pzpPiezasDeArmados([m.armado]); if(!R.falta.length) return {modo:'piezas', piezas:(R.out[m.itemId]||[]).map(r=>({k:r.k, q:r.q})), extraRet:0, auto:true}; }
   // v298: piezas que sobraron en la Hoja del día y Dirección aceptó: suben al inventario de piezas.
+  // v342: las de MDF (fondos) se guardaban sin la lista de piezas; se leen del detalle («4 Fondo de cajón Max (MDF 5mm) 55.5×37.9»).
+  if(m && m.tipo==='devolucion' && m.motivo==='piezasEncontradas' && !(Array.isArray(m.piezasPz) && m.piezasPz.length) && !(Number(m.extraRetA)>0) && Array.isArray(m.piezasDetalle)){
+    const tp = String(m.itemId||'').startsWith('mdf_') ? 'mdf' : 'mel', pz = [];
+    m.piezasDetalle.forEach(s=>{ const mm = String(s).match(/^\s*([\d.]+)\s+(.+)$/); if(!mm) return; const q = Number(mm[1]), txt = mm[2];
+      const dd = (txt.match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/)||[])[0];
+      const P = PIEZAS_AUDIT.find(x=>x.tipo===tp && txt.startsWith(x.label)) || (dd ? PIEZAS_AUDIT.find(x=>x.tipo===tp && pzpNorm(x.dim)===pzpNorm(dd)) : null);
+      if(P && q>0) pz.push({k:P.key, q}); });
+    if(pz.length) return {modo:'piezas', piezas:pz, extraRet:0, auto:true};
+  }
   if(m && m.tipo==='devolucion' && m.motivo==='piezasEncontradas' && ((Array.isArray(m.piezasPz) && m.piezasPz.length) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
   if(!m || !m.instalacionId) return null;
   // v274: lo que sobró de las hojas de puertas y se mandó a sobrantes sale de lo apartado para puertas de ese color.
@@ -20088,10 +20097,21 @@ function pzpOtroAuto(D, m){
   if(!okMot) return null;
   const l = ((D && D.logs) || []).find(x=>x.id===m.instalacionId); if(!l) return null;
   const cons = (l.consumo||[]).filter(c=>c.itemId===m.itemId).reduce((t,c)=>t+(Number(c.cantidad)||0),0);
-  if(!(cons>0) || Math.abs(cons - (Number(m.cantidad)||0)) > 0.011) return null;
-  const pz = (pzpInstPiezas(l)||[]).filter(p=>p.itemId===m.itemId && Number(p.q)>0); if(!pz.length) return null;
-  const piezas = [], nd = d => pzpNorm(d); let extraRet = 0;
-  pz.forEach(p=>{ const P = PIEZAS_AUDIT.find(x=>x.tipo==='mel' && nd(x.dim)===nd(p.dim));
+  let pz = null;
+  if(!(cons>0) || Math.abs(cons - (Number(m.cantidad)||0)) > 0.011){
+    // v342 (pedido por Dirección, 2-dic): lo que el acta de regreso mandó a Sobrantes o a merma pero no es toda la instalación.
+    // Antes no se sabía qué piezas eran y quedaban «sin acomodar» (3 puertas de Apodaca). Ahora se toman de las piezas que
+    // el coordinador eligió en el acta (`actaPz` en el movimiento, o el acta firmada `actaReg_<id>`).
+    // El regreso (devolución) entra completo: son todas las piezas de ese color en el acta; así regreso y salida se cancelan.
+    const des = m.tipo==='sobrante' ? ['sob'] : m.tipo==='merma' ? ['merma','falta'] : null;
+    const acta = ((D && D.actas) || []).find(a=>a.instalacionId===m.instalacionId);
+    const filas = Array.isArray(m.actaPz) ? m.actaPz : (acta ? (acta.piezas||[]).filter(r=>r.itemId===m.itemId && (!des || des.includes(r.d))) : []);
+    if(!filas.length || filas.some(r=>r.n==='Melamina (toda)')) return null;
+    pz = filas.map(r=>({n:r.n, dim:r.dim||'', q:Number(r.q)||0, itemId:m.itemId})).filter(r=>r.q>0); if(!pz.length) return null;
+  }
+  if(!pz){ pz = (pzpInstPiezas(l)||[]).filter(p=>p.itemId===m.itemId && Number(p.q)>0); if(!pz.length) return null; }
+  const piezas = [], nd = d => pzpNorm(d), tpPz = String(m.itemId||'').startsWith('mdf_') ? 'mdf' : 'mel'; let extraRet = 0; // v342: fondos de MDF también
+  pz.forEach(p=>{ const P = PIEZAS_AUDIT.find(x=>x.tipo===tpPz && nd(x.dim)===nd(p.dim));
     if(P && !PZP_A_LA_MEDIDA.includes(p.n)){ const r = piezas.find(x=>x.k===P.key); if(r) r.q += Number(p.q); else piezas.push({k:P.key, q:Number(p.q)}); }
     else extraRet += Number(p.q)*pzpArea(p.dim); });
   return {modo:'piezas', piezas, extraRet, auto:true, calle:l.calle||''};

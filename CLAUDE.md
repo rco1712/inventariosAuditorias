@@ -223,8 +223,11 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 
 ## 8. Pendientes y decisiones abiertas
 
-- Por revisar (visto al probar v337): en el inventario de **piezas**, las piezas que el acta de regreso manda a merma o a Sobrantes
-  parecen volver a contarse como regresadas (`pzpCalcular` mapea el regreso completo). Revisar antes de tocar.
+- Revisado (v342): lo que el acta de regreso manda a merma o a Sobrantes no se contaba de más; si no era toda la instalación, el
+  regreso y la salida quedaban «sin acomodar» y se cancelaban. Desde v342 se acomodan con las piezas del acta (`actaPz` / `actaReg_<id>`
+  en `pzpOtroAuto`).
+- v342: en `pzpOtroAuto` las piezas de un regreso se buscan en `PIEZAS_AUDIT` del tipo del material (`mel` o `mdf`); antes solo `mel` y los
+  fondos de MDF caían en retazo. Las piezas encontradas de MDF sin `piezasPz` se leen de `piezasDetalle`.
 - **Rediseño (MODO REDISEÑO, 1-dic).** Idea de Dirección: «conteo inicial + movimientos = la auditoría cuadra». Coordinador: mañana (hoja del día +
   reporte de salida), día (4 botones: 🔧 Instalación · 📥 Entró · 📤 Salió · ➕ Otro), tarde (reporte de cierre + cierre del turno con hoja de corte).
   Dirección: 1 Verificar · 2 Por decidir (UNA lista) · 3 ¿Todo fluye? (revisión diaria automática por módulo) · 4 Hacer un movimiento.
