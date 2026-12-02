@@ -4,6 +4,19 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v342 — 2026-12-02
+- Inventario de piezas, **fondos de MDF** (fondo de cajón, de cajonera y de cajón Max): los que regresaban con un acta se iban
+  al «retazo» y no a fondos (solo se buscaban piezas de melamina), y los que aparecían en una auditoría u hoja del día se guardaban sin
+  su lista de piezas y quedaban «sin acomodar». Ahora se acomodan como fondos (`pzpOtroAuto`; los viejos se leen de `piezasDetalle`).
+  Caso real (Apodaca, 2-dic): la app decía −12 fondos Max; con el arreglo y la hoja de corte del 1-dic corregida (12 fondos) da 8,
+  igual a lo físico (3 sueltos + 5 en cajones armados Neg Mármol y Negro). También quita un «Fondo de cajón Max» falso de las piezas sin
+  explicar de antes de Apodaca. Solo cambian los fondos de MDF en el inventario de piezas; melamina e inventario oficial quedan igual.
+- Inventario de piezas: lo que el acta de regreso manda a Sobrantes o a merma sin ser toda la instalación ahora se acomoda con las
+  piezas que el coordinador eligió en el acta (`actaPz` en el movimiento nuevo, o el acta firmada `actaReg_<id>` para las de antes).
+  El regreso de esa instalación también. Caso: 3 puertas de Apodaca (Pihamo 3932, Nuevo Esparta 230 ×2). Revisado con el respaldo
+  del 1-dic: los totales de piezas, retazo y «sin capturar» de los 3 módulos quedan iguales (el regreso y la salida se cancelaban
+  aunque no se acomodaran); solo dejan de salir como «sin acomodar». No toca el inventario oficial.
+
 ## v341 — 2026-12-02
 - Etapa 1 de la reestructura (Dirección: «las instalaciones las tengo que verificar yo… la app es un espejo de lo que hay físico»).
   - Tarjeta de Verificar de 7 a 4 botones: «🔸 Una parte» (0 usos) se junta con «❓ No coincide o faltó algo»; los dos 🗂️ se juntan en
