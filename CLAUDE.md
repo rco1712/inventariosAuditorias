@@ -142,6 +142,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - Desde v329 confirma con el servidor si la vieja ya estaba aprobada.
     - Si quedó a medias, se detecta con `cambiosRotos()` y Dirección lo termina con `terminarCambioRoto`. Si es aviso falso (dos capturas iguales), «No, está bien» (`cambioRotoNo`). Desde v336 la nueva guarda `cambioOrigen`.
     - Ya no se puede cambiar una instalación verificada ✅ ni una de más de 7 días (`DIAS_CAMBIO_MODELO`).
+    - Desde v343, «❓ No coincide» solo sigue abierto si nadie hizo el cambio (`verifModeloAbierto`: sin `resuelto` y sin `cambiadaPor`).
+      Antes, un cambio hecho fuera de Verificar dejaba la vieja «esperando al coordinador» (Montepeña 210, Apodaca).
   - Puertitas sin push o jaladeras: casilla `i-puertitas-sinjal` (v333).
   - Extras sueltos (v337): «Puertita suelta (de cajonera)» (cada una con 1 bisagra y 1 jaladera; Max 1 push por par) y «Puerta de zapatera suelta» (1.5 bisagras y 1 jaladera).
   - **Reagendar (v334):** solo las **puertas** (`reagendable(l)`). Al apartar una puerta para otro día, solo quedan apartadas
@@ -245,5 +247,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - candado de merma (más de 12% y más de 0.75 hoja → registrar en 🧩 Sobrantes o foto);
   - conteo diario aleatorio de 3 piezas.
 - Cosmético: el aviso «Ya estaba aplicada» queda tapado por «✅ Listo».
+- Cosmético (visto 2-dic): en «Diferencias por decidir», un renglón de «Material separado» al tocar Aceptar dice «se da de baja como merma»,
+  pero `hdResolver` no mueve nada en renglones `sep` (ni deuda). Cambiar el texto a «no se mueve nada».
 - Desde v338, `avisoMismoMueble` ignora las instalaciones marcadas «No se instaló» cuyo material ya regresó con el acta.
 - El aviso «Ese mueble ya está capturado» (`avisoMismoMueble` / `calleParecida`) y el botón «🗂️ Se capturó dos veces (el material regresa)» (`verifRepetida(id,true)`) se subieron por error con la v331. El 30-nov Dirección decidió **dejarlos**.
