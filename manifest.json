@@ -21,7 +21,7 @@
   ],
   "shortcuts": [
     { "name": "Llegó material", "short_name": "Entrada", "url": "./index.html?ir=entrada", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
-    { "name": "Corte del día", "short_name": "Corte", "url": "./index.html?ir=corte", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Cierre del turno", "short_name": "Cierre", "url": "./index.html?ir=cierre", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Instalación", "short_name": "Instalación", "url": "./index.html?ir=inst", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Ver inventario", "short_name": "Inventario", "url": "./index.html?ir=inv", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ],
