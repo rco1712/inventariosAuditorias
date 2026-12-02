@@ -4,6 +4,80 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v341 — 2026-12-02
+- Etapa 1 de la reestructura (Dirección: «las instalaciones las tengo que verificar yo… la app es un espejo de lo que hay físico»).
+  - Tarjeta de Verificar de 7 a 4 botones: «🔸 Una parte» (0 usos) se junta con «❓ No coincide o faltó algo»; los dos 🗂️ se juntan en
+    «🗂️ Se capturó de más», que enseña las otras capturas de esa calle antes de quitarla. Puertas conservan «⏳ Otro día».
+  - Nuevo **📄 Ficha completa** (`instFicha`): rastro de la instalación y cada movimiento. Solo consulta.
+  - Acta de regreso: la **merma** y lo que el coordinador **no tiene** ya no se aplican solos: van a Aprobaciones (lote propio, `cuentaPendiente`).
+    Probado con el respaldo del 30-nov: el inventario queda igual al guardar; si se rechaza, ese material vuelve a contar.
+  - `verifGuardar` ya no borra quién verificó cuando el coordinador decide (pasaba en 95 de 117 «No se instaló»).
+  - Modo automático bloqueado en módulos con sistema nuevo.
+- Etapa 2 del rediseño (MODO REDISEÑO, 1-dic): el Inicio de Dirección son **sus 4 pasos** («🧭 Tu día», `pendDirHtml`):
+  1 🔍 Verificar · 2 ✅ Por decidir (aprobaciones, diferencias, herrajes del cierre, cambios sin terminar, «no llegó completo», conteo de
+  piezas, ajuste de valuación, herramienta y vehículos por aprobar, en una sola lista) · 3 🚦 ¿Todo fluye? (por módulo: hoja del día,
+  reporte de salida, cierre, hoja de corte, piezas contra cortado ≥ 1 hoja (`dirPzcCalc`, cada 10 min; no se compara entre el cierre y la
+  hoja de corte de hoy), apartados, faltantes y celulares) · 4 ✏️ Hacer un movimiento (`dirMovAbrir`: módulo → corregir, entrada, salida,
+  piezas encontradas, garantía, traspaso, hoja de corte, auditoría, conteo inicial, Paso 0). El semáforo lleva al módulo en el paso 3.
+  Los 12 cuadros, la tarjeta de Auditoría y la de conteo de piezas pasan a «☰ Más» (cerrado). Se quita del Inicio la lista de
+  «Posibles duplicados» (decidido: se resuelven al verificar). No cambia ningún dato.
+  - Revisión (1-dic, con el respaldo de las 4:51 pm y simulando mañana, tarde, noche y domingo), para que no salgan avisos falsos:
+    lo que todavía está a tiempo sale ⏳ y no pinta el semáforo; pasa a ⚠️ a su hora real (`DIR_HORA`: hoja del día 12 pm, reporte de
+    salida 12 pm, cierre 6 pm; antes eran 10 am y 4 pm y salía naranja casi diario). El reporte de salida solo se pide a los módulos
+    que usan el reporte (igual que antes; Escobedo no lo manda desde el 16-nov). La hoja de corte de hoy y la del día anterior son ⏳.
+    Domingo no se revisa. «Celular sin actualizar» por módulo solo cuenta coordinadores. En «Entrar a un módulo», «falta cierre»
+    ya no sale en Guadalajara y Tlaquepaque (nunca han hecho cierre) ni antes de las 6 pm. Se agregó «Abrir conteo» a ☰ Más.
+    Comprobado contra la v340 con el mismo respaldo: inventario de los 5 módulos (516 artículos) y pantallas de los 3 coordinadores
+    iguales; el acta de regreso deja el inventario igual (la merma queda pendiente y, si se rechaza, vuelve a contar). Sin errores.
+- **Etapa 3 · Piezas sin explicar** (pedido por Dirección, 1-dic: «las piezas no pueden quedar en negativo; que el coordinador explique
+  de dónde salieron»). Revisado con el respaldo de las 8 pm: la auditoría salta las piezas en negativo (no salen en el reporte) y una
+  pieza que se corta y no se anota se va como merma del corte y además la descuenta la instalación.
+  - Al **guardar la hoja de corte**, si se instalaron piezas que no están (quedarían en negativo), sale «🧩 Antes de guardar» con 3
+    respuestas por pieza: ✂️ se cortaron (se anotan en la hoja, solo si caben en las hojas cortadas ese día), ♻️ de un retazo (baja el
+    retazo anotado, solo si alcanza) o ❓ no sé. «No sé» queda «sin explicar» a nombre del coordinador (`sinExplicar` en la hoja) con el
+    aviso «Si no se aclaran, saldrán como FALTANTE en tu auditoría»; puede guardar y hacer su cierre. Se mide con el total de cada pieza
+    (sueltas + armadas) y sin las capturas que Dirección marcó «Se capturó de más» o «No se instaló» (`pzSxD`).
+  - Si un color tiene piezas sin explicar ese día, su **merma del corte no se aprueba sola** y su nota lo avisa (no se descuenta dos veces).
+  - **Las de antes** (del conteo a la última hoja sin la pregunta): el coordinador las contesta **una sola vez** desde su Inicio
+    (doc `pzantes_<módulo>`). Con el respaldo de las 8 pm: Escobedo 75 piezas, Apodaca 13, Saltillo 4.
+  - **Dirección decide** en «✅ Por decidir» → «🧩 Piezas sin explicar»: 💰 Cobrar (deuda del coordinador **sin volver a descontar
+    material**, `sinInventario`; no se puede «sumar» si aparece) o No cobrar (docs `pzDecide`). En «¿Todo fluye?» sale el módulo cuyo
+    coordinador no ha contestado las de antes.
+  - **Reporte de auditoría**: nueva sección «Piezas sin explicar» (lo que contestó el coordinador y tu decisión), después de «Lo que falta».
+  - Lo contestado deja la pieza en cero (no en negativo) en el inventario de piezas; **nada de esto mueve el inventario oficial**
+    (comprobado: 516 artículos iguales). Las capturas repetidas cuyo material regresó ya no descuentan piezas.
+- Inventario de piezas: las instalaciones de un día **sin cierre** (p. ej. sábado) cuentan en el **siguiente cierre** (`pzpDiaCierre`,
+  `pzpCargar` ahora lee `cierres`). Así sus puertas toman las «hojas para puertas» de ese cierre y la merma del corte no propone tirar
+  hojas que sí se usaron (caso real 30-nov: Escobedo Cenizo 8.4 → 1.96, Beige 2.32 → 0.13; Apodaca Gris/Choco).
+- **Etapa 3b · Inicio del coordinador** (MODO REDISEÑO, dibujo aprobado el 1-dic; solo módulos con sistema nuevo):
+  - «TU DÍA» en 3 momentos: ☀️ 1 Hoja del día · 2 Reporte de salida; 🔨 4 botones grandes (🔧 Instalación · 📥 Entró material · 📤 Salió
+    material · ➕ Otro movimiento, cada uno con su menú corto); 🌙 3 Reporte de cierre · 4 Cierre del turno y hoja de corte. Cada paso dice si ya
+    está (✓), si toca ahora (naranja) o si ya se pasó (rojo, p. ej. «Falta la hoja de corte del mar 1 de dic»). Antes eran «Tus pasos de hoy»,
+    la tarjeta del reporte de instalaciones, el aviso rojo de la hoja de corte, el recordatorio del cierre y 14 cuadros.
+  - «⚠️ TE TOCA (N)»: debajo, las mismas tarjetas de antes que piden algo (piezas sin explicar, instalaciones que regresó Dirección, material
+    apartado, debes material, cierre que faltó, herramienta…). Arriba sale «Te toca N ⬇️». «Corte sin anotar» ya no sale con el cierre hecho
+    (se anota en el siguiente cierre; sigue en el Inventario).
+  - Pestañas de 7 a 4: 🏠 Inicio · 📦 Inventario · 📜 Historial (movimientos, actas firmadas, pendientes de aprobar, hojas de corte, reportes de
+    instalaciones y mis conteos) · ☰ Más (traspasos y deudas, vehículos, gasolina, reportes, despiece, ¿Cómo hago…?). Nada se quitó: probados los
+    101 botones de los 3 coordinadores sin errores. El cierre ya hecho se puede volver a abrir para agregar algo.
+  - Guadalajara y Tlaquepaque (sin sistema nuevo), supervisores y Dirección ven todo como antes.
+  - **Mensaje de bienvenida** (pedido por Dirección, 2-dic): la primera vez que el coordinador abre la versión nueva le sale «📱 Tu app
+    cambió» (su día en 3 partes, los 4 botones, «Te toca», la pregunta de las piezas y «¿Cómo hago…?»). Sale una sola vez por celular y
+    usuario (`am_nov341_<correo>`) y solo se cierra con «Entendido». Dirección y los módulos sin sistema nuevo no lo ven.
+  - Escobedo (no manda el reporte de instalaciones desde el 16-nov): decidido el 2-dic que en su «Tu día» le siga saliendo en rojo hasta
+    que lo mande, y que a Dirección le avise: «🚦 ¿Todo fluye?» revisa el reporte de salida de **todos** los módulos con sistema nuevo
+    (antes solo de los que lo usaron en 7 días). Apodaca y Saltillo quedan igual.
+  - Pestañas de Dirección: decidido el 2-dic que se quedan en 6.
+- **Etapa 4 · Limpieza:** «Corte del día» a mano e «Instalación manual» (0 usos) ya no salen en ✍️ Anotar; el acceso directo del ícono
+  «Corte del día» ahora abre el cierre. «Poner en cero», «Borrar todo» y «Borrar reportes de instalaciones» pasan a ⚙️ Configuración →
+  «⚠️ Zona peligrosa» (cerrada; todo sigue pidiendo PIN). Reportes de Dirección: de 35 a la vista a 12 en 4 grupos (del día, inventario,
+  instalaciones y otros); los otros 22 en «➕ Más reportes» y el buscador busca en todos; «Instalaciones del día» ya no sale dos veces y el texto
+  chico de cada reporte ya no se sale de la pantalla. El historial del coordinador es su pestaña 📜 (se quitó el botón repetido del Inventario).
+- **Etapa 5 · «❓ ¿Cómo hago…?»** al final de «Tu día» (Dirección y coordinador) y en ☰ Más: las 10 dudas más comunes de cada uno con pasos
+  cortos y «Llévame ahí» (todos probados), y «📖 Qué quiere decir cada palabra» (13 palabras de la app). Solo explica: no mueve nada.
+- Revisión de las 6 etapas con el respaldo de las 8 pm del 1-dic: inventario de los 5 módulos igual a la v340 (516 artículos), sin errores
+  en los 55 botones del Inicio de Dirección ni en los 101 de los coordinadores.
+
 ## v340 — 2026-12-01
 - **En el sistema nuevo todo se descuenta por medida.** El celular de Saltillo seguía descontando las instalaciones con la receta
   (no le llegó la configuración de piezas); los de Apodaca y Escobedo ya iban por medida. Ahora `valPorMedida` también es «sí» en

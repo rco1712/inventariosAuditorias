@@ -44,6 +44,16 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 9. Los PDF se hacen con jsPDF. No uses '−', '→' ni emojis dentro del PDF, porque no se dibujan. `doc.text` lleva solo texto (`String()`).
 10. Dominio propio, plan de Supabase y permisos de la nube están **en pausa** hasta que los aprueben los dueños.
 
+### Cómo trabajar con Dirección (acordado el 1-dic)
+- Dirección pide así: qué pasa (módulo, calle o color, fecha) + qué quiere: «explícame», «dime los pasos» (lo corrige ella)
+  o «arréglalo para siempre» (cambio en la app). Si hay números, manda respaldo.
+- Siempre: revisar el respaldo ANTES de afirmar algo (nunca suponer) → diagnóstico corto (qué, por qué, cuánto) → opciones con
+  riesgo (a mano / actualización) y recomendación → ejemplo en imagen → «súbelo» → revisar el respaldo después para confirmar.
+  Al arreglar algo, revisar los 3 módulos para que no vuelva a pasar en otro.
+- **Revisión diaria:** Dirección manda el respaldo alrededor de las 10 pm, después de los cierres. Se responde con UNA imagen por
+  módulo: piezas contra cortado, instalaciones sin verificar, capturas dobles, mermas raras, celulares sin actualizar y lo que
+  ella tiene que decidir.
+
 ## 3. Archivos
 
 | Archivo | Qué tiene |
@@ -67,11 +77,13 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - `movimientos`: entrada, salida, corte, instalacion, garantia, devolucion, merma, sobrante y ajuste. Tienen `estado`
     pendiente, aprobado o rechazado y pueden estar `anulado`.
   - `instalacionesLog`: una por mueble o puerta, con `calle`, `fechaDia`, `verif`, `cambioDe`/`cambiadaPor` y `registroDuplicado`.
-  - `piezasPrueba`: inventario de piezas, hoja de corte (`tipo` corte), recortes (`reclas`), hoja del día (`hdia_…`)
-    y auditorías de verificación (`audv_…`, tipo `audVerif`).
+  - `piezasPrueba`: inventario de piezas, hoja de corte (`tipo` corte), recortes (`reclas`), hoja del día (`hdia_…`),
+    auditorías de verificación (`audv_…`, tipo `audVerif`) y piezas sin explicar (`pzantes_<mod>` tipo `pzAntes`, `pzdec_…` tipo `pzDecide`).
   - `prestamos` (con eventos), `sobrantes`, `deudasAuditoria`, `resets` (fecha del último conteo inicial por módulo), `config` y `cierres`.
 - **Inventario = conteo inicial (reset) + movimientos.** El motor es `calcFormula` / `calcularFormula`.
   **Lo pendiente cuenta** en lo que debe haber (teórico); lo rechazado o anulado no cuenta.
+  Regla exacta: `cuentaEnInventario(m)` — en el inventario oficial lo pendiente solo cuenta si es `instalacion` o trae
+  `cuentaPendiente` (v341: merma del acta de regreso esperando a Dirección). La hoja del día (`hdCuenta`) cuenta todo lo pendiente.
 - **Hojas (melamina y MDF)** se llevan en **completas** y **cortado**:
   - Las entradas y salidas son de completas.
   - El corte pasa de completas a cortado, sin cambiar el total.
@@ -90,9 +102,41 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 
 ## 5. Flujos importantes y sus reglas
 
+- **🧭 Tu día** (Inicio de Dirección, `pendDirHtml` / `cargarPendDir`, v341): sus 4 pasos — 1 🔍 Verificar · 2 ✅ Por decidir (`D`: todo lo que
+  solo ella decide, una lista) · 3 🚦 ¿Todo fluye? (`chk` por módulo + avisos generales `A`; piezas contra cortado con `dirPzcCalc` en `dirHcCargar`)
+  · 4 ✏️ Hacer un movimiento (`dirMovAbrir`, `DIR_MOV_ACC`). Semáforo por módulo (`MS`). Solo lleva a las pantallas de siempre; no mueve nada.
+  Si agregas un aviso nuevo para Dirección: si ella lo decide, a `D`; si es de un módulo, una línea en `chk`; si es general, a `A`.
+  En `chk`, lo que todavía está a tiempo sale ⏳ (`espera`, no pinta el semáforo) y pasa a ⚠️ a su hora (`DIR_HORA`, sacada de los
+  respaldos): hoja del día 12 pm, reporte de salida 12 pm (todo módulo con sistema nuevo, decidido 2-dic, y los que lo usaron en 7 días), cierre 6 pm
+  (desde las 4 pm sale ⏳). La hoja de corte de hoy y la del día anterior son ⏳ (la pasan el mismo día o al siguiente); más vieja, ⚠️.
+  Domingo no se revisa nada del día. Los celulares de cada módulo cuentan solo coordinadores; los demás aparatos van a `A`.
+- **Inicio del coordinador** (v341, solo coordinadores de módulos con sistema nuevo, `coordNuevoUI()`; los demás ven la app como antes):
+  `renderHomeCoordNuevo` arma «TU DÍA» (`tuDiaCoordHtml`): ☀️ 1 Hoja del día · 2 Reporte de salida · 🔨 4 botones (🔧 Instalación · 📥 Entró
+  · 📤 Salió · ➕ Otro, menús en `coordMenuOps`/`coordMenu`) · 🌙 3 Reporte de cierre · 4 Cierre del turno y hoja de corte (rojo si falta una hoja
+  de corte de un día anterior). Abajo, «⚠️ TE TOCA (N)»: las tarjetas de siempre que piden algo (cada tarjeta cuenta una; arriba, «Te toca N ⬇️»).
+  Pestañas: 🏠 Inicio · 📦 Inventario · 📜 Historial (`renderHistCoord`) · ☰ Más (`renderMasCoordNuevo`). Nada cambia de regla: cada botón abre la
+  pantalla de siempre. Si agregas algo del coordinador: si lo tiene que resolver, su tarjeta va a «Te toca»; si es del día, a un menú; si ya pasó,
+  al Historial; si casi no se usa, a ☰ Más.
+  La primera vez que abre la v341 le sale «📱 Tu app cambió» (`novedadesCoord`), una sola vez por celular y usuario (`am_nov341_<correo>`);
+  solo se cierra con «Entendido». Para otra versión con cambios para el coordinador, cambia la clave y el texto.
+- **«❓ ¿Cómo hago…?»** (v341, `ayudaAbrir`): las 10 dudas de Dirección (`AYUDA_DIR`) o del coordinador (`AYUDA_COORD`), con pasos y «Llévame
+  ahí», y «📖 Qué quiere decir cada palabra» (`AYUDA_PALABRAS`). Si cambias un flujo o un nombre de botón, cambia también su duda aquí.
+- **Limpieza (v341):** en ✍️ Anotar ya no salen «Corte del día» ni «Instalación manual» (`MOV_TIPOS_OCULTOS`; los movimientos viejos se ven
+  igual). Borrar y poner en cero están en ⚙️ Configuración → «⚠️ Zona peligrosa» (cerrada, todo pide PIN). Reportes de Dirección: 12 en 4
+  grupos (`REP_PRINCIPALES`) y los demás en «➕ Más reportes»; el buscador busca en todos.
+
 - **Instalaciones.** Se capturan el mismo día, con calle obligatoria, y el material se descuenta al capturar (queda pendiente).
-  - Dirección verifica en **🔍 Verificar**: «Se instaló», «No se instaló» (el coordinador decide regreso, apartado o merma),
-    «Se capturó dos veces» (`verifRepetida(id,true)`: anula sus descuentos y el material regresa) o «Es captura repetida» (`verifRepetida(id)`: el material se queda), «Se instala otro día».
+  - **Solo Dirección verifica** («la app es un espejo de lo físico»: así se detecta material que no se instaló). Desde v341 la tarjeta
+    de **🔍 Verificar** tiene 4 decisiones: «✅ Se instaló», «❌ No se instaló» (el coordinador firma el acta de regreso),
+    «❓ No coincide o faltó algo» (el coordinador captura lo que de verdad se instaló y vuelve a Verificar; absorbió «🔸 Una parte», que nunca se usó)
+    y «🗂️ Se capturó de más» (panel `acc 'dup'`: enseña las otras capturas de esa calle y si sobró ese material en una hoja del día;
+    `verifRepetida(id,true)` anula sus descuentos y el material regresa, `verifRepetida(id)` lo quita sin regresar material). Puertas: además «⏳ Se instala otro día».
+  - **📄 Ficha de la instalación** (`instFicha(id)`, v341): todo lo que le pasó y cada movimiento con su estado. Solo consulta.
+  - **Acta de regreso** (`verifDestGuardar`): lo que regresa a inventario o a Sobrantes se aplica directo. Desde v341 la **merma** y lo que el
+    coordinador dice que **no tiene** van como merma pendiente (lote propio, `cuentaPendiente`) a Aprobaciones: descuenta igual que antes;
+    si Dirección la rechaza, ese material cuenta como que sí está.
+  - `verifGuardar` ya no sobrescribe quién verificó (`verif.por/fecha`) cuando el coordinador decide (v341).
+  - **Modo automático** (v294, temporal): el coordinador confirmaba sus instalaciones. Desde v341 no se puede prender en módulos con sistema nuevo (`modoAutoMod`).
   - **Cambio de modelo** (`guardarCambioModelo`):
     - Mueve solo la diferencia.
     - Desde v329 confirma con el servidor si la vieja ya estaba aprobada.
@@ -118,7 +162,15 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Hoja de corte** (sección «v273»):
   - El coordinador copia la hoja del cortador.
   - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso.
+  - **Piezas sin explicar** (v341, sección «v341 · Piezas sin explicar»): al guardar, `pzSxPreparar` busca lo que falta de nuevo ese día
+    (`pzSxNuevas`: total de cada pieza, sin capturas «de más» ni «No se instaló», `pzSxD`) y pregunta ✂️ se cortaron (se anotan; deben
+    caber, `pzSxLibre`) · ♻️ retazo (debe alcanzar el retazo anotado, `pzSxRet`) · ❓ no sé (`sinExplicar` en la hoja; deja la pieza en 0).
+    Con «no sé», la merma del corte de ese color no se aprueba sola. Las de antes (hasta `pzSxCorte`) se contestan una vez (`pzantes_<mod>`).
+    Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
+    guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Nada de esto mueve el inventario oficial.
   - «🔁 Corregir pieza mal anotada» (reclas) es solo para Dirección.
+- **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
+  (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.
 - **Hoja del día** (`hdia_…`): conteo diario con firma. Sus diferencias van a «Diferencias por decidir» (`hdResolver`).
 - **Puertas** (`calcularPuerta`): Normal, Con pared falsa, Con dos paredes falsas, Con cubos a los lados y Con cubo al centro.
   - La hoja mide 122×244 y la sierra 5 mm.
@@ -155,6 +207,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `Anti doble toque` | `unaSolaVez` |
 | `v231 · 🧪 Piezas` | Inventario de piezas (`pzpCargar`, `pzpCalcular`) |
 | `v273: Hoja de corte` | Hoja de corte (`hc*`) |
+| `v341 · Etapa 3b: Inicio del coordinador` | Inicio, menús, 📜 Historial y ☰ Más del coordinador (`coordNuevoUI`) |
+| `v341 · Etapa 5: «❓ ¿Cómo hago…?»` | Ayuda (`AYUDA_DIR`, `AYUDA_COORD`, `AYUDA_PALABRAS`) |
 
 ## 7. Cómo probar (Playwright, fuera del repo)
 
@@ -168,6 +222,20 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - que los totales cuadren contra el respaldo.
 
 ## 8. Pendientes y decisiones abiertas
+
+- Por revisar (visto al probar v337): en el inventario de **piezas**, las piezas que el acta de regreso manda a merma o a Sobrantes
+  parecen volver a contarse como regresadas (`pzpCalcular` mapea el regreso completo). Revisar antes de tocar.
+- **Rediseño (MODO REDISEÑO, 1-dic).** Idea de Dirección: «conteo inicial + movimientos = la auditoría cuadra». Coordinador: mañana (hoja del día +
+  reporte de salida), día (4 botones: 🔧 Instalación · 📥 Entró · 📤 Salió · ➕ Otro), tarde (reporte de cierre + cierre del turno con hoja de corte).
+  Dirección: 1 Verificar · 2 Por decidir (UNA lista) · 3 ¿Todo fluye? (revisión diaria automática por módulo) · 4 Hacer un movimiento.
+  Decidido: la hoja del día se queda diario; el reporte de instalaciones se queda (Dirección verifica con él y con el grupo); Gasolina, Pedidos,
+  Maquinaria y Multas pasan a ☰ Más; se quita la lista de «Posibles duplicados» (112 de 134 eran de antes de los conteos) y los dobles se
+  resuelven en Verificar con 🗂️. Uso real medido: «Corte del día» a mano e «Instalación manual» con 0 usos (se quitan).
+  Etapas (las 6 subidas juntas en v341, 2-dic): 1 Verificar + bandeja 🚦 · 2 Inicio de Dirección «🧭 Tu día» ·
+  3 piezas sin explicar · 3b Inicio del coordinador · 4 limpieza (repetidos, reportes 36→12, zona peligrosa, historial único) · 5 palabras y
+  «¿Cómo hago…?». Cada etapa: ejemplo → «hazlo» → prueba con respaldo → «súbelo».
+  Decidido (2-dic): las pestañas de Dirección se quedan en 6 (el dibujo del 1-dic tenía 4: Inicio, Módulos, Reportes y Más). Escobedo no manda
+  el reporte de instalaciones desde el 16-nov: en su «Tu día» le sigue saliendo en rojo hasta que lo mande y a Dirección le avisa «¿Todo fluye?».
 
 - Rol de auditor de zona y módulo Querétaro (diciembre). Conteo inicial nuevo de Saltillo.
 - Ideas en evaluación para cortadores que no registran retazos ni recortes:

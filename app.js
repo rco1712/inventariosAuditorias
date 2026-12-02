@@ -50,7 +50,8 @@ let modoAuto = {activo:false};
 // v297: el coordinador solo puede leer los documentos de SU módulo (permisos de Supabase), así que no veía
 // el documento global. Dirección guarda además una copia por módulo ('modoAuto_<módulo>') que él sí lee.
 let modoAutoLocal = {};
-function modoAutoMod(m){ if(modoAuto && modoAuto.modulos && m in modoAuto.modulos) return !!modoAuto.modulos[m]; if(m in modoAutoLocal) return !!modoAutoLocal[m]; if(modoAuto && !modoAuto.modulos) return !!modoAuto.activo; return false; }
+function modoAutoMod(m){ if(m && typeof sisNuevoMod==='function' && sisNuevoMod(m)) return false; // v341: con sistema nuevo, siempre verifica Dirección
+  if(modoAuto && modoAuto.modulos && m in modoAuto.modulos) return !!modoAuto.modulos[m]; if(m in modoAutoLocal) return !!modoAutoLocal[m]; if(modoAuto && !modoAuto.modulos) return !!modoAuto.activo; return false; }
 let _modoAutoEspejo = false;
 async function modoAutoEspejar(x){
   if(!esAdmin() || !x || !x.modulos) return;
@@ -78,7 +79,7 @@ function estadoNuevoMovimiento(){ return (esAdmin() || modoAutoOn()) ? 'aprobado
 // v181 (confirmado por el usuario): las INSTALACIONES se descuentan desde que el coordinador las
 // captura (aunque estén pendientes); si Dirección las rechaza, el material regresa solo. Todo lo
 // demás (entradas, salidas, regresos, diferencias de cambio de modelo…) cuenta hasta que se aprueba.
-function cuentaEnInventario(m){ if(m.estado==='rechazado') return false; if(m.estado!=='pendiente') return true; return m.tipo==='instalacion' && !m.cambioModelo; }
+function cuentaEnInventario(m){ if(m.estado==='rechazado') return false; if(m.estado!=='pendiente') return true; return (m.tipo==='instalacion' && !m.cambioModelo) || !!m.cuentaPendiente; } // v341: cuentaPendiente = merma del acta de regreso que espera a Dirección (descuenta igual que antes)
 let instSub = 'mueble', instRegreso = false, instRegresoLibre = false;
 let instCambio = null; // cambio de modelo de una instalación ya registrada {logId, desc, fechaDia, categoria, estado, consumo}
 let instPreview = null; // {piezas, consumo:[{itemId,cantidad}], bloqueado, motivosBloqueo:[]}
@@ -250,10 +251,12 @@ function aplicarPermisosUI(){
   // Dirección (confirmado por el usuario, v178): menú corto — Inicio, Inventario, Auditoría, Aprobaciones,
   // Reportes y ⚙️ Configuración. Lo demás se abre desde los botones del Inicio.
   const ocultarTabs = miPerfil.rol==='administracion' ? ['veh','mov','aud','inst','trasp','usr','apr','mas','gar','cat','desp','hist','conf']
-    : (miPerfil.rol==='supervisor'||miPerfil.rol==='gerente'||miPerfil.rol==='auditor') ? ['mov','aud','inst','trasp','usr','apr','ped','mas','conf'] : (miPerfil.rol==='coordinador' ? ['aud','usr','apr','cat','hist','gar','trasp','rep','desp','conf'] : ['mas','mov','ped','inst','gar','trasp','veh','hist','desp','cat','usr']);
+    : (miPerfil.rol==='supervisor'||miPerfil.rol==='gerente'||miPerfil.rol==='auditor') ? ['mov','aud','inst','trasp','usr','apr','ped','mas','conf'] : (miPerfil.rol==='coordinador' ? (coordNuevoUI() ? ['aud','usr','apr','cat','gar','trasp','rep','desp','conf','mov','ped','inst','veh'] : ['aud','usr','apr','cat','hist','gar','trasp','rep','desp','conf']) : ['mas','mov','ped','inst','gar','trasp','veh','hist','desp','cat','usr']);
   document.querySelectorAll('#nav button[data-v]').forEach(b=>{
     b.style.display = ocultarTabs.includes(b.dataset.v) ? 'none' : '';
   });
+  // v341 · etapa 3b: el coordinador del sistema nuevo tiene 4 pestañas: 🏠 Inicio · 📦 Inventario · 📜 Historial · ☰ Más
+  const hb = document.querySelector('#nav button[data-v="hist"]'); if(hb) hb.textContent = coordNuevoUI() ? '📜 Historial' : '🗂️ Historial';
 }
 
 function showPicker(){
@@ -288,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v340';
+const APP_VERSION = 'v341';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -355,14 +358,14 @@ async function init(){
 // ===== App instalable (PWA) =====
 function esAppInstalada(){ return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
 function esIPhone(){ return /iphone|ipad|ipod/i.test(navigator.userAgent||'') || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
-// Accesos directos del ícono (mantener presionado): ?ir=entrada | corte | inst | inv
+// Accesos directos del ícono (mantener presionado): ?ir=entrada | cierre | inst | inv (el viejo «corte» abre el cierre)
 function abrirAccesoDirecto(){
   try{
     const ir = new URLSearchParams(location.search).get('ir');
     if(!ir) return;
     history.replaceState(null, '', location.pathname);
     if(ir==='entrada' && !esSoloLectura()) irA('mov',{tipo:'entrada'});
-    else if(ir==='corte' && !esSoloLectura()) irA('mov',{tipo:'corte',cat:'Melamina'});
+    else if((ir==='cierre' || ir==='corte') && !esSoloLectura()) irA('cierre'); // v341: el corte se anota en el cierre
     else if(ir==='inst' && !esSoloLectura()) irA('inst');
     else if(ir==='inv') irA('inv');
   }catch(e){}
@@ -451,7 +454,7 @@ async function loadStock(){
     // v294: Modo automático (lo prende Dirección en Configuración)
     sub(db.collection('config').where('modulo','==','_global').onSnapshot(snap=>{
       const dn = snap.docs.find(x=>x.id==='sistemaNuevo'); const sn = dn ? (dn.data()||{}) : {modulos:{}};
-      const cambioSN = JSON.stringify(sn.modulos||{}) !== JSON.stringify((sisNuevo&&sisNuevo.modulos)||{}); sisNuevo = sn; if(cambioSN && current==='home') renderHome();
+      const cambioSN = JSON.stringify(sn.modulos||{}) !== JSON.stringify((sisNuevo&&sisNuevo.modulos)||{}); sisNuevo = sn; if(cambioSN) aplicarPermisosUI(); if(cambioSN && current==='home') renderHome();
       const d = snap.docs.find(x=>x.id==='modoAuto'); const nuevo = d ? (d.data()||{}) : {activo:false};
       const cambio = JSON.stringify(nuevo.modulos||nuevo.activo||null) !== JSON.stringify((modoAuto&&(modoAuto.modulos||modoAuto.activo))||null); modoAuto = nuevo;
       if(d && esAdmin() && !_modoAutoEspejo){ _modoAutoEspejo = true; modoAutoEspejar(nuevo); } // una vez por sesión: copia por módulo
@@ -462,7 +465,7 @@ async function loadStock(){
     // v297: copia del modo automático de MI módulo (la que el coordinador sí puede leer)
     const mMod = modulo();
     sub(db.collection('config').where('modulo','==',mMod).onSnapshot(snap=>{
-      const sn = snap.docs.find(x=>x.id==='sisNuevo_'+mMod); if(sn){ const on2 = !!(sn.data()||{}).on; if(sisNuevoLocal[mMod]!==on2){ sisNuevoLocal[mMod] = on2; if(current==='home') renderHome(); } }
+      const sn = snap.docs.find(x=>x.id==='sisNuevo_'+mMod); if(sn){ const on2 = !!(sn.data()||{}).on; if(sisNuevoLocal[mMod]!==on2){ sisNuevoLocal[mMod] = on2; aplicarPermisosUI(); if(current==='home') renderHome(); } }
       const d = snap.docs.find(x=>x.id==='modoAuto_'+mMod); if(!d) return; const on = !!(d.data()||{}).on;
       const cambio = modoAutoLocal[mMod]!==on; modoAutoLocal[mMod] = on; if(cambio && current==='home') renderHome();
     }));
@@ -904,11 +907,10 @@ function renderInv(){
   let html = `<div class="card">
     <div class="row" style="justify-content:space-between">
       <div style="font-size:17px;font-weight:800">📦 Inventario · ${modulo()}</div>
-      ${esAdmin()?`<button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="ceroModulo()">Poner en cero</button>`:''}
     </div>
     ${esAdmin() ? `<button class="btn" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#d97706,#b45309)" onclick="invCorrAbrir()">✏️ Corregir un artículo (mala captura)</button>` : ''}
     ${esAdmin() ? `<button class="btn" style="margin-top:8px;width:100%;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="irA('ini')">🔒 Stock inicial (solo Dirección, con PIN)</button>` : ''}
-    <button class="btn" style="margin-top:8px;width:100%;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="irA('movhist')">📜 Historial de entradas y salidas</button>
+    ${coordNuevoUI() ? '' : `<button class="btn" style="margin-top:8px;width:100%;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="irA('movhist')">📜 Historial de entradas y salidas</button>`}
     <button class="btn" style="margin-top:8px;width:100%;background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none" onclick="pzSetModo('calc');irA('pzenc')">🧮 Calculadora de piezas (solo para checar)</button>
     ${esAdmin()?`<button class="btn" style="margin-top:8px;width:100%;background:transparent;color:#5b6b7f;border:1px solid var(--line);box-shadow:none" onclick="irA('aud');setAudTipo('simulacion')">🧪 Simulador de auditoría (piezas, armados y todo)</button>`:''}
     <p class="hint">Elige qué quieres ver:</p>
@@ -1493,6 +1495,7 @@ function renderHome(){
 
   const nombre = (getCurrentUserEmail?getCurrentUserEmail():'').split('@')[0];
   const faltoCierre = esCoordinador() && !esSoloLectura() && !cierreHechoHoy() ? diasSinCierre() : [];
+  if(coordNuevoUI()) return renderHomeCoordNuevo({destacado, cpLinea: cp.length && !cierreHechoHoy() ? pend[0] : '', faltoCierre, nombre}); // v341 · etapa 3b (el corte sin anotar se anota en el próximo cierre)
   $('#main').innerHTML = `
     <div class="hello">Hola${nombre?' '+nombre:''} 👋<div class="hint" style="margin:2px 0 0;font-size:14px">¿Qué quieres hacer en <strong>${modulo()}</strong>?</div></div>
     ${actaEntHtml()}
@@ -1502,6 +1505,7 @@ function renderHome(){
     ${sisNuevoMod()&&!esAdmin()?'':ayerBtnHtml()}
     ${ccHomeBannerHtml()}
     ${hcFaltaHtml()}
+    ${pzSxHtml(false)}
     ${pend.length?`<div class="card" style="padding:12px">${pend.join('')}</div>`:''}
     ${verifCoordHtml()}
     ${sepHtml()}
@@ -3894,8 +3898,12 @@ function movCorteDiaHtml(){
     ${d?`<p class="hint" style="margin:6px 0 0;color:#7c3aed"><strong>Se guarda como corte del ${fTxt(d)}.</strong> Úsalo solo para un corte que el coordinador no capturó ese día. Si en un cierre de después ya se contó esa hoja como cortada, saldría doble: la app te avisa.</p>`:''}
   </div>`;
 }
+// v341 · Etapa 4 (decidido 1-dic): «Corte del día» a mano e «Instalación manual» tenían 0 usos. El corte ya lo calcula el cierre
+// (si alguien lo anotara aquí, se contaría dos veces) y las instalaciones van por 🔧 Instalación. Se quitan de la vista; los
+// movimientos viejos de esos tipos se siguen viendo igual en el historial.
+const MOV_TIPOS_OCULTOS = ['corte','instalacion'];
 function renderMov(){
-  if(!TIPO_INFO[movTipo]) movTipo='entrada';
+  if(!TIPO_INFO[movTipo] || MOV_TIPOS_OCULTOS.includes(movTipo)) movTipo='entrada';
   const todasCats = [...new Set(CATALOGO.map(i=>i.cat))];
   // "Corte" solo aplica a hojas (Melamina y MDF)
   const cats = movTipo==='corte' ? todasCats.filter(c=>esHoja(CATALOGO.find(i=>i.cat===c))) : todasCats;
@@ -3903,7 +3911,7 @@ function renderMov(){
   const items = CATALOGO.filter(i=>i.cat===movCat);
   const catHoja = movBuscar ? true : (items.length>0 && esHoja(items[0]));
   const info = TIPO_INFO[movTipo];
-  const tiposBtns = Object.keys(TIPO_INFO).map(k=>{ const x=TIPO_INFO[k];
+  const tiposBtns = Object.keys(TIPO_INFO).filter(k=>!MOV_TIPOS_OCULTOS.includes(k)).map(k=>{ const x=TIPO_INFO[k];
     return `<button class="tipobtn ${k===movTipo?'on':''} ${k==='instalacion'?'menor':''}" onclick="if(movTipo!=='${k}'){movVals={};movBuscar='';}movTipo='${k}';renderMov()"><span class="tipo-ic">${x.ic}</span><span><strong>${x.t}</strong><br><small>${x.s}</small></span></button>`; }).join('');
   const catsHtml = cats.map(c=>{ const n=CATALOGO.filter(i=>i.cat===c && Number(movVals[i.id])>0).length; return `<button class="chip ${c===movCat&&!movBuscar?'on':''}" onclick="movCat='${c}';movBuscar='';renderMov()">${ICONO_CAT[c]||''} ${c}${n?' ✓'+n:''}</button>`; }).join('');
   const pregunta = {
@@ -6267,6 +6275,7 @@ async function ccMiConteoPdf(id){
   doc.save('Mi_conteo_'+a.modulo+'_'+String(a.fecha).slice(0,10)+'.pdf');
 }
 function renderHist(){
+  if(coordNuevoUI()) return renderHistCoord(); // v341 · etapa 3b: el coordinador ve su 📜 Historial
   const pend = deudas.filter(d=>d.estado!=='saldada');
   const tabs = `<div class="card" style="padding:10px"><div class="subtabs" style="margin:0">
     <button class="${histTab==='aud'?'active':''}" onclick="histTab='aud';renderHist()">Auditorías (${auditorias.length})</button>
@@ -6836,7 +6845,7 @@ function renderDeudasHtml(){
       <td>${d.itemNombre}<div class="tag">${etiquetaLado(d.lado)}</div></td>
       <td class="neg"><strong>${fmtNum(d.cantidad)}</strong> ${d.unidad||''}</td>
       <td>${new Date(d.fechaAuditoria).toLocaleDateString('es-MX')}<div class="hint" style="margin:2px 0 0">${d.auditor||''}</div></td>
-      <td>${conBoton && esAdmin() ? `<button class="btn small" onclick="saldarDeuda('${d.id}')">Saldar</button><button class="btn small" style="margin-top:6px;background:linear-gradient(135deg,#1f9d55,#178045)" onclick="saldarDeuda('${d.id}',true)">📥 Apareció: sumar</button>` : (d.estado==='saldada' ? `<div class="hint" style="margin:0">${d.notaSaldo||'Saldada'}<br>${d.fechaSaldo?new Date(d.fechaSaldo).toLocaleDateString('es-MX'):''}</div>` : '')}</td>
+      <td>${conBoton && esAdmin() ? `<button class="btn small" onclick="saldarDeuda('${d.id}')">Saldar</button>${d.sinInventario?'':`<button class="btn small" style="margin-top:6px;background:linear-gradient(135deg,#1f9d55,#178045)" onclick="saldarDeuda('${d.id}',true)">📥 Apareció: sumar</button>`}` : (d.estado==='saldada' ? `<div class="hint" style="margin:0">${d.notaSaldo||'Saldada'}<br>${d.fechaSaldo?new Date(d.fechaSaldo).toLocaleDateString('es-MX'):''}</div>` : '')}</td>
     </tr>`).join('');
   return `<div class="card">
       <strong>Faltantes de auditoría (deuda) · ${modulo()}</strong>
@@ -6852,6 +6861,7 @@ function renderDeudasHtml(){
 async function saldarDeuda(id, sumar){
   if(!esAdmin()) return alert('Solo Dirección puede saldar una deuda.');
   const d = deudas.find(x=>x.id===id); if(!d) return;
+  if(sumar && d.sinInventario) return alert('Esta deuda es de piezas sin explicar: no se descontó material por ella, así que no se suma nada. Usa «Saldar».'); // v341
   if(sumar){
     // Confirmado por el usuario: el material faltante apareció → se suma al inventario en el MISMO lado
     // del que faltó (hojas completas o cortado) y la deuda se cierra, sin cargarle nada al coordinador.
@@ -8630,11 +8640,11 @@ function verifReinstPend(l){ const v = l.verif; return !!(v && v.puertas==='rein
 function verifPorRevisar(l){ return !(l.separado && !l.separado.resuelto) && (!l.verif || verifReinstPend(l)); }
 function verifCalcDir(logs, movsAll){
   const reg = regresadasDe(movsAll||[]); const xs = verifSinRevisar(logs, reg);
-  const porMod = {}; xs.forEach(l=>{ porMod[l.modulo]=(porMod[l.modulo]||0)+1; });
+  const porMod = {}, viejoMod = {}; xs.forEach(l=>{ porMod[l.modulo]=(porMod[l.modulo]||0)+1; viejoMod[l.modulo] = Math.max(viejoMod[l.modulo]||0, verifDiasAtras(diaValorInst(l))); });
   const masViejo = xs.reduce((m,l)=>Math.max(m, verifDiasAtras(diaValorInst(l))), 0);
   const espAll = verifEsperando(logs); const atr = espAll.filter(e=>e.atrasada).map(e=>({modulo:e.l.modulo, que:e.que}));
   const esp = {}; espAll.forEach(e=>{ esp[e.l.modulo]=(esp[e.l.modulo]||0)+1; });
-  return {n:xs.length, porMod, masViejo, atr, esp, nEsp:espAll.length};
+  return {n:xs.length, porMod, viejoMod, masViejo, atr, esp, nEsp:espAll.length};
 }
 // Lo que espera al coordinador (puertas sin decidir, cambio de modelo, puertas por reinstalar).
 // Se avisa a Dirección si pasan más de 3 días sin decidir, o más de 7 por reinstalar.
@@ -8673,7 +8683,8 @@ async function verifGuardar(id, datos){
   const d = await db.collection('instalacionesLog').doc(id).get(); const l = d && d.data && d.data(); if(!l) return false;
   const quien = getCurrentUserEmail?getCurrentUserEmail():'';
   const v = Object.assign({}, l.verif||{}, datos);
-  if(datos.estado) Object.assign(v, {por:quien, fecha:new Date().toISOString()});
+  // v341: el coordinador, al decidir a dónde va el material, ya no borra quién verificó y cuándo (antes se sobrescribía).
+  if(datos.estado && (esAdmin() || datos.porCoord || !l.verif || l.verif.estado!==datos.estado)) Object.assign(v, {por:quien, fecha:new Date().toISOString()});
   await db.collection('instalacionesLog').doc(id).update({verif:v});
   return true;
 }
@@ -8706,6 +8717,7 @@ function exigirCalle(pre){
   return null;
 }
 function verifQuien(l){ return (l.creadoPor||'').split('@')[0]; }
+function verifCalleK(l){ return String((l&&l.calle)||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[.,#]/g,' ').replace(/\s+/g,' ').trim(); }
 // v187 (confirmado por el usuario): Dirección ya no dice "cambió el modelo" (no lo sabe): marca
 // "❓ No coincide" y el coordinador, que sí sabe qué se instaló, corrige el modelo.
 const VERIF_TAG = {ok:['✅ Se instaló','#16a34a'], modelo:['❓ No coincide','#3E5CDE'], parte:['🔸 Una parte','#d97706'], no:['❌ No se instaló','#dc2626']};
@@ -8761,6 +8773,55 @@ function verifBuscarPintar(){
 }
 function verifIrA(id){ const l = (verifLogs||[]).find(x=>x.id===id); if(!l) return; verifMod = l.modulo; verifDia = diaValorInst(l); verifPanel = null; verifPintar();
   setTimeout(()=>{ const el = [...document.querySelectorAll('#main .card, #main .movitem')].find(e=>e.innerText.includes(l.descripcion) && (!l.calle || e.innerText.includes(l.calle)) && !e.closest('#verif-res')); if(el){ el.scrollIntoView({behavior:'smooth', block:'center'}); el.style.outline='3px solid #f59e0b'; setTimeout(()=>el.style.outline='', 2500); } }, 50); }
+// v341 (pedido por el usuario: «la app es un espejo de lo que hay físico»): 📄 Ficha de la instalación. En un solo
+// lugar, todo lo que le pasó: quién la capturó y cuándo, tu verificación, lo que decidió el coordinador, el acta de
+// regreso y CADA movimiento de material con su estado. Solo consulta: no mueve nada.
+function instFichaLinkHtml(l){ return (l && esAdmin()) ? `<button class="btn small" style="margin:6px 0 0;padding:4px 10px;min-height:30px;font-size:12.5px;background:transparent;color:#0e7490;border:1px solid #0e7490;box-shadow:none" onclick="event.stopPropagation();instFicha('${l.id}')">📄 Ficha completa</button>` : ''; }
+async function instFicha(id){
+  const L = (verifLogs && verifLogs.length) ? verifLogs : (instLog||[]);
+  const l = L.find(x=>x.id===id); if(!l) return;
+  let ms = (verifMovsAll && verifMovsAll.length) ? verifMovsAll : null;
+  if(!ms){ try{ ms = (await db.collection('movimientos').where('modulo','==',l.modulo).get()).docs.map(d=>({id:d.id, ...d.data()})); }catch(e){ ms = []; } }
+  let acta = null; try{ const d = await db.collection('piezasPrueba').doc('actaReg_'+id).get(); acta = d && d.data && d.data(); }catch(e){}
+  const quien = e => String(e||'').split('@')[0] || '—';
+  const nom = iid => ((CATALOGO.find(i=>i.id===iid)||{}).nombre||iid||'').replace(/^Melamina /,'');
+  const ev = []; const add = (f, ic, t, d, c) => ev.push({f:f||'', ic, t, d:d||'', c:c||'var(--ink)'});
+  add(l.fecha, '📝', 'La capturó '+quien(l.creadoPor), `Dice que se instaló el ${fCorta(l.fechaDia||diaLocal(l.fecha))}${l.nota?' · '+escCalle(l.nota):''}`);
+  if(l.fechaCorregida) add(l.fechaCorregida.en, '📅', 'Cambiaste el día de instalación', `Antes: ${fCorta(l.fechaCorregida.antes)}`);
+  if(l.cambioDe){ const o = L.find(x=>x.id===l.cambioDe); add(l.fecha, '🔄', 'Viene de un cambio de modelo', o ? 'Antes: '+o.descripcion.split(' · ').slice(0,3).join(' · ') : ''); }
+  if(l.cambiadaPor){ const n = L.find(x=>x.id===l.cambiadaPor); add((n&&n.fecha)||'', '🔄', 'Se cambió de modelo', n ? 'Ahora: '+n.descripcion.split(' · ').slice(0,3).join(' · ') : '', '#3E5CDE'); }
+  (l.verifPrevios||[]).forEach(v=>{ const t = VERIF_TAG[v.estado]; if(t) add(v.fecha, '🔍', t[0]+(v.porCoord?' (lo dijo el coordinador)':''), quien(v.por), t[1]); });
+  if(l.pospuesta) add(l.pospuesta.en||'', '⏳', 'Pasó para otro día', `Al ${fCorta(l.fechaDia)}${l.pospuesta.nota?' · '+escCalle(l.pospuesta.nota):''}`, '#7c3aed');
+  const v = l.verif;
+  if(v && v.estado){ const t = VERIF_TAG[v.estado] || ['🔍 '+v.estado,'#0e7490'];
+    const vOk = !!v.por && v.por!==l.creadoPor, vF = v.fechaDecision && (!v.fecha || v.fechaDecision<=v.fecha) ? new Date(Date.parse(v.fechaDecision)-1000).toISOString() : v.fecha; // antes de v341 la fecha se sobrescribía al decidir
+    add(vF, '🔍', v.porCoord ? t[0]+' · lo confirmó el COORDINADOR (modo automático)' : (v.auto==='repetida' ? '🗂️ La quitaste: se capturó de más' : t[0]+' · lo verificaste tú'), (v.porCoord?'⚠️ Dirección no la verificó · ':'')+(v.nota?'“'+escCalle(v.nota)+'”':''), v.porCoord ? '#b45309' : t[1]);
+    if(!vOk && !v.porCoord) ev[ev.length-1].sinHora = true;
+    if(v.puertas && v.puertas!=='pendiente'){ const P = {regreso:'↩️ Decidió: regresa al inventario', sobrantes:'🧩 Decidió: a Sobrantes', merma:'🗑️ Decidió: a merma', reinstalar:'🔁 Decidió: se vuelve a instalar', reinstalada:'🔁 Dice que ya se volvió a instalar', cambio:'✏️ Corrigió el modelo'}[v.puertas];
+      if(P) add(v.fechaDecision||v.fechaReinst||'', '👤', P+' ('+quien(l.creadoPor)+')', (v.faltan||[]).length ? '❌ Dijo que NO tiene: '+v.faltan.map(f=>fmtNum(f.q)+' '+String(f.nombre||'').replace(/^Melamina /,'')).join(', ') : '', (v.faltan||[]).length?'#dc2626':'var(--ink)'); }
+    else if(v.puertas==='pendiente') add('', '⏳', 'Esperando que el coordinador decida a dónde va el material', 'El material sigue apartado (descontado)', '#dc2626');
+  } else if(l.estado!=='rechazado') add('', '🔍', 'Aún no la verificas', '', '#d97706');
+  if(l.registroDuplicado) add(l.registroDuplicado.en, '🗂️', 'Se capturó de más', l.registroDuplicado.regresa ? 'El material regresó ('+(l.registroDuplicado.movs||0)+' descuentos anulados)' : 'El material no regresó (ya se había ajustado)', '#6b7280');
+  if(acta) add(acta.fecha, '✍️', 'Acta de regreso firmada', (acta.firma&&acta.firma.nombre?acta.firma.nombre:'')+((acta.faltan||[]).length?' · ❌ faltó: '+acta.faltan.map(f=>fmtNum(f.q)+' '+String(f.nombre||'').replace(/^Melamina /,'')).join(', '):' · regresó completo'), (acta.faltan||[]).length?'#dc2626':'#15803d');
+  ev.sort((a,b)=>(a.f||'9').localeCompare(b.f||'9'));
+  const mov = ms.filter(m=>m.modulo===l.modulo && (m.instalacionId===id || m.loteId===id)).sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||'')));
+  const TIP = {instalacion:['📤','Salió'], devolucion:['↩️','Regresó'], merma:['🗑️','Merma'], sobrante:['🧩','A Sobrantes'], ajuste:['🔧','Ajuste']};
+  const est = m => m.anulado ? '<span style="color:#6b7280">anulado</span>' : m.estado==='rechazado' ? '<span style="color:#dc2626">rechazado</span>' : m.estado==='pendiente' ? '<span style="color:#d97706;font-weight:800">⏳ por aprobar</span>' : '<span style="color:#15803d">✅</span>';
+  const neto = {}; mov.forEach(m=>{ if(m.anulado || m.estado==='rechazado') return; const s = m.tipo==='instalacion' ? -1 : m.tipo==='devolucion' ? 1 : m.tipo==='merma' ? -1 : m.tipo==='sobrante' ? -1 : 0; if(!s) return; neto[m.itemId] = (neto[m.itemId]||0) + s*(Number(m.cantidad)||0); });
+  const netoTxt = Object.keys(neto).filter(k=>Math.abs(neto[k])>0.0005).map(k=>`${fmtNum(-neto[k])} ${nom(k)}`).join(' · ');
+  let ov = document.getElementById('inst-ficha'); if(!ov){ ov = document.createElement('div'); ov.id = 'inst-ficha'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto'; document.body.appendChild(ov); }
+  const M = MODULOS.find(m=>m.nombre===l.modulo)||{color:'#666'};
+  ov.innerHTML = `<div style="width:100%;max-width:460px;background:var(--card);color:var(--ink);border-radius:18px;padding:14px;margin-top:8px;border-top:8px solid ${M.color}">
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div style="font-size:17px;font-weight:900">📄 Ficha de la instalación</div><button onclick="document.getElementById('inst-ficha').remove()" style="all:unset;cursor:pointer;font-size:22px;color:var(--sub)">✕</button></div>
+    <div style="font-weight:800;margin-top:4px">${l.categoria==='Puerta'?'🚪':'🗄️'} ${l.descripcion.split(' · ').slice(0,3).join(' · ')}</div>${calleHtml(l,true)}
+    <div class="hint" style="margin:2px 0 0">${l.modulo}</div>
+    <div style="margin-top:12px;font-weight:900">🕒 Lo que le pasó</div>
+    ${ev.map(e=>`<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)"><span style="font-size:17px">${e.ic}</span><div style="flex:1;min-width:0"><div style="font-weight:800;color:${e.c}">${e.t}</div>${e.d?`<div class="hint" style="margin:0">${e.d}</div>`:''}<div class="hint" style="margin:0;font-size:12px">${e.f && !e.sinHora ? fHora(e.f) : ''}</div></div></div>`).join('')}
+    <div style="margin-top:12px;font-weight:900">📦 Material (cada movimiento)</div>
+    ${mov.length ? mov.map(m=>{ const t = TIP[m.tipo]||['•',m.tipo]; return `<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px;${m.anulado||m.estado==='rechazado'?'opacity:.55;text-decoration:line-through':''}"><span>${t[0]}</span><span style="flex:1;min-width:0">${t[1]} · <strong>${fmtNum(m.cantidad)}</strong> ${nom(m.itemId)}</span><span style="white-space:nowrap">${est(m)}</span></div>`; }).join('') : '<div class="hint">Sin movimientos.</div>'}
+    <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(14,116,144,.10);font-size:14px"><strong>Neto que salió del inventario:</strong> ${netoTxt || 'nada (todo regresó)'}</div>
+    <p class="hint" style="margin:8px 0 0">Solo consulta: aquí no se mueve nada.</p></div>`;
+}
 // v324 (pedido por el usuario): una instalación capturada dos veces se quita del registro (reportes, verificar,
 // duplicados) SIN regresar material: su descuento se queda (p. ej. porque la auditoría ya lo ajustó).
 async function verifRepetida(id, regresa){
@@ -8787,12 +8848,12 @@ async function verifRepetida(id, regresa){
 // Se detecta así: la nueva dice «Cambio de modelo · antes: X» y no tiene cambioDe; la vieja (mismo módulo, calle, día y
 // modelo X) sigue viva y se aprobó ANTES del cambio, después del último reinicio del módulo.
 let verifMovsAll = [];
-function cambiosRotos(){
-  const L = verifLogs || [], nrm = x => String(x||'').toLowerCase().replace(/\s+/g,' ').trim(), out = [];
+function cambiosRotos(Lx, Mx){ // v341: también se llama desde la bandeja de Dirección con sus propios datos
+  const L = Lx || verifLogs || [], MV = Mx || verifMovsAll || [], nrm = x => String(x||'').toLowerCase().replace(/\s+/g,' ').trim(), out = [];
   L.forEach(n=>{ const nt = String(n.nota||''); if(!nt.startsWith('Cambio de modelo · antes: ') || n.cambioDe || n.cambioOrigen || n.cambioRotoNo || n.estado==='rechazado' || !nrm(n.calle)) return; // v336
     const antes = nt.slice('Cambio de modelo · antes: '.length).split(' · ')[0];
     const olds = L.filter(o=>o.id!==n.id && o.modulo===n.modulo && nrm(o.calle)===nrm(n.calle) && String(o.descripcion||'').split(' · ')[0]===antes && (o.fecha||'')<(n.fecha||'') && o.estado!=='rechazado' && !o.cambiadaPor && !o.duplicadoAnulado && !o.registroDuplicado && (o.fechaDia||'')===(n.fechaDia||''))
-      .filter(o=>{ const ms = (verifMovsAll||[]).filter(m=>(m.loteId===o.id || m.instalacionId===o.id) && m.tipo==='instalacion' && !m.anulado && m.estado!=='rechazado');
+      .filter(o=>{ const ms = MV.filter(m=>(m.loteId===o.id || m.instalacionId===o.id) && m.tipo==='instalacion' && !m.anulado && m.estado!=='rechazado');
         const r = (typeof resetMap!=='undefined' && resetMap[o.modulo]) || '';
         return ms.length && ms.every(m=>(m.fecha||'')>r) && ms.some(m=>(m.revisadoEn||m.fecha||'')<(n.fecha||'') && m.estado==='aprobado'); });
     if(olds.length) out.push({n, o:olds[0]}); });
@@ -8880,12 +8941,11 @@ function verifPintar(){
         <div class="hint" style="margin:2px 0 0">${l.modulo}${verifQuien(l)?' · '+verifQuien(l):''}${l.nota?' · '+l.nota:''}${l.estado==='pendiente'?' · <span style="color:#d97706">aún sin aprobar · ✅ la aprueba</span>':''}</div>
         ${verifPospHtml(l)}
         ${(l.fechaDia && l.fecha && diaLocal(l.fecha)!==l.fechaDia && !l.verif && !l.pospuesta) ? `<div style="margin:8px 0 0;padding:9px 11px;border-radius:10px;background:#fde047;color:#1a1a1a;border:2px solid #d97706;font-size:13.5px"><strong>⚠️ Se capturó el ${fCorta(diaLocal(l.fecha))}, pero dice que se instaló el ${fCorta(l.fechaDia)}.</strong> Revisa que sí esté en el reporte del grupo del ${fCorta(l.fechaDia)}.${true?`<div style="margin-top:6px"><button class="btn small" style="background:#b45309" onclick="verifCambiarFecha('${l.id}')">📅 Es del ${fCorta(diaLocal(l.fecha))}: cambiar la fecha</button></div>`:''}</div>` : ''}
-        ${verifDetalleHtml(l)}</div></div>
+        ${verifDetalleHtml(l)}${instFichaLinkHtml(l)}</div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
-        ${btn(l.id,'ok','✅ Se instaló','#16a34a')}${btn(l.id,'parte','🔸 Una parte','#d97706')}
-        ${btn(l.id,'no','❌ No se instaló','#dc2626')}${btn(l.id,'modelo','❓ No coincide','#3E5CDE')}
-        ${reagendable(l)?`<div style="grid-column:1/-1;display:grid">${btn(l.id,'otro','⏳ Se instala otro día','#7c3aed')}</div>`:''}
-        ${esAdmin()?`<button class="btn small" style="grid-column:1/-1;background:transparent;color:#6b7280;border:1.5px dashed #6b7280;box-shadow:none" onclick="verifRepetida('${l.id}',true)">🗂️ Se capturó dos veces (el material regresa)</button><button class="btn small" style="grid-column:1/-1;background:transparent;color:#6b7280;border:1.5px dashed #6b7280;box-shadow:none" onclick="verifRepetida('${l.id}')">🗂️ Es captura repetida (el material no regresa)</button>`:''}</div>
+        ${btn(l.id,'ok','✅ Se instaló','#16a34a')}${btn(l.id,'no','❌ No se instaló','#dc2626')}
+        ${btn(l.id,'modelo','❓ No coincide o faltó algo','#3E5CDE')}${esAdmin()?btn(l.id,'dup','🗂️ Se capturó de más','#6b7280'):''}
+        ${reagendable(l)?`<div style="grid-column:1/-1;display:grid">${btn(l.id,'otro','⏳ Se instala otro día (solo puertas)','#7c3aed')}</div>`:''}</div>
       ${verifPanel && verifPanel.id===l.id ? verifPanelHtml(l) : ''}</div>`; };
   $('#main').innerHTML = `${esAdmin()?cambiosRotosHtml():''}
     <div class="card" style="padding:12px;border:2px solid ${rojo?'#dc2626':'#0e7490'}">
@@ -8905,7 +8965,7 @@ function verifPintar(){
       const cab = k && nCalle[k]>1 && k!==prev ? `<div style="margin:14px 2px 4px;font-weight:900;font-size:14px;color:#0e7490">📍 ${escCalle(l.calle)} · ${nCalle[k]} instalaciones en este domicilio</div>` : '';
       return cab + tarjeta(l); }).join('')}
     ${pend.length>1 || (pend.length===1 && hechas.length) ? `${verifTodasEnCurso?`<button class="btn" disabled style="width:100%;min-height:54px;background:#0e7490;opacity:.8">⏳ Verificando… no lo toques otra vez</button>`:`<button class="btn" style="width:100%;min-height:54px;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="verifTodasOk()">✅ Todas las demás de ${verifMod} sí se instalaron (${pend.length})</button>`}` : ''}
-    ${hechas.length?`<div class="card" style="padding:12px"><strong>Ya revisadas · ${hechas.length}</strong>${hechas.map(l=>`<div class="movitem" style="padding:8px 10px;margin-top:6px;align-items:flex-start"><span style="min-width:0;flex:1"><span class="invname">${l.categoria==='Puerta'?'🚪':'🗄️'} ${l.descripcion}</span>${calleHtml(l)}<span class="hint" style="display:block;margin:2px 0 0">${l.modulo}${(l.verif||{}).nota?' · “'+l.verif.nota+'”':''}</span><span style="display:block;margin-top:4px">${verifEstadoTxt(l)}</span></span>${(l.verif||{}).estado==='ok'?`<button class="btn small" style="background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="verifDeshacer('${l.id}')">Deshacer</button>`:''}</div>`).join('')}</div>`:''}`;
+    ${hechas.length?`<div class="card" style="padding:12px"><strong>Ya revisadas · ${hechas.length}</strong>${hechas.map(l=>`<div class="movitem" style="padding:8px 10px;margin-top:6px;align-items:flex-start"><span style="min-width:0;flex:1"><span class="invname">${l.categoria==='Puerta'?'🚪':'🗄️'} ${l.descripcion}</span>${calleHtml(l)}<span class="hint" style="display:block;margin:2px 0 0">${l.modulo}${(l.verif||{}).nota?' · “'+l.verif.nota+'”':''}</span><span style="display:block;margin-top:4px">${verifEstadoTxt(l)}</span>${instFichaLinkHtml(l)}</span>${(l.verif||{}).estado==='ok'?`<button class="btn small" style="background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="verifDeshacer('${l.id}')">Deshacer</button>`:''}</div>`).join('')}</div>`:''}`;
 }
 // v307 (pedido por el usuario): las instalaciones agendadas para hoy o después también se pueden verificar ya, si en el
 // grupo ya reportaron que se instalaron, para no dejar pendientes que se olviden.
@@ -9050,15 +9110,27 @@ function verifPanelHtml(l){
   const notaNo = nota('Motivo para el coordinador (opcional): ej. no está en el reporte del grupo');
   const caja = (c, html) => `<div style="margin-top:10px;padding:12px;border-radius:12px;border:2px solid ${c};background:linear-gradient(0deg,${c}14,${c}14),var(--card)">${html}</div>`;
   const lista = `<ul style="margin:6px 0 0 18px;padding:0">${(l.consumo||[]).filter(c=>Number(c.cantidad)>0).map(c=>{ const it=CATALOGO.find(i=>i.id===c.itemId); return it?`<li>${fmtNum(c.cantidad)} ${it.unidad} ${it.nombre}</li>`:''; }).join('')}</ul>`;
-  if(acc==='modelo') return caja('#3E5CDE', `<strong>❓ ${l.descripcion.split(' · ')[0]}: no coincide con el reporte del grupo</strong>
-    <p class="hint" style="margin:4px 0 0">Se le regresa al coordinador de ${M} para que corrija el modelo que de verdad se instaló. Solo se mueve la diferencia de material y <strong>te vuelve a llegar para verificar</strong>.</p>
-    <input id="verif-nota" placeholder="Nota (opcional): ej. en el grupo sale con cajonera" style="margin-top:8px">
+  if(acc==='modelo') return caja('#3E5CDE', `<strong>❓ ${l.descripcion.split(' · ')[0]}: no coincide con el reporte del grupo o faltó algo</strong>
+    <p class="hint" style="margin:4px 0 0">Se le regresa al coordinador de ${M} para que capture lo que <strong>de verdad</strong> se instaló (otro modelo, o el mueble sin la parte que faltó). Solo se mueve la diferencia de material y <strong>te vuelve a llegar para verificar</strong>.</p>
+    <input id="verif-nota" placeholder="Nota (opcional): ej. en el grupo sale sin cajonera" style="margin-top:8px">
     <button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#3E5CDE" onclick="verifPedirModelo('${l.id}')">📨 Regresarla al coordinador</button>`);
   if(acc==='parte') return caja('#d97706', `<strong>🔸 Solo se instaló una parte</strong>
     <p class="hint" style="margin:4px 0 0">Elige qué regresó: eso vuelve al inventario de ${M} (o a merma o sobrantes). Lo que sí se instaló se queda descontado.</p>
     ${l.estado==='pendiente'?`<p class="hint" style="margin:4px 0 0">Esta instalación aún no estaba aprobada: se aprueba lo que sí se instaló.</p>`:''}
     ${nota('Nota para el coordinador (opcional): ej. faltó la cajonera')}
     <button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#d97706" onclick="verifParte('${l.id}')">🔸 Elegir lo que regresó</button>`);
+  if(acc==='dup'){ // v341: un solo botón «Se capturó de más» (antes eran dos: v324 y v331)
+    const k = verifCalleK(l), d = l.descripcion.split(' · ')[0];
+    const otras = (verifLogs||[]).filter(o=>o.id!==l.id && o.modulo===l.modulo && k && verifCalleK(o)===k && o.estado!=='rechazado' && !o.cambiadaPor && !o.registroDuplicado && !o.duplicadoAnulado);
+    const its = new Set((l.consumo||[]).map(c=>c.itemId));
+    const aud = (verifMovsAll||[]).filter(m=>m.modulo===l.modulo && m.hojaDiaId && m.estado==='aprobado' && !m.anulado && m.tipo!=='merma' && its.has(m.itemId) && (m.fecha||'')>(l.fecha||'')).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+    return caja('#6b7280', `<strong>🗂️ ${d}: se capturó de más</strong>
+      <p class="hint" style="margin:4px 0 0">El mueble se instaló <strong>una</strong> vez y se capturó dos. Esta captura se quita de Verificar y del reporte de instalaciones.</p>
+      ${otras.length ? `<div style="margin-top:8px;font-size:13.5px"><strong>Otras capturas en 📍 ${escCalle(l.calle)}:</strong>${otras.map(o=>`<div style="margin-top:4px;padding:6px 8px;border-radius:8px;background:var(--card);border:1px solid var(--line)">${o.categoria==='Puerta'?'🚪':'🗄️'} ${o.descripcion.split(' · ').slice(0,3).join(' · ')}<div class="hint" style="margin:0">Capturada ${fHora(o.fecha)} · ${verifQuien(o)||''} · ${o.verif&&o.verif.estado==='ok'?'✅ ya verificada':'por verificar'}</div></div>`).join('')}</div>`
+        : `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(220,38,38,.10);color:#b91c1c;font-weight:800;font-size:13.5px">⚠️ No hay otra captura en esta calle. Revisa bien antes de quitarla.</div>`}
+      ${aud.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:13.5px">⚠️ Después de esta captura, en una auditoría u hoja del día <strong>sobró</strong> material de este mueble y lo sumaste: ${aud.slice(0,3).map(m=>fmtNum(m.cantidad)+' '+String(m.itemNombre||'').replace(/^Melamina /,'')+' ('+fCorta(diaLocal(m.fecha))+')').join(' · ')}. Si ese sobrante era por esta captura de más, usa la opción de abajo.</div>` : ''}
+      <button class="btn" style="width:100%;min-height:50px;margin-top:10px;background:#4b5563" onclick="verifRepetida('${l.id}',true)">↩️ Quitarla · el material regresa al inventario</button>
+      <button class="btn small" style="width:100%;margin-top:6px;background:transparent;color:#6b7280;border:1.5px dashed #6b7280;box-shadow:none" onclick="verifRepetida('${l.id}')">Ya se ajustó en una auditoría · quitarla sin regresar material</button>`); }
   if(acc==='otro'){ const hoy = fechaHoyLocal();
     return caja('#7c3aed', `<strong>⏳ No se instaló, pero se instala otro día</strong>
       <p class="hint" style="margin:4px 0 0">No se rechaza: el material <strong>sigue descontado</strong> (ya está cortado para esta instalación) y no se mueve nada. La instalación pasa al día que elijas y te vuelve a salir en Verificar con el reporte del grupo de ese día.</p>
@@ -9070,7 +9142,7 @@ function verifPanelHtml(l){
   if(acc==='no'){ const pl = l.categoria==='Puerta';
     return caja('#dc2626', `<strong>❌ ${l.descripcion.split(' · ').slice(0,2).join(' · ')}: no se instal${pl?'aron':'ó'}</strong>
       <p class="hint" style="margin:4px 0 0">Al coordinador de ${M} le sale el aviso: los <strong>herrajes regresan solos</strong> a su inventario y él elige a dónde va la <strong>melamina</strong>: 📦 a su inventario · 🧩 a Sobrantes · 🗑️ a Merma.</p>${lista}
-      <p class="hint" style="margin:4px 0 0">Se aplica directo, sin pasar por Aprobaciones. Mientras no elija, el material sigue descontado. Si después sí se instala, la captura otra vez como nueva.</p>
+      <p class="hint" style="margin:4px 0 0">Lo que regresa a su inventario o a Sobrantes se aplica directo. <strong>La merma y lo que diga que no tiene te llegan a Aprobaciones</strong> (v341). Mientras no elija, el material sigue descontado. Si después sí se instala, la captura otra vez como nueva.</p>
       ${notaNo}
       <button class="btn" style="width:100%;min-height:50px;margin-top:10px;background:#dc2626" onclick="verifNoInstalo('${l.id}')">📨 Avisar al coordinador</button>`);
   }
@@ -9491,7 +9563,7 @@ async function renderActas(){
       ${(d.herrajes||[]).map(h=>`<div style="display:flex;justify-content:space-between;font-size:13.5px;border-top:1px solid var(--line);padding:2px 0"><span>${nom(h.itemId)} · regresan ${fmtNum(h.q)}</span><span style="color:${h.tengo<h.q?'#dc2626':'#16a34a'}">${h.tengo<h.q?'tiene '+fmtNum(h.tengo):'✔ los tiene'}</span></div>`).join('')}
       ${(d.piezas||[]).map(r=>`<div style="display:flex;justify-content:space-between;font-size:13.5px;border-top:1px solid var(--line);padding:2px 0"><span>${r.n==='Melamina (toda)'?'Melamina '+nom(r.itemId).replace('Melamina ',''):fmtNum(r.q)+' '+r.n+' '+(r.dim||'')}</span><span>${VD_TXT[r.d]||r.d}</span></div>`).join('')}`;
     if(d.tipo==='audVerif'){ const RS = {ok:'✅ aceptada', deuda:'💰 deuda', recontar:'🔁 recontar'};
-      return `<div class="hint" style="margin:4px 0">${d.total} renglones revisados · ${(d.difs||[]).length} diferencia(s)</div>` + ((d.difs||[]).length ? (d.difs||[]).map(x=>{ const rs = (d.resol||{})[x.k]; return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;border-top:1px solid var(--line);padding:3px 0"><span>${x.grupo.replace('Piezas · ','')} · ${x.n}${rs?` <b>${RS[rs.acc]}</b>`:''}</span><strong style="white-space:nowrap;color:${x.sep||x.dif<0?'#dc2626':'#0369a1'}">${x.sep?(x.nota||'revisar'):`${fmtNum(x.teo)} → ${fmtNum(x.fis)} (${x.dif>0?'+':''}${fmtNum(x.dif)})`}</strong></div>`; }).join('') : '<div class="hint">✅ Todo cuadró</div>'); }
+      return `<div class="hint" style="margin:4px 0">${d.total} renglones revisados · ${(d.difs||[]).length} diferencia(s)${(d.sx||[]).length?` · <b style="color:#c2410c">🧩 ${d.sx.reduce((t,x)=>t+(Number(x.q)||0),0)} pieza(s) sin explicar (en el PDF)</b>`:''}</div>` + ((d.difs||[]).length ? (d.difs||[]).map(x=>{ const rs = (d.resol||{})[x.k]; return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;border-top:1px solid var(--line);padding:3px 0"><span>${x.grupo.replace('Piezas · ','')} · ${x.n}${rs?` <b>${RS[rs.acc]}</b>`:''}</span><strong style="white-space:nowrap;color:${x.sep||x.dif<0?'#dc2626':'#0369a1'}">${x.sep?(x.nota||'revisar'):`${fmtNum(x.teo)} → ${fmtNum(x.fis)} (${x.dif>0?'+':''}${fmtNum(x.dif)})`}</strong></div>`; }).join('') : '<div class="hint">✅ Todo cuadró</div>'); }
     if(d.tipo==='hojaDia'){ const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; }); const RS = {ok:'✅ aceptada', deuda:'💰 deuda', recontar:'🔁 recontar'};
       return (d.grupos||[]).map(g=>`<div style="margin-top:6px;font-weight:800;font-size:13px">${g.t}</div>${g.rows.map(r=>{ const x = df[r.k], rs = (d.resol||{})[r.k]; return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;border-top:1px solid var(--line);padding:2px 0"><span>${r.n}${x?`<span style="display:block;color:#dc2626;font-weight:700">${x.sep?'':'tiene '+fmtNum(x.tengo)+' · '}${x.motivo}${rs?' · '+RS[rs.acc]:' · por decidir'}</span>`:''}</span><strong style="white-space:nowrap">${r.sep?'':fmtNum(r.t)+' → '+fmtNum(r.d)}</strong></div>`; }).join('')}`).join(''); }
     if(d.tipo==='actaEntrega'){ const ob = new Set(((d.firma&&d.firma.objeciones)||[]).map(o=>o.k)), nt = {}; ((d.firma&&d.firma.objeciones)||[]).forEach(o=>{ nt[o.k]=o.nota; });
@@ -9539,6 +9611,10 @@ async function actaPDF(id){
     const decid = x => { const r = (d.resol||{})[x.k]; return r ? {t:pdfS({ok:'Aceptada', deuda:'Deuda', recontar:'Recontar'}[r.acc]||r.acc), b:true, col:r.acc==='deuda'?ROJ:r.acc==='recontar'?[180,83,9]:VER} : {t:'Por decidir', col:[120,120,120]}; };
     if(neg.length) S.tabla([{t:'Articulo',w:84},{t:'Teorico',w:22},{t:'Fisico',w:22},{t:'Falta',w:22},{t:'Decision',w:32}], neg.map(x=>[{t:nombreDif(x), b:true}, String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:String(fmtNum(x.dif)), col:ROJ, b:true}, decid(x)]), ROJ);
     if(sepx.length) S.tabla([{t:'Material separado / sobrantes que no estan completos',w:182}], sepx.map(x=>[pdfS(x.n+(x.nota?' - '+x.nota:''))]), ROJ);
+    // v341: piezas que se instalaron y nadie anotó en la hoja de corte: no salen arriba; aquí con lo que contestó el coordinador y tu decisión.
+    if((d.sx||[]).length){ const NAR = [194,65,12], RSX = {corte:'Se cortaron', retazo:'De un retazo', nose:'No se'};
+      S.seccion(pdfS('Piezas sin explicar'), pdfS('Se instalaron y no estaban en la hoja de corte. No se cuentan arriba: tu decides si se cobran (sin volver a descontar material).'), NAR);
+      S.tabla([{t:'Pieza',w:66},{t:'Cant.',w:14},{t:'Donde',w:46},{t:'Contesto',w:26},{t:'Decision',w:30}], d.sx.map(x=>[pdfS(x.color+' · '+x.n), String(x.q), pdfS(((x.calles||[]).slice(0,2).join(', ')||'-')+(x.dia?' · '+x.dia:'')), pdfS(RSX[x.resp]||'Sin contestar'), x.dec ? {t:pdfS(x.dec==='cobrar'?'Deuda':'No se cobra'), b:true, col:x.dec==='cobrar'?ROJ:VER} : {t:'Por decidir', col:[120,120,120]}]), NAR); }
     if(pos.length){ S.seccion(pdfS('Lo que sobra (diferencia positiva)'), pdfS(pos.length+' renglon(es) con mas de lo que dice la app'), [3,105,161]);
       S.tabla([{t:'Articulo',w:84},{t:'Teorico',w:22},{t:'Fisico',w:22},{t:'Sobra',w:22},{t:'Decision',w:32}], pos.map(x=>[nombreDif(x), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:'+'+fmtNum(x.dif), col:[3,105,161], b:true}, decid(x)]), [3,105,161]); }
     // v322 (pedido por el usuario): después de las diferencias, hojas completas (un color), herrajes (otro color)
@@ -9752,6 +9828,7 @@ function hojaDiaCargar(){
     const actas = ds.filter(x=>x.tipo==='actaEntrega' && x.firma).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
     const antes = JSON.stringify([_hojaDia.doc&&_hojaDia.doc.id, _hojaDia.doc&&!!_hojaDia.doc.firma, !!_hojaDia.acta]);
     _hojaDia.doc = hojas.find(x=>x.dia===hoy) || null; _hojaDia.previa = hojas.find(x=>x.dia<hoy && x.firma) || null; _hojaDia.acta = actas[0] || null;
+    const yaLeida = _hojaDia.ok===mod+'|'+hoy; _hojaDia.ok = mod+'|'+hoy; if(!yaLeida && current==='home' && typeof coordNuevoUI==='function' && coordNuevoUI()) return renderHome(); // v341: «Tu día» ya sabe si se firmó
     if(JSON.stringify([_hojaDia.doc&&_hojaDia.doc.id, _hojaDia.doc&&!!_hojaDia.doc.firma, !!_hojaDia.acta])!==antes && current==='home') renderHome(); }).catch(()=>{});
 }
 // ¿Le toca hoja hoy? Solo en el sistema nuevo, después de firmar el Acta de entrega y no el mismo día del acta.
@@ -9795,6 +9872,7 @@ async function hojaDiaGenerar(){
           const F1 = (R1.F||{})[k]||{}, F0 = R0 ? ((R0.F||{})[k]||{}) : {ini:F1.ini}, dd = x => fmtNum((Number(F1[x])||0)-(Number(F0[x])||0)), mvp = [];
           if(dd('corte')+dd('ret')) mvp.push('+'+fmtNum(dd('corte')+dd('ret'))+' se cortaron'); if(dd('inst')) mvp.push(dd('inst')+' instalaciones'); if(dd('regreso')) mvp.push('+'+dd('regreso')+' regresaron');
           if(dd('salida')) mvp.push(dd('salida')+' garantía/merma'); if(dd('recorte')) mvp.push(dd('recorte')+' recorte'); if(dd('otro')) mvp.push((dd('otro')>0?'+':'')+dd('otro')+' otros');
+          if(dd('sinExplicar')) mvp.push('+'+dd('sinExplicar')+' sin explicar');
           rows.push({mv:mvp.join(' · ').replace(/--/g,'−').replace(/ -(\d)/g,' −$1').replace(/^-(\d)/,'−$1'), k:'p_'+k, itemId:id, pk:P?P.key:null, n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), t, d, u:'pzas', arm, area:pzpArea(N.dim)}); });
         if(rows.length) G.push({t:'Piezas (sueltas o armadas) · '+pzpColor(id), rows}); }); } }catch(e){}
   // 4) herrajes
@@ -9900,7 +9978,7 @@ function hdDifsHtml(mod){
   const xs = []; (_hdDifs.mod===mod ? _hdDifs.docs : []).forEach(h=>(h.difs||[]).filter(d=>!(h.resol||{})[d.k]).forEach(d=>xs.push({h, d})));
   if(!xs.length) return '';
   const q = k => String(k).replace(/'/g,"\\'");
-  return `<div class="card" style="padding:12px;border:2px solid #ca8a04"><div style="font-size:16px;font-weight:900">💰 Diferencias por decidir (${xs.length})</div><p class="hint" style="margin:2px 0 0">Tú decides cada una. Nada se cobra solo.</p>
+  return `<div class="card" id="hd-difs" style="padding:12px;border:2px solid #ca8a04"><div style="font-size:16px;font-weight:900">💰 Diferencias por decidir (${xs.length})</div><p class="hint" style="margin:2px 0 0">Tú decides cada una. Nada se cobra solo.</p>
     ${(()=>{ const au = [...new Set(xs.filter(x=>x.h.tipo==='audVerif').map(x=>x.h.id))]; return au.map(id=>{ const ys = xs.filter(x=>x.h.id===id), nF = ys.filter(x=>!x.d.sep && x.d.dif<0).length, nS = ys.filter(x=>!x.d.sep && x.d.dif>0).length;
       return `<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:linear-gradient(135deg,#0e7490,#155e75)" onclick="hdAplicarAud('${id}')">⚡ Aplicar toda la auditoría<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → 💰 deuda · ${nS} sobrante(s) → ✅ se suman</span></button>
         <div class="hint" style="margin:4px 0 0">Si alguna la quieres distinta (merma sin cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
@@ -10052,6 +10130,246 @@ function pasosHtml(){
     ${paso(3, cierre?'ok':(p1==='ok'?'next':'next'), 'Cierre del turno y hoja de corte', cierre?'Hecho ✓':'En la tarde: lo que se cortó', p1==='ok'?"irA('cierre')":'')}
     ${!modoAutoOn()?'':paso(4, conf?(p1==='ok'?'now':'next'):'ok', 'Confirma tus instalaciones', conf?conf+' por confirmar':'Al corriente ✓', conf?'ayerAbrir()':'', 'Revisar')}
   </div>`;
+}
+// ===== v341 · Etapa 3b: Inicio del coordinador (MODO REDISEÑO, 1-dic) =====
+// Solo coordinadores de módulos con sistema nuevo. «Tu día» en 3 momentos (mañana, día y tarde) con 4 botones
+// grandes; abajo, «⚠️ Te toca» junta lo que tiene que resolver. Lo que no es del día está en ☰ Más y lo que ya
+// pasó en 📜 Historial. No cambia ninguna regla: cada paso y cada botón abre la pantalla de siempre.
+// Reemplaza «Tus pasos de hoy», la tarjeta del reporte de instalaciones, el aviso rojo de la hoja de corte,
+// el recordatorio del cierre y los cuadros del Inicio (cada cosa queda en UN solo lugar). Pestañas: de 7 a 4.
+function coordNuevoUI(){ return !!(miPerfil && esCoordinador() && !esSoloLectura() && sisNuevoMod()); }
+function coordMenuOps(k){
+  const enCamino = pedidos.filter(p=>p.modulo===modulo() && pedidoEnCamino(p)).length + ferEnCaminoMod(modulo());
+  const vienen = typeof viajesHacia==='function' ? viajesHacia(modulo()).length : 0;
+  return {
+    entro:{t:'📥 Entró material', c:'#0d9488', ops:[
+      ['📥','Llegó material','Del proveedor o de otro módulo, con su nota',"irA('mov',{tipo:'entrada'})"],
+      ['🚚','Por llegar'+(enCamino?' ('+enCamino+')':''),'Material pedido que viene en camino: confírmalo cuando llegue',"irA('ped')"],
+      ['🔄','Me mandaron de otro módulo'+(vienen?' ('+vienen+')':''),'Recibir un traspaso',"traspSub='historial';irA('trasp')"]]},
+    salio:{t:'📤 Salió material', c:'#ea580c', ops:[
+      ['📤','Salida','Material que salió del módulo (no es instalación)',"irA('mov',{tipo:'salida'})"],
+      ['⚠️','Merma','Material dañado o perdido',"irA('mov',{tipo:'merma'})"],
+      ['🔄','Mandar a otro módulo','Traspaso o pagar lo que debes',"traspSub='nuevo';irA('trasp')"]]},
+    otro:{t:'➕ Otro movimiento', c:'#7c3aed', ops:[
+      ['🛡️','Garantía','Material que se da en garantía',"irA('gar')"],
+      ['🧩','Piezas encontradas','Piezas cortadas que no estaban en el inventario',"pzSetModo('enc');irA('pzenc')"],
+      ['♻️','Sobrantes','Material que regresó sin instalar',"irA('sob')"],
+      ['🧪','Tubos ahorrados','Tubos que regresan los instaladores',"irA('tubos')"],
+      ['🗄️','Merma de mueble armado','Cajonera, cajón o espejo que se dañó',"maf=null;irA('mermaarm')"],
+      ['🔧','Herramienta','Por instalador, taller y stock',"herrTab='inst';irA('herr')"]]}
+  }[k];
+}
+function coordMenu(k){
+  if(typeof actaBloquea==='function' && actaBloquea()) return irA('mov'); // primero la firma (irA avisa)
+  const M = coordMenuOps(k); if(!M) return;
+  let ov = document.getElementById('coord-menu');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'coord-menu'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
+  ov.innerHTML = `<div style="width:100%;max-width:460px;background:var(--card);color:var(--ink);border:3px solid ${M.c};border-radius:18px;padding:16px;margin-top:24px">
+    <div class="row" style="justify-content:space-between"><div style="font-size:19px;font-weight:900">${M.t}</div><button onclick="document.getElementById('coord-menu').remove()" style="all:unset;cursor:pointer;font-size:22px;color:var(--sub);padding:0 4px">✕</button></div>
+    <p class="hint" style="margin:2px 0 0">¿Qué pasó? Toca una opción.</p>
+    ${M.ops.map((o,i)=>`<button onclick="coordMenuIr('${k}',${i})" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid var(--line);border-radius:14px;padding:13px 12px;margin-top:9px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer"><span style="font-size:26px;flex:none">${o[0]}</span><span style="flex:1;min-width:0"><strong style="font-size:16px">${o[1]}</strong><span class="hint" style="display:block;margin:1px 0 0">${o[2]}</span></span><span style="font-size:20px;color:var(--sub)">›</span></button>`).join('')}</div>`;
+}
+function coordMenuIr(k, i){
+  const ov = document.getElementById('coord-menu'); if(ov) ov.remove();
+  const o = (coordMenuOps(k)||{ops:[]}).ops[i]; if(!o) return;
+  try{ (new Function(o[3]))(); }catch(e){ alert('No se pudo abrir: '+e.message); }
+}
+function tuDiaCoordHtml(){
+  if(!coordNuevoUI()) return '';
+  hojaDiaCargar(); actaEntCargar();
+  if(_actaEnt.mod===modulo() && _actaEnt.doc) return ''; // primero el Acta de entrega (tarjeta propia)
+  const H = _hojaDia, hoy = fechaHoyLocal(), h = new Date().getHours();
+  const hora = iso => new Date(iso).toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'});
+  if(!_riHome || _riHome.mod!==modulo() || _riHome.dia!==hoy) riHomeCargar(); else setTimeout(riHomeCargar, 60);
+  const riOk = !!(_riHome && _riHome.mod===modulo() && _riHome.dia===hoy), ri = riOk ? _riHome.doc : null;
+  const hdOk = H.ok===modulo()+'|'+hoy, hoyActa = H.acta && diaLocal(H.acta.firma.en) >= hoy, firma = H.doc && H.doc.firma;
+  const cierre = typeof cierreHechoHoy==='function' && cierreHechoHoy(), hcF = hcActivo() ? hcFaltantes() : [];
+  const jsRI = "riDia=fechaHoyLocal();riCargadoDe='';irA('rinst')";
+  const paso = (n, est, t, s, js) => { const C = {ok:['#16a34a','✓','rgba(22,163,74,.08)'], now:['#ea580c',n,'rgba(234,88,12,.08)'], late:['#dc2626',n,'rgba(220,38,38,.09)'], next:['#64748b',n,'var(--card)']}[est];
+    return `<div ${js?`onclick="${js}"`:''} style="display:flex;gap:10px;align-items:center;padding:10px;margin-top:7px;border-radius:14px;border:2px solid ${est==='next'?'var(--line)':C[0]};background:${C[2]};${js?'cursor:pointer':''}${est==='now'||est==='late'?';box-shadow:0 0 0 3px '+(est==='late'?'rgba(220,38,38,.16)':'rgba(234,88,12,.18)'):''}">
+      <div style="width:34px;height:34px;min-width:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;background:${C[0]}">${C[1]}</div>
+      <div style="flex:1;min-width:0"><div style="font-weight:900;font-size:16px;color:var(--ink)">${t}</div><div class="hint" style="margin:0;${est==='late'?'color:#b91c1c;font-weight:800':''}">${s}</div></div>${js&&est!=='ok'?'<span style="font-size:20px;color:var(--sub)">›</span>':''}</div>`; };
+  const momento = (ic, t) => `<div style="font-size:12.5px;font-weight:900;letter-spacing:.6px;color:var(--sub);margin-top:12px">${ic} ${t}</div>`;
+  const boton = (c, ic, t, js) => `<button onclick="${js}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:80px;border-radius:16px;background:${c};color:#fff;font-weight:900;font-size:15px;text-align:center;padding:8px 4px;box-shadow:0 2px 6px rgba(0,0,0,.14)"><span style="font-size:27px;line-height:1">${ic}</span>${t}</button>`;
+  // ☀️ mañana
+  let e1, t1, js1 = '';
+  if(!hdOk){ e1 = 'next'; t1 = 'Revisando…'; }
+  else if(!H.acta){ e1 = 'next'; t1 = 'Empieza después de tu conteo con Dirección'; }
+  else if(hojaDiaToca()){ e1 = 'now'; t1 = 'Revisa tu inventario y fírmala'; js1 = 'hojaDiaAbrir()'; }
+  else { e1 = 'ok'; t1 = hoyActa ? 'Hoy firmaste el Acta de entrega ✓' : (firma && firma.en ? 'Firmada '+hora(firma.en)+' ✓' : 'Firmada ✓'); }
+  const sal = ri && ri.enviadoSalida;
+  const e2 = !riOk ? 'next' : sal ? 'ok' : (h >= RI_HORA_SALIDA ? 'late' : (e1==='now' ? 'next' : 'now'));
+  const t2 = !riOk ? 'Revisando…' : sal ? 'Enviado '+hora(ri.enviadoSalida)+' ✓' : (h >= RI_HORA_SALIDA ? '⚠️ Ya pasaron las '+RI_HORA_SALIDA+': qué instalaciones salen hoy' : 'Antes de las '+RI_HORA_SALIDA+': qué instalaciones salen hoy');
+  // 🌙 tarde
+  const tarde = h >= HORA_RECORDATORIO_CIERRE, cie = ri && ri.enviadoCierre;
+  const e3 = !riOk ? 'next' : cie ? 'ok' : (tarde ? 'now' : 'next'), t3 = !riOk ? 'Revisando…' : cie ? 'Enviado '+hora(ri.enviadoCierre)+' ✓' : 'Qué se instaló y qué no';
+  const viejas = hcF.filter(d=>d < hoy), hcHoy = hcF.includes(hoy);
+  let e4, t4, js4;
+  if(viejas.length){ e4 = 'late'; t4 = '⚠️ Falta la hoja de corte del '+viejas.map(pzpFmtDia).join(', ')+'. Cópiala primero.'; js4 = `hcFecha='${viejas[0]}';hcCap=null;pzpD=null;irA('hcorte')`; }
+  else if(cierre && hcHoy){ e4 = 'now'; t4 = 'Cierre hecho ✓ · falta copiar la hoja del cortador'; js4 = `hcFecha='${hoy}';hcCap=null;pzpD=null;irA('hcorte')`; }
+  else if(cierre){ e4 = 'ok'; t4 = 'Hecho ✓ (si faltó algo, tócalo y agrégalo)'; js4 = "irA('cierre')"; }
+  else { e4 = tarde ? 'now' : 'next'; t4 = (tarde ? 'Ya es hora: ' : 'En la tarde: ')+'hojas completas, herrajes y hoja del cortador, todo seguido'; js4 = "irA('cierre')"; }
+  return `<div class="card" style="padding:12px;border:2px solid #3E5CDE"><div class="row" style="justify-content:space-between;gap:8px"><div style="font-size:13px;font-weight:900;color:var(--sub);letter-spacing:.5px">TU DÍA · ${herrEsc(modulo())}</div><span id="tetoca-pill"></span></div>
+    ${momento('☀️','EN LA MAÑANA')}
+    ${paso(1, e1, 'Hoja del día', t1, js1)}
+    ${paso(2, e2, 'Reporte de salida', t2, jsRI)}
+    ${momento('🔨','DURANTE EL DÍA')}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:7px">
+      ${boton('#2563eb','🔧','Instalación',"irA('inst')")}${boton('#0d9488','📥','Entró material',"coordMenu('entro')")}
+      ${boton('#ea580c','📤','Salió material',"coordMenu('salio')")}${boton('#7c3aed','➕','Otro movimiento',"coordMenu('otro')")}</div>
+    ${momento('🌙','EN LA TARDE')}
+    ${paso(3, e3, 'Reporte de cierre', t3, jsRI)}
+    ${paso(4, e4, 'Cierre del turno y hoja de corte', t4, js4)}
+    ${ayudaBotonHtml()}
+  </div>`;
+}
+// El Inicio completo del coordinador con sistema nuevo (lo llama renderHome).
+function renderHomeCoordNuevo(o){
+  aplicarPermisosUI();
+  const ccAcc = (modoCierreConteo() || ccResultadoPendiente().length) ? ccHomeBannerHtml() : '';
+  const acc = [hojaSepHtml(), ccAcc, pzSxHtml(false), o.cpLinea ? `<div class="card" style="padding:12px">${o.cpLinea}</div>` : '', verifCoordHtml(), sepHtml(),
+    coordConfHtml(), prestHomeHtml(), o.faltoCierre.length ? cierreFaltoHtml(o.faltoCierre) : '', o.destacado].filter(x=>x && String(x).trim()).join('');
+  $('#main').innerHTML = `
+    <div class="hello">Hola${o.nombre?' '+o.nombre:''} 👋<div class="hint" style="margin:2px 0 0;font-size:14px">📍 <strong>${modulo()}</strong> · tu día: mañana, día y tarde</div></div>
+    ${actaEntHtml()}
+    ${tuDiaCoordHtml()}
+    ${acc ? `<div id="tetoca" style="font-size:13px;font-weight:900;letter-spacing:.5px;color:#b91c1c;margin:18px 2px 6px">⚠️ TE TOCA</div><div id="tetoca-l">${acc}</div>` : ''}
+    ${avisosCardHtml()}
+    ${stockBajoHtml()}
+    ${avisoInstalarHtml()}
+    <p class="hint" style="text-align:center;margin:14px 0 4px">Versión ${APP_VERSION}${versionServidor && numVersion(versionServidor)>numVersion(APP_VERSION)?` · <a href="#" onclick="actualizarApp();return false;">hay una nueva (${versionServidor})</a>`:' · ✅ al día'}</p>`;
+  // cuántas cosas le tocan (cada tarjeta cuenta una) → arriba, en «Tu día», un botón que baja a ellas
+  const l = document.getElementById('tetoca-l'), n = l ? l.children.length : 0, t = document.getElementById('tetoca'), p = document.getElementById('tetoca-pill');
+  if(t) t.textContent = `⚠️ TE TOCA (${n})`;
+  if(p && n) p.innerHTML = `<button onclick="document.getElementById('tetoca').scrollIntoView({behavior:'smooth'})" style="all:unset;cursor:pointer;background:#dc2626;color:#fff;font-weight:900;font-size:12.5px;border-radius:999px;padding:5px 10px;white-space:nowrap">⚠️ Te toca ${n} ⬇️</button>`;
+  novedadesCoord();
+}
+// v341 · Mensaje de bienvenida (pedido por Dirección, 2-dic: «que les salga a los coordinadores cuando abran la app actualizada,
+// solo una vez»). Explica su Inicio nuevo y la pregunta de las piezas. Sale una sola vez por celular y usuario (`am_nov341_<correo>`)
+// y solo se cierra con «Entendido» (no tocando afuera), para que lo lean.
+let _novVisto = false;
+function novedadesClave(){ return 'am_nov341_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
+function novedadesCoord(){
+  if(_novVisto || !coordNuevoUI() || document.getElementById('nov-ov')) return;
+  try{ if(localStorage.getItem(novedadesClave())==='1'){ _novVisto = true; return; } }catch(e){}
+  const nombre = String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').split('@')[0];
+  const fila = (n, c, t, s) => `<div style="display:flex;gap:10px;align-items:center;margin-top:7px"><span style="width:30px;height:30px;min-width:30px;border-radius:50%;background:${c};color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center">${n}</span><span><strong style="font-size:16px">${t}</strong><span class="hint" style="display:block;margin:0">${s}</span></span></div>`;
+  const b = (c, ic, t) => `<div style="border-radius:12px;background:${c};color:#fff;font-weight:900;font-size:14px;text-align:center;padding:9px 4px"><div style="font-size:22px;line-height:1.1">${ic}</div>${t}</div>`;
+  const m = t => `<div style="font-size:12.5px;font-weight:900;letter-spacing:.6px;color:var(--sub);margin-top:14px">${t}</div>`;
+  const ov = document.createElement('div'); ov.id = 'nov-ov';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
+  ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0">
+    <div style="font-size:24px;font-weight:900;line-height:1.2">📱 Tu app cambió</div>
+    <p style="margin:6px 0 0;font-size:16px">Hola${nombre?' '+herrEsc(nombre):''}. Ahora <b>todo tu día está en el Inicio</b>, en 3 partes:</p>
+    ${m('☀️ EN LA MAÑANA')}
+    ${fila(1,'#ea580c','Hoja del día','Fírmala primero')}
+    ${fila(2,'#ea580c','Reporte de salida','Antes de las '+RI_HORA_SALIDA)}
+    ${m('🔨 DURANTE EL DÍA: 4 BOTONES')}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px">${b('#2563eb','🔧','Instalación')}${b('#0d9488','📥','Entró material')}${b('#ea580c','📤','Salió material')}${b('#7c3aed','➕','Otro movimiento')}</div>
+    ${m('🌙 EN LA TARDE')}
+    ${fila(3,'#64748b','Reporte de cierre','Qué se instaló y qué no')}
+    ${fila(4,'#64748b','Cierre del turno y hoja de corte','Todo seguido')}
+    <div style="margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(220,38,38,.08);border:2px solid #dc2626;font-size:15px"><b>⚠️ Te toca:</b> abajo de «Tu día» sale lo que tienes que resolver.</div>
+    <div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(194,65,12,.08);border:2px solid #c2410c;font-size:15px"><b>🧩 Nuevo:</b> al guardar la hoja de corte, la app te pregunta de dónde salieron las piezas que se instalaron y no están en la hoja. <b>Si no se aclaran, salen como faltante en tu auditoría.</b></div>
+    <p style="margin:12px 0 0;font-size:15px">Pestañas: <b>🏠 Inicio · 📦 Inventario · 📜 Historial · ☰ Más</b>. ¿Dudas? Toca <b>❓ ¿Cómo hago…?</b> al final de «Tu día».</p>
+    <button class="btn" style="width:100%;min-height:54px;margin-top:14px;font-size:17px;background:#16a34a" onclick="novedadesCoordOk()">Entendido ✓</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+function novedadesCoordOk(){
+  _novVisto = true; try{ localStorage.setItem(novedadesClave(), '1'); }catch(e){}
+  const ov = document.getElementById('nov-ov'); if(ov) ov.remove();
+  window.scrollTo(0,0);
+}
+// 📜 Historial del coordinador: lo que ya pasó en su módulo, en un solo lugar.
+function renderHistCoord(){
+  current = 'hist';
+  document.querySelectorAll('#nav button[data-v]').forEach(b=>b.classList.toggle('active', b.dataset.v==='hist'));
+  const b = (ic, t, s, js) => `<button onclick="${js}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid var(--line);border-radius:14px;padding:13px 12px;margin-top:9px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer"><span style="font-size:26px;flex:none">${ic}</span><span style="flex:1;min-width:0"><strong style="font-size:16px">${t}</strong><span class="hint" style="display:block;margin:1px 0 0">${s}</span></span><span style="font-size:20px;color:var(--sub)">›</span></button>`;
+  const nP = (movs||[]).filter(m=>m.estado==='pendiente').length;
+  $('#main').innerHTML = `<div class="card"><div style="font-size:18px;font-weight:900">📜 Historial · ${herrEsc(modulo())}</div><p class="hint" style="margin:2px 0 0">Lo que ya pasó en tu módulo: qué, cuándo y quién.</p>
+    ${b('📜','Movimientos por fecha','Entradas, salidas, instalaciones y cortes, con quién y cuándo',"irA('movhist')")}
+    ${b('✍️','Actas firmadas','Hoja del día, actas de regreso y de entrega, por día','abrirActas()')}
+    ${b('⏳','Pendientes de aprobar'+(nP?' ('+nP+')':''),'Lo que espera a Dirección. Si lo anotaste mal, corrígelo aquí',"irA('pend')")}
+    ${b('✂️','Hojas de corte','Ver o corregir una hoja del cortador, o sacar su PDF',"hcFecha=null;hcCap=null;pzpD=null;irA('hcorte')")}
+    ${b('📋','Reportes de instalaciones','Salida y cierre de cualquier día',"riDia=fechaHoyLocal();riCargadoDe='';irA('rinst')")}
+    ${(auditorias||[]).some(a=>a.cierreConteo && a.modulo===modulo()) ? b('🗂️','Mis conteos de piezas','Lo que contaste, con fecha y hora, en PDF',"irA('ccres')") : ''}</div>`;
+}
+// ☰ Más del coordinador con sistema nuevo: lo que no es del día.
+function renderMasCoordNuevo(){
+  const t = (ic, tit, sub, js, color) => `<button class="tile" style="--tc:${color}" onclick="${js}"><span class="tile-ic">${ic}</span><span class="tile-t">${tit}</span><span class="tile-s">${sub}</span></button>`;
+  $('#main').innerHTML = `<div class="card"><strong>☰ Más</strong><p class="hint">Lo que no es del día. Lo del día está en tu Inicio y lo que ya pasó, en 📜 Historial.</p></div>
+    <div class="tiles">
+      ${t('🔄','Traspasos y deudas','Mandar, recibir y lo que se debe entre módulos',"irA('trasp')",'#7a4fb5')}
+      ${t('🚐','Vehículos','Mantenimiento, seguro y equipo',"vehAbierto='';vehForm=null;irA('veh')",'#0d7468')}
+      ${t('⛽','Gasolina','Cargas y presupuesto de la semana',"irA('gas')",'#0d7468')}
+      ${t('📊','Reportes','Reporte del día en PDF',"irA('rep')",'#3E5CDE')}
+      ${t('📐','Despiece','Piezas de cada modelo',"irA('desp')",'#2c46b8')}
+      ${t('❓','¿Cómo hago…?','Las 10 dudas más comunes',"ayudaAbrir()",'#0f766e')}
+    </div>`;
+}
+// ===== v341 · Etapa 5: «❓ ¿Cómo hago…?» y las mismas palabras (MODO REDISEÑO, 1-dic) =====
+// Las 10 dudas más comunes, con pasos cortos y «Llévame ahí» (abre la pantalla de siempre; no mueve nada).
+// Una lista para Dirección y otra para el coordinador. Al final, «📖 Qué quiere decir cada palabra», con las palabras
+// que usa la app en todos lados. Para agregar una duda: un renglón [ícono, pregunta, [pasos], js de «Llévame ahí»].
+const AYUDA_DIR = [
+  ['🔍','Verificar las instalaciones', ['Inicio → 🧭 Tu día → 1 🔍 Verificar.','Compara cada una con el reporte de instalaciones y el grupo.','Elige: ✅ Se instaló · ❌ No se instaló · ❓ No coincide o faltó algo · 🗂️ Se capturó de más.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
+  ['🗂️','Una instalación se capturó dos veces', ['En 🔍 Verificar abre la que sobra y toca «🗂️ Se capturó de más».','Te enseña las otras capturas de esa calle: revisa que de verdad sea la repetida.','Elige si su material regresa al inventario (lo normal) o no.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
+  ['❌','No se instaló o se instaló otra cosa', ['No se hizo: en 🔍 Verificar toca «❌ No se instaló». El coordinador decide a dónde va el material y firma el Acta de regreso.','Otro modelo o faltó algo: toca «❓ No coincide». El coordinador captura lo que de verdad se instaló y te vuelve a salir.','La merma del acta te llega a ✅ Por decidir.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
+  ['✅','Aprobar o rechazar lo pendiente', ['Inicio → 🧭 Tu día → 2 ✅ Por decidir.','Ahí está, en una sola lista, todo lo que solo tú decides.','Toca el botón de cada renglón.'], "_dirPasoAbierto[2]=true;setView('home');window.scrollTo(0,0)"],
+  ['🧩','Piezas sin explicar', ['En ✅ Por decidir toca «🧩 Piezas sin explicar».','Lee lo que contestó el coordinador de cada pieza.','💰 Cobrar = deuda del coordinador (no vuelve a descontar material) · No cobrar = queda anotado.'], 'pzSxDirAbrir()'],
+  ['✏️','Corregir un número mal capturado', ['Inicio → 4 ✏️ Hacer un movimiento.','Elige el módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
+  ['✂️','Corregir la hoja de corte', ['4 ✏️ Hacer un movimiento → módulo → «✂️ Hoja de corte».','Cambia la fecha al día que quieres corregir.','Una pieza anotada con otro nombre: «🔁 Corregir pieza mal anotada», abajo en esa pantalla.'], 'dirMovAbrir()'],
+  ['📋','Hacer la auditoría y sacar su PDF', ['4 ✏️ Hacer un movimiento → módulo → «🔍 Auditoría».','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','Luego, en el Inicio del módulo: «💰 Diferencias por decidir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'dirMovAbrir()'],
+  ['📱','Un celular no tiene la versión nueva', ['En 3 🚦 ¿Todo fluye? sale qué celular está atrasado.','Pídele al coordinador que cierre la app por completo y la vuelva a abrir.','Si le sale «Hay una versión nueva», que toque «Actualizar».'], "_dirPasoAbierto[3]=true;setView('home');window.scrollTo(0,0)"],
+  ['💾','Descargar el respaldo para la revisión', ['⚙️ Configuración → 💾 Respaldo → «Descargar respaldo».','Mándalo después de los cierres (alrededor de las 10 pm).'], "irA('conf')"]
+];
+const AYUDA_COORD = [
+  ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
+  ['🔧','Capturar una instalación', ['El mismo día: toca 🔧 Instalación.','Elige el mueble o la puerta, el color y escribe la calle (es obligatoria).','El material se descuenta al guardar. Dirección la verifica después.'], "irA('inst')"],
+  ['📥','Capturar material que llegó', ['📥 Entró material → «Llegó material».','Di de dónde viene (proveedor u otro módulo) y cuánto llegó.','Si es un pedido, confírmalo en «Por llegar».'], "irA('mov',{tipo:'entrada'})"],
+  ['🔄','Mandar o recibir de otro módulo', ['Mandar: 📤 Salió material → «Mandar a otro módulo».','Recibir: 📥 Entró material → «Me mandaron de otro módulo» y confirma lo que llegó.','Si ya lo contaste en tu cierre, elige «YA las conté en mi cierre».'], "irA('trasp')"],
+  ['⚠️','Se dañó material (merma)', ['📤 Salió material → «Merma».','Di qué se dañó: hojas completas, piezas cortadas o un mueble armado.','Dirección la aprueba.'], "irA('mov',{tipo:'merma'})"],
+  ['➕','Garantía, piezas encontradas o sobrantes', ['Toca ➕ Otro movimiento.','Elige lo que pasó: garantía, piezas encontradas, sobrantes, tubos ahorrados, merma de mueble armado o herramienta.'], "coordMenu('otro')"],
+  ['🌙','Cierre del turno y hoja de corte', ['En la tarde: Inicio → 4 Cierre del turno.','Cuenta las hojas completas y los herrajes que te pide; la app calcula lo que se cortó.','Sigue con la hoja del cortador: cópiala tal cual, todo seguido.'], "irA('cierre')"],
+  ['🧩','Me salen piezas sin explicar', ['Son piezas que se instalaron y no están en tu hoja de corte.','Contesta de dónde salieron: ✂️ se cortaron · ♻️ de un retazo · ❓ no sé.','Si no se aclaran, salen como faltante en tu auditoría.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
+  ['❌','Dirección dice que una instalación no se hizo', ['Te sale en ⚠️ Te toca, en tu Inicio.','Elige a dónde va el material (tu inventario, sobrantes o merma) y firma el Acta de regreso.','Una puerta se puede pasar a otro día.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
+  ['✏️','Capturé algo mal', ['📜 Historial → ⏳ Pendientes de aprobar.','Si todavía no se aprueba: bórralo y vuelve a capturarlo bien.','Si ya se aprobó: avísale a Dirección, ella lo corrige.'], "irA('pend')"]
+];
+const AYUDA_PALABRAS = [
+  ['Capturar','Anotar algo en la app (una instalación, una entrada, una merma…).'],
+  ['Hojas completas','Hojas enteras, sin cortar.'],
+  ['Cortado','Lo que ya se cortó de las hojas: piezas y pedazos que sirven. Las instalaciones se descuentan de aquí.'],
+  ['Hoja del día','Tu inventario de cada mañana. Al firmarla dices «esto tengo».'],
+  ['Cierre del turno','El conteo de la tarde: hojas completas y herrajes. La app calcula cuánto se cortó.'],
+  ['Hoja de corte','La copia, en la app, de la hoja del cortador: qué piezas salieron de cada hoja.'],
+  ['Piezas sin explicar','Piezas que se instalaron y no están en la hoja de corte.'],
+  ['Merma','Material dañado o perdido. Pasa por Dirección.'],
+  ['Sobrantes','Retazos y material que regresó sin instalar, con su medida.'],
+  ['Acta de regreso','Lo que firma el coordinador cuando una instalación no se hizo: a dónde va su material.'],
+  ['Pendiente','Lo que se capturó y todavía espera a Dirección (aprobar o verificar).'],
+  ['Traspaso','Material que se manda a otro módulo. Si se presta, queda como deuda entre módulos hasta que se pague.'],
+  ['Faltante','Lo que falta en una auditoría. Dirección decide si se cobra.']
+];
+function ayudaBotonHtml(){ return `<button onclick="ayudaAbrir()" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;margin:10px 0 0;padding:11px 12px;border-radius:14px;border:2px dashed var(--line);color:var(--ink)"><span style="font-size:22px">❓</span><span style="flex:1"><strong style="font-size:15px">¿Cómo hago…?</strong><span class="hint" style="display:block;margin:0">Las 10 dudas más comunes, paso a paso</span></span><span style="font-size:20px;color:var(--sub)">›</span></button>`; }
+function ayudaAbrir(){
+  const L = esAdmin() ? AYUDA_DIR : AYUDA_COORD;
+  let ov = document.getElementById('ayuda-ov');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'ayuda-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
+  ov.innerHTML = `<div style="width:100%;max-width:480px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:18px;padding:16px;margin-top:20px">
+    <div class="row" style="justify-content:space-between"><div style="font-size:19px;font-weight:900">❓ ¿Cómo hago…?</div><button onclick="document.getElementById('ayuda-ov').remove()" style="all:unset;cursor:pointer;font-size:22px;color:var(--sub);padding:0 4px">✕</button></div>
+    <p class="hint" style="margin:2px 0 4px">Toca una duda para ver los pasos.</p>
+    ${L.map((a,i)=>`<details style="border:2px solid var(--line);border-radius:14px;padding:11px 12px;margin-top:8px"><summary style="list-style:none;cursor:pointer;display:flex;gap:10px;align-items:center"><span style="font-size:22px;flex:none">${a[0]}</span><strong style="font-size:15.5px;flex:1">${a[1]}</strong><span style="color:var(--sub)">▾</span></summary>
+      <ol style="margin:8px 0 0 20px;padding:0;line-height:1.5;font-size:14.5px">${a[2].map(p=>`<li>${p}</li>`).join('')}</ol>
+      ${a[3]?`<button class="btn" style="width:100%;margin-top:10px;background:#3E5CDE" onclick="ayudaIr(${i})">Llévame ahí ›</button>`:''}</details>`).join('')}
+    <details style="border:2px solid #7c3aed;border-radius:14px;padding:11px 12px;margin-top:14px"><summary style="list-style:none;cursor:pointer;display:flex;gap:10px;align-items:center"><span style="font-size:22px;flex:none">📖</span><strong style="font-size:15.5px;flex:1">Qué quiere decir cada palabra</strong><span style="color:var(--sub)">▾</span></summary>
+      ${AYUDA_PALABRAS.map(w=>`<div style="padding:7px 0;border-top:1px solid var(--line);font-size:14.5px"><strong>${w[0]}:</strong> ${w[1]}</div>`).join('')}</details>
+  </div>`;
+}
+function ayudaIr(i){
+  const a = (esAdmin() ? AYUDA_DIR : AYUDA_COORD)[i]; if(!a) return;
+  const ov = document.getElementById('ayuda-ov'); if(ov) ov.remove();
+  try{ (new Function(a[3]))(); }catch(e){ alert('No se pudo abrir: '+e.message); }
 }
 // ===== v298 · Apartar una instalación que no se instaló, eligiendo qué se aparta (pedido por el usuario) =====
 let apartV = null;
@@ -10517,12 +10835,19 @@ async function audVGuardar(){
   if(hechos<tot) return audVIrFalta();
   const res = audVResultado(); { const sinN = res.filter(x=>!x.sep && x.fis===null); if(sinN.length) return alert('🔒 En estos renglones con ❌ falta escribir cuánto hay:\n\n'+sinN.slice(0,12).map(x=>'• '+String(x.grupo||'').replace(/^Piezas · /,'')+' · '+x.n).join('\n')); }
   const difs = res.filter(x=>x.sep || Math.abs(x.dif)>0.0005);
+  // v341: las piezas sin explicar no se cuentan arriba (la app no las pone en la lista); van en su propia sección del reporte.
+  let sx = []; try{ const Dm = await pzpLeer(V.mod), A = pzSxAntes(Dm);
+    // las ya decididas solo salen en la primera auditoría después de decidirlas
+    const ult = (await db.collection('piezasPrueba').where('modulo','==',V.mod).get()).docs.map(x=>x.data()).filter(x=>x.tipo==='audVerif').map(x=>x.fecha||'').sort().pop() || '';
+    sx = pzSxPend(Dm).filter(e=>!e.dec || (e.decEn||'') > ult).map(e=>({color:pzpColor(e.itemId), itemId:e.itemId, n:pzSxNomP(e), dim:e.dim, q:e.q, dia:e.dia, origen:e.origen, calles:(e.calles||[]).slice(0,3), resp:e.resp||null, dec:e.dec||null}));
+    if(!A.hecho) A.items.forEach(e=>sx.push({color:pzpColor(e.itemId), itemId:e.itemId, n:pzSxNomP(e), dim:e.dim, q:e.q, dia:A.hasta, origen:'antes', calles:(e.calles||[]).slice(0,3), resp:null, dec:null})); }catch(e){}
+  const sxQ = sx.filter(x=>!x.dec).reduce((t,x)=>t+(Number(x.q)||0),0);
   const txt = difs.length ? difs.slice(0,15).map(x=>`• ${x.grupo.replace('Piezas · ','')} · ${x.n}: ${x.sep?(x.nota||'revisar'):`teórico ${fmtNum(x.teo)} · físico ${fmtNum(x.fis)} (${x.dif>0?'+':''}${fmtNum(x.dif)})`}`).join('\n')+(difs.length>15?`\n… y ${difs.length-15} más`:'') : 'Todo cuadra ✅';
-  if(!confirm(`📊 Teórico vs físico · ${V.mod}\n\n${tot} renglones revisados · ${difs.length} diferencia(s)\n\n${txt}\n\n¿Guardar la auditoría?\n(Las diferencias se deciden después: aceptar, deuda o recontar.)`)) return;
+  if(!confirm(`📊 Teórico vs físico · ${V.mod}\n\n${tot} renglones revisados · ${difs.length} diferencia(s)\n\n${txt}${sxQ?`\n\n🧩 Además: ${sxQ} pieza(s) sin explicar por decidir (van aparte en el reporte).`:''}\n\n¿Guardar la auditoría?\n(Las diferencias se deciden después: aceptar, deuda o recontar.)`)) return;
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), id = 'audv_'+V.mod+'_'+ahora.replace(/[^0-9]/g,'').slice(0,14);
   try{ const AQ = V.A || {}; V.G.forEach(g=>g.rows.forEach(r=>{ if(AQ[r.k]) r.aq = AQ[r.k]; else delete r.aq; }));
   const arm = (V.arm||[]).map(a=>Object.assign({}, a, {descripcion:pzpArmTxt(a)}));
-  await db.collection('piezasPrueba').doc(id).set({tipo:'audVerif', modulo:V.mod, fecha:ahora, por:quien, total:tot, grupos:V.G, est:V.est, difs:difs, resol:{}, arm});
+  await db.collection('piezasPrueba').doc(id).set({tipo:'audVerif', modulo:V.mod, fecha:ahora, por:quien, total:tot, grupos:V.G, est:V.est, difs:difs, resol:{}, arm, sx});
     try{ localStorage.removeItem(audVKey(V.mod)); }catch(e){} audV = null; audVPintar(); _hdDifs.t = 0; renderHome();
     setTimeout(()=>alert(difs.length ? `✅ Auditoría guardada\n\nÚltimo paso: APLICARLA.\n\n1. Aquí en el Inicio del módulo baja a «💰 Diferencias por decidir» (${difs.length}).\n2. Si alguna la quieres distinta (merma sin cobrar o recontar), decídela primero con sus botones.\n3. Toca «⚡ Aplicar toda la auditoría»: faltantes = deuda del coordinador, sobrantes = se suman.\n\nEl PDF está en 📂 Actas firmadas → 🔍 Auditoría.` : '✅ Auditoría guardada\n\nNo hubo diferencias: todo cuadró. El PDF está en 📂 Actas firmadas → 🔍 Auditoría.'), 300); }
   catch(e){ alert('Error: '+e.message); }
@@ -10734,6 +11059,7 @@ function verifDestPintar(){
       <div class="hint" style="margin:4px 0 0">Total: ${fmtNum(V.mel.reduce((a,c)=>a+Number(c.cantidad),0))} hoja de melamina de estas piezas.${V.x.categoria==='Puerta'?' Las tiras de los lados de la hoja no regresan (casi siempre ya se usaron).':''}</div></div>`:''}
     ${(()=>{ const fh = V.herr.filter(h=>h.tengo<h.q-1e-9), fm = V.rows.filter(r=>r.d==='falta'); return fh.length||fm.length ? `<div style="margin-top:12px;padding:10px 12px;border-radius:12px;border:2px solid #dc2626;background:rgba(220,38,38,.08)"><strong>❌ Lo que no tienes</strong><div class="hint" style="margin:2px 0 0">${fh.map(h=>`${fmtNum(h.q-h.tengo)} ${((CATALOGO.find(z=>z.id===h.itemId)||{}).nombre||'')}`).concat(fm.map(r=>r.n==='Melamina (toda)'?'Melamina '+nom(r.itemId):`${fmtNum(r.q)} ${r.n} ${r.dim||''}`)).join(' · ')}</div><div class="hint" style="margin:4px 0 0">No entra a tu inventario. Dirección decide qué pasa.</div></div>` : ''; })()}
     ${!V.nuevo && V.otros.length?`<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.12);font-size:14px">🔩 Los herrajes regresan a tu inventario: ${V.otros.map(c=>fmtNum(c.cantidad)+' '+nomC(c)).join(' · ')}</div>`:''}
+    ${!esAdmin() && (V.rows.some(r=>r.d==='merma'||r.d==='falta') || V.herr.some(h=>h.tengo<h.q-1e-9)) ? `<div style="margin-top:10px;padding:10px 12px;border-radius:12px;border:2px solid #b45309;background:rgba(180,83,9,.10);font-size:14px;font-weight:700">🔒 La merma y lo que no tienes <u>los revisa Dirección</u> antes de darlos de baja.</div>` : ''}
     ${V.nuevo?'':'<!--'}<label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:12px;border:2px solid ${V.firma?'#16a34a':'#ca8a04'};background:${V.firma?'rgba(22,163,74,.10)':'rgba(202,138,4,.10)'};cursor:pointer"><input type="checkbox" ${V.firma?'checked':''} onchange="verifDest.firma=this.checked;verifDestPintar()" style="width:24px;height:24px;min-width:24px;margin:2px 0 0"><span><strong>✍️ Yo, ${firmanteDe(modulo())}, firmo:</strong> lo que marqué que sí tengo entra a mi inventario. Lo que no, lo decide Dirección.</span></label>${V.nuevo?'':'-->'}
     <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:${V.firma?'linear-gradient(135deg,#16a34a,#15803d)':'#94a3b8'}" onclick="verifDestGuardar()">${!V.nuevo?'✅ Guardar':(V.firma?'✅ Firmar y guardar':'✍️ Marca la firma para guardar')}</button>
     <p class="hint" style="margin:6px 0 0">Si después sí se instala, se captura otra vez como nueva.</p></div>`;
@@ -10757,14 +11083,23 @@ async function verifDestGuardar(){
   const fecha = new Date().toISOString(), fechaM = new Date(Date.parse(fecha)+1).toISOString(), loteId = cryptoId(), estado = 'aprobado', creadoPor = getCurrentUserEmail?getCurrentUserEmail():'';
   const nota = 'No se instaló (Dirección) · '+x.descripcion+(x.calle?' · 📍 '+x.calle:'');
   try{
+    // v341 (pedido por el usuario: «la app es un espejo de lo que hay físico»): lo que regresa a inventario o a
+    // Sobrantes se aplica directo (el material sigue en el taller). La MERMA y lo que el coordinador dice que NO
+    // TIENE ya no se aplican solos: el regreso entra completo y lo que falta o se tira queda como merma PENDIENTE
+    // (en su propio lote) para que Dirección la apruebe. Mientras, cuenta igual que antes (no se descuenta de más);
+    // si Dirección la rechaza, ese material cuenta como que sí está en el módulo.
+    const estadoDir = esAdmin() ? 'aprobado' : 'pendiente', loteDir = cryptoId(); let nDir = 0;
     let nDev = 0; const faltan = [];
     for(const c of V.otros.concat(V.mel)){ const it = CATALOGO.find(i=>i.id===c.itemId);
-      const Pf = porItem[c.itemId], qDev = Pf ? r4(Number(c.cantidad) - Pf.falta) : Math.min(Number(c.cantidad), Number(tengoH[c.itemId]!=null?tengoH[c.itemId]:c.cantidad));
-      const qFal = r4(Number(c.cantidad) - qDev); if(qFal>0.00005) faltan.push({itemId:it.id, nombre:it.nombre, q:qFal, piezas:Pf?pzTxt(Pf.faltaPz):[]});
+      const Pf = porItem[c.itemId], qTengo = Pf ? r4(Number(c.cantidad) - Pf.falta) : Math.min(Number(c.cantidad), Number(tengoH[c.itemId]!=null?tengoH[c.itemId]:c.cantidad));
+      const qFal = r4(Number(c.cantidad) - qTengo); if(qFal>0.00005) faltan.push({itemId:it.id, nombre:it.nombre, q:qFal, piezas:Pf?pzTxt(Pf.faltaPz):[]});
+      const qDev = r4(Number(c.cantidad));
       if(qDev>0.00005 || (!nDev && c===V.otros.concat(V.mel).slice(-1)[0])){ nDev++;
-        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'devolucion', motivo:'regresoInstalacion', instalacionId:id, cantidad:Math.max(0,qDev), ...(qFal>0.00005?{faltaron:qFal}:{}), nota:nota+(qFal>0.00005?' · no tiene '+fmtNum(qFal):''), fecha, estado, loteId, creadoPor, porRechazo:true}); }
-      const P = porItem[c.itemId]; if(!P) continue;
-      if(P.merma>0.00005) await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'merma', lado:'cortado', motivo:'regresoMerma', instalacionId:id, cantidad:P.merma, nota:'A merma: '+pzTxt(P.mermaPz).join(', ')+' · '+nota, fecha:fechaM, estado, loteId, creadoPor});
+        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'devolucion', motivo:'regresoInstalacion', instalacionId:id, cantidad:Math.max(0,qDev), nota, fecha, estado, loteId, creadoPor, porRechazo:true}); }
+      const P = porItem[c.itemId], qMer = r4((P ? P.merma : 0) + qFal);
+      if(qMer>0.00005){ nDir++; const txt = [P && P.merma>0.00005 ? 'A merma: '+pzTxt(P.mermaPz).join(', ') : '', qFal>0.00005 ? 'NO LO TIENE: '+(Pf && Pf.faltaPz.length ? pzTxt(Pf.faltaPz).join(', ') : fmtNum(qFal)+' '+(it.unidad||'')) : ''].filter(Boolean).join(' · ');
+        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'merma', ...(esHoja(it)?{lado:'cortado'}:{}), motivo:'regresoMerma', instalacionId:id, cantidad:qMer, ...(qFal>0.00005?{faltaron:qFal}:{}), nota:txt+(x.calle?' · 📍 '+x.calle:'')+' · '+x.descripcion.split(' · ')[0]+' (no se instaló) · Si la rechazas, cuenta como que sí está en el módulo', fecha:fechaM, estado:estadoDir, loteId:loteDir, creadoPor, ...(estadoDir==='pendiente'?{cuentaPendiente:true}:{})}); }
+      if(!P) continue;
       if(P.sob>0.00005) await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'sobrante', motivo:'regresoSobrante', instalacionId:id, cantidad:P.sob, nota:'A sobrantes: '+pzTxt(P.sobPz).join(', ')+' · '+nota, fecha:fechaM, estado, loteId, sobranteId:loteId, creadoPor});
     }
     const sobIts = Object.keys(porItem).filter(k=>porItem[k].sob>0.00005);
@@ -10777,7 +11112,7 @@ async function verifDestGuardar(){
     const algoSob = sobIts.length, algoMer = Object.values(porItem).some(P=>P.merma>0.00005);
     await verifGuardar(id, Object.assign({}, x.verif||{}, {puertas: algoSob ? 'sobrantes' : (algoMer && !V.rows.some(r=>r.d==='inv') ? 'merma' : 'regreso'), visto:true, fechaDecision:fecha, directo:true, ...(faltan.length?{faltan}:{})}));
     verifDest = null; verifDestPintar(); _verifCoordT = 0; _verifCoord = null;
-    toast('✅ Guardado. Los herrajes regresaron a tu inventario.'+(algoSob?'<br><small>🧩 Lo que elegiste quedó en Sobrantes.</small>':''));
+    toast('✅ Guardado. Los herrajes regresaron a tu inventario.'+(algoSob?'<br><small>🧩 Lo que elegiste quedó en Sobrantes.</small>':'')+(nDir && estadoDir==='pendiente'?'<br><small>🗑️ La merma y lo que no tienes los revisa Dirección.</small>':''));
     renderHome(); window.scrollTo(0,0);
   }catch(e){ alert('Error: '+e.message); }
 }
@@ -13245,7 +13580,7 @@ function repGrupos(){
   return G;
 }
 function repFilaHtml(it){
-  return `<button onclick="${it.js}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:12px 2px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer"><span style="min-width:0">${it.t}</span><span class="hint" style="margin:0;white-space:nowrap;font-size:13px">${it.s} ›</span></button>`;
+  return `<button onclick="${it.js}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:12px 2px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer"><span style="min-width:0;flex:1">${it.t}</span><span class="hint" style="margin:0;font-size:13px;text-align:right;max-width:52%">${it.s} ›</span></button>`; // v341: el texto chico ya no se sale de la pantalla
 }
 function repGrupoHtml(g){
   return `<div class="card" style="padding:10px 14px 4px;border:2px solid ${g.c};background:linear-gradient(0deg,${g.c}14,${g.c}14),var(--card)">
@@ -13262,10 +13597,28 @@ function renderRep(){
     ${esAdmin()?`<p class="hint" style="text-align:center;margin:12px 0 4px">Usuarios, PIN, stock inicial y respaldo están en <a href="#" style="color:var(--brand);font-weight:800" onclick="irA('conf');return false;">⚙️ Configuración</a>.</p>`:''}`;
   repListaRender();
 }
+// v341 · Etapa 4 (MODO REDISEÑO): Dirección ve 12 reportes en 4 grupos; los demás quedan en «➕ Más reportes» (cerrado).
+// No se quitó ninguno y el buscador busca en todos. Un reporte que salía dos veces ya sale una.
+const REP_PRINCIPALES = [
+  {ic:'📅', t:'Del día', c:'#d97706', ts:['Cierre del día (PDF)','Reporte de cualquier día','Reporte de instalaciones']},
+  {ic:'📦', t:'Inventario', c:'#2563eb', ts:['Los 5 módulos','Hojas completas y cortado','Inventario con movimiento','Historial de movimientos']},
+  {ic:'🏠', t:'Instalaciones', c:'#0d7468', ts:['Instalaciones del día (PDF)','🚪🗄️ Instalaciones y sus herrajes','📑 Reporte completo del módulo']},
+  {ic:'🧰', t:'Otros', c:'#7c3aed', ts:['Traspasos y deudas','Resumen semanal']}
+];
+let repMasAbierto = false;
 function repListaRender(){
   const el = document.getElementById('rep-lista'); if(!el) return;
   const q = repBuscar.trim();
-  const gs = repGrupos().map(g=>Object.assign({}, g, {items: g.items.filter(it=>!q || coincide(g.t+' '+it.t+' '+it.s+' '+(it.k||''), q))})).filter(g=>g.items.length);
+  const vistos = new Set(), todos = repGrupos().map(g=>Object.assign({}, g, {items: g.items.filter(it=>{ if(vistos.has(it.t)) return false; vistos.add(it.t); return true; })}));
+  if(!q && esAdmin()){
+    const porT = {}; todos.forEach(g=>g.items.forEach(it=>{ porT[it.t] = it; }));
+    const usados = new Set();
+    const prin = REP_PRINCIPALES.map(P=>({ic:P.ic, t:P.t, c:P.c, items:P.ts.map(t=>{ if(porT[t]) usados.add(t); return porT[t]; }).filter(Boolean)})).filter(g=>g.items.length);
+    const resto = todos.map(g=>Object.assign({}, g, {items:g.items.filter(it=>!usados.has(it.t))})).filter(g=>g.items.length), n = resto.reduce((s,g)=>s+g.items.length,0);
+    el.innerHTML = prin.map(repGrupoHtml).join('') + (n ? `<details class="card" style="padding:12px" ${repMasAbierto?'open':''} ontoggle="repMasAbierto=this.open"><summary style="font-weight:900;font-size:16px"><span style="flex:1">➕ Más reportes (${n})<span class="hint" style="display:block;font-weight:600;margin:2px 0 0">Los que casi no se usan. No se quitó ninguno.</span></span></summary><div style="margin-top:10px">${resto.map(repGrupoHtml).join('')}</div></details>` : '');
+    return;
+  }
+  const gs = todos.map(g=>Object.assign({}, g, {items: g.items.filter(it=>!q || coincide(g.t+' '+it.t+' '+it.s+' '+(it.k||''), q))})).filter(g=>g.items.length);
   el.innerHTML = gs.map(repGrupoHtml).join('') || '<div class="card"><p class="hint" style="margin:0">No se encontró ningún reporte con esa palabra.</p></div>';
 }
 // Encabezado de cada reporte: regresar + título + (Dirección) elegir módulo.
@@ -14143,27 +14496,36 @@ function renderConf(){
     <div class="card" style="border:2px solid ${modoAutoAlguno()?'#16a34a':'#64748b'}">
       <div style="font-size:16px;font-weight:900">⚡ Modo automático</div>
       <p class="hint" style="margin:4px 0 0;line-height:1.45">Temporal, mientras se reestructura la app. <strong>Prendido en un módulo:</strong> todo lo que captura su coordinador entra <strong>aprobado</strong> (entradas, salidas, mermas, garantías, regresos, sobrantes, mermas del corte, herramienta y vehículos) y <strong>él confirma sus instalaciones</strong> (✅ se instaló / ❌ no se instaló). Todo queda en el historial con quién lo capturó.</p>
-      <div style="display:grid;gap:6px;margin-top:10px">${MODULOS.map(m=>{ const on = modoAutoMod(m.nombre); return `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--line)"><span style="width:12px;height:12px;border-radius:50%;background:${m.color}"></span><strong style="flex:1">${m.nombre}</strong><span class="tag" style="color:${on?'#16a34a':'#64748b'};border-color:currentColor">${on?'PRENDIDO':'apagado'}</span><button class="btn small" style="margin:0;min-width:90px;background:${on?'#64748b':'#16a34a'}" onclick="modoAutoCambiar('${m.nombre}',${!on})">${on?'Apagar':'⚡ Prender'}</button></div>`; }).join('')}</div>
+      <p class="hint" style="margin:6px 0 0;line-height:1.45;color:#0e7490;font-weight:700">🔒 v341: en los módulos con sistema nuevo ya no se puede prender. Las instalaciones siempre las verificas tú.</p>
+      <div style="display:grid;gap:6px;margin-top:10px">${MODULOS.map(m=>{ const on = modoAutoMod(m.nombre); if(sisNuevoMod(m.nombre)) return `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--line)"><span style="width:12px;height:12px;border-radius:50%;background:${m.color}"></span><strong style="flex:1">${m.nombre}</strong><span class="tag" style="color:#0e7490;border-color:currentColor">🔒 Tú verificas</span></div>`; return `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--line)"><span style="width:12px;height:12px;border-radius:50%;background:${m.color}"></span><strong style="flex:1">${m.nombre}</strong><span class="tag" style="color:${on?'#16a34a':'#64748b'};border-color:currentColor">${on?'PRENDIDO':'apagado'}</span><button class="btn small" style="margin:0;min-width:90px;background:${on?'#64748b':'#16a34a'}" onclick="modoAutoCambiar('${m.nombre}',${!on})">${on?'Apagar':'⚡ Prender'}</button></div>`; }).join('')}</div>
       ${modoAuto && modoAuto.por ? `<p class="hint" style="margin:6px 0 0">Último cambio: ${String(modoAuto.por).split('@')[0]} · ${new Date(modoAuto.en).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</p>` : ''}
       ${modoAutoAlguno()?`<button class="btn small" style="margin-top:10px;background:transparent;color:#16a34a;border:1px solid #16a34a;box-shadow:none" onclick="aprobarTodo()">✅ Aprobar también lo que ya estaba pendiente</button>`:''}
     </div>
     ${grp('🔒','Con PIN','#b91c1c', fila('Stock inicial · '+modulo(),'línea base',"irA('ini')") + fila('PIN de administrador','cambiar','cambiarPinCero()'))}
-    <div class="card" style="border:2px solid var(--bad)">
-      <strong style="color:var(--bad)">🗑️ Borrar datos de prueba</strong>
-      <p class="hint" style="margin:4px 0 10px">Deja un módulo (o los 5) <strong>completamente en blanco</strong>: borra movimientos, instalaciones, garantías, traspasos, auditorías, faltantes, stock inicial e historial. Los usuarios y el PIN no se tocan. No se puede deshacer; descarga un respaldo antes.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button class="btn small" style="background:var(--bad)" onclick="borrarDatosModulo([modulo()])">Borrar todo de ${modulo()}</button>
-        <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none" onclick="borrarDatosModulo(MODULOS.map(m=>m.nombre))">Borrar todo de los 5 módulos</button>
+    <details class="card" style="border:2px solid var(--bad);padding:12px"><summary style="cursor:pointer;font-weight:900;font-size:16px;color:var(--bad)"><span style="flex:1">⚠️ Zona peligrosa<span class="hint" style="display:block;font-weight:600;margin:2px 0 0">Borrar o poner en cero. Todo pide el PIN. Módulo: <strong>${modulo()}</strong></span></span></summary>
+      <p class="hint" style="margin:8px 0 0">Aquí quedan cerrados para que nadie los toque por error. Para otro módulo, entra a ese módulo y vuelve aquí.</p>
+      <div style="margin-top:10px;padding:10px;border-radius:12px;border:1px solid var(--line)">
+        <strong>0️⃣ Poner en cero · ${modulo()}</strong>
+        <p class="hint" style="margin:2px 0 8px">Empezar de cero o solo dejar el inventario en 0.</p>
+        <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none" onclick="ceroModulo()">Poner en cero…</button>
       </div>
-    </div>
-    <div class="card" style="border:2px solid #d97706">
-      <strong style="color:#d97706">📋 Borrar reportes de instalaciones</strong>
-      <p class="hint" style="margin:4px 0 10px">Para quitar las pruebas. Borra <strong>solo</strong> los reportes de instalaciones (agenda, salida y cierre). No toca el inventario, las instalaciones ni nada más. Pide el PIN.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button class="btn small" style="background:#d97706" onclick="riBorrarTodo([modulo()])">Borrar los de ${modulo()}</button>
-        <button class="btn small" style="background:transparent;color:#d97706;border:1px solid #d97706;box-shadow:none" onclick="riBorrarTodo(MODULOS.map(m=>m.nombre))">Borrar los de los 5 módulos</button>
+      <div style="margin-top:10px;padding:10px;border-radius:12px;border:1px solid var(--line)">
+        <strong style="color:var(--bad)">🗑️ Borrar datos de prueba</strong>
+        <p class="hint" style="margin:2px 0 8px">Deja un módulo (o los 5) <strong>completamente en blanco</strong>: borra movimientos, instalaciones, garantías, traspasos, auditorías, faltantes, stock inicial e historial. Los usuarios y el PIN no se tocan. No se puede deshacer; descarga un respaldo antes.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn small" style="background:var(--bad)" onclick="borrarDatosModulo([modulo()])">Borrar todo de ${modulo()}</button>
+          <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none" onclick="borrarDatosModulo(MODULOS.map(m=>m.nombre))">Borrar todo de los 5 módulos</button>
+        </div>
       </div>
-    </div>
+      <div style="margin-top:10px;padding:10px;border-radius:12px;border:1px solid var(--line)">
+        <strong style="color:#d97706">📋 Borrar reportes de instalaciones</strong>
+        <p class="hint" style="margin:2px 0 8px">Para quitar las pruebas. Borra <strong>solo</strong> los reportes de instalaciones (agenda, salida y cierre). No toca el inventario, las instalaciones ni nada más. Pide el PIN.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn small" style="background:#d97706" onclick="riBorrarTodo([modulo()])">Borrar los de ${modulo()}</button>
+          <button class="btn small" style="background:transparent;color:#d97706;border:1px solid #d97706;box-shadow:none" onclick="riBorrarTodo(MODULOS.map(m=>m.nombre))">Borrar los de los 5 módulos</button>
+        </div>
+      </div>
+    </details>
     ${grp('🔍','Revisar','#7c3aed', fila('Revisar duplicados','capturas guardadas dos veces · los 5 módulos',"dupMod='';irA('dup')")+fila('Material apartado sin definir','instalaciones rechazadas que el coordinador no ha decidido',"apMod='';irA('apart')"))}
     ${grp('💾','Respaldo','#16a34a', fila('Descargar respaldo','todo en un archivo','exportarRespaldo()'))}
     ${grp('🧪','Pruebas','#7c3aed', fila('Simulador de auditoría','no guarda nada',"setAudTipo('simulacion');irA('aud')"))}`;
@@ -14213,13 +14575,58 @@ function irElegirModulo(v){ renderElegirModulo(v||'home'); window.scrollTo(0,0);
 // Cómo va cada módulo, en pocas palabras (para los botones de "Entrar a un módulo").
 let _dirAprItems = [], _dirAprCargado = false, _aprBase = false;
 let _dirAprPorMod = null, _dirDeudas = null, _dirCargando = false, _dirCargadoT = 0;
+// v341 · 🚦 Bandeja de Dirección: lo que antes solo veías entrando a cada módulo.
+let _dirRotos = [], _dirDifs = {}, _dirHC = {}, _dirHCT = 0, _dirCpz = 0;
+// v341 · Etapa 2: hoja del día firmada hoy por módulo y colores donde las piezas no cuadran con el cortado (≥ 1 hoja).
+let _dirHdHoy = {}, _dirPzc = {}, _dirPasoAbierto = {2:true}, _dirRIHoy = {};
+// v341 · ¿Todo fluye?: hora desde la que algo que falta sale ⚠️ (antes sale ⏳). Sacadas de los respaldos (14-nov a 1-dic):
+// la hoja del día se firma de 8 a 11; el reporte de salida casi siempre de 10 a 12; el cierre de 3:45 a 6:40 pm.
+const DIR_HORA = {hoja:12, salida:12, cierre:18};
+function dirPzcCalc(mod, R, movsMod, iniDocs){
+  const out = [], r = resetMap[mod];
+  CATALOGO.filter(i=>esHojaId(i.id)).forEach(it=>{ const id = it.id; let pz = 0;
+    Object.keys(R.F||{}).forEach(k=>{ if(!k.startsWith(id+'|')) return; const q = Object.values(R.F[k]).reduce((t,v)=>t+(Number(v)||0),0); pz += q*pzValorMedida(k.split('|')[1]); });
+    pz += ((R.ret||{})[id]||0)/PZP_A + ((R.pend||{})[id]||0)/PZP_A;
+    const d = (iniDocs||[]).find(x=>x.itemId===id), b = lineaBase(r, d ? {cantidad:d.cantidad, cortado:d.cortado, fecha:d.fecha} : null);
+    const lista = (movsMod||[]).filter(m=>m.itemId===id && (!b.desde || (m.fecha||'')>b.desde) && cuentaEnInventario(m));
+    const c = calcularFormula(id, b.inicial, b.inicialCortado, lista).cortado, dif = fmtNum(pz - c);
+    if(Math.abs(dif) >= 1) out.push({id, n:it.nombre.replace(/^Melamina /,''), d:dif}); });
+  return out.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
+}
+function dirVerTarjeta(id){ let n = 0; const t = setInterval(()=>{ const el = document.getElementById(id); if(el || ++n > 25){ clearInterval(t); if(el){ el.scrollIntoView({behavior:'smooth', block:'start'}); el.style.outline = '3px solid #f59e0b'; setTimeout(()=>el.style.outline='', 2500); } } }, 200); }
+let _dirHCEsp = 0;
+async function dirHcCargar(){ // hoja de corte que falta (días anteriores a hoy, desde el conteo inicial). Pesado: cada 10 min.
+  if(Date.now()-_dirHCT < 600000) return;
+  // v341: si la configuración de piezas de algún módulo todavía se está leyendo, se espera unos segundos (antes se saltaba el módulo 10 min).
+  if(MODULOS.some(m=>sisNuevoMod(m.nombre) && (hcCfgDe(m.nombre), _hcCfg[m.nombre]===null))){
+    _dirHCEsp = _dirHCEsp || Date.now(); // con mala señal no se espera más de 30 s (como antes: ese módulo se salta 10 min)
+    if(Date.now()-_dirHCEsp < 30000){ setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 3000); return; } }
+  _dirHCEsp = 0; _dirHCT = Date.now();
+  const out = {}, hoy = fechaHoyLocal(), pzc = {}, sx = {};
+  for(const m of MODULOS){ const mod = m.nombre; try{ if(!hcActivo(mod)) continue;
+    await pzpCargar(mod); const R = pzpCalcular(pzpD); if(!R) continue;
+    // v341: piezas sin explicar (lo que contestó el coordinador y falta que decidas; lo de antes que no ha contestado)
+    try{ const A = pzSxAntes(pzpD); sx[mod] = {pend:pzSxPend(pzpD).filter(e=>!e.dec), antesSin:A.hecho ? 0 : A.items.reduce((t,e)=>t+e.q,0)}; }catch(e){}
+    // Piezas contra cortado. Entre el cierre (que ya sumó el corte de hoy al cortado) y la hoja de corte de hoy (que suma esas
+    // piezas) la comparación no sirve: ahí solo se dice que falta la hoja de corte de hoy.
+    try{ const cortesHoy = pzpD.movs.some(m=>m.tipo==='corte' && !m.anulado && m.fecha && diaLocal(m.fecha)===hoy);
+      const hcHoy = (pzpD.dias||[]).some(x=>(x.fecha||'')===hoy || String(x.id||'').endsWith('_'+hoy));
+      if(cortesHoy && !hcHoy) pzc[mod] = {espera:true};
+      else { const ini = (await db.collection('inicial').where('modulo','==',mod).get()).docs.map(x=>x.data()); pzc[mod] = dirPzcCalc(mod, R, pzpD.movs, ini); } }catch(e){}
+    const d0 = resetMap[mod] ? diaLocal(resetMap[mod]) : '';
+    const ds = [...new Set((R.avisos||[]).filter(a=>a.falta && a.dia && a.dia < hoy && a.dia >= d0 && Object.keys(((R.porDia||{})[a.dia]||{}).cortes||{}).length).map(a=>a.dia))].sort(); // solo días en que sí se cortó
+    if(ds.length) out[mod] = ds; }catch(e){} }
+  const cambio = JSON.stringify([out, pzc, sx])!==JSON.stringify([_dirHC, _dirPzc, _dirSx]); _dirHC = out; _dirPzc = pzc; _dirSx = sx;
+  if(cambio && current==='home' && enDirModo()) renderHomeDir();
+}
 function modEstados(){
   const out = {}, hoy = fechaHoyLocal(), tarde = esHoraDeCierre();
   const V = vehCache;
   MODULOS.forEach(m=>{
     const p = [];
     const nApr = (_dirAprPorMod||{})[m.nombre]||0; if(nApr) p.push(nApr+' por aprobar');
-    if(tarde && !(cierresCache.some(x=>x.modulo===m.nombre && x.dia===hoy) || cierresMovHoy[m.nombre])) p.push('falta cierre');
+    // v341: igual que ¿Todo fluye?: solo módulos del sistema nuevo y desde las 6 pm (antes es normal que no lo hayan hecho)
+    if(tarde && new Date().getHours() >= DIR_HORA.cierre && sisNuevoMod(m.nombre) && !(cierresCache.some(x=>x.modulo===m.nombre && x.dia===hoy) || cierresMovHoy[m.nombre])) p.push('falta cierre');
     const nVeh = V ? vehAvisos(V, m.nombre).length : 0; if(nVeh) p.push(nVeh+' aviso'+(nVeh===1?'':'s')+' de vehículo');
     out[m.nombre] = p.length ? p.join(' · ') : 'al día';
   });
@@ -14302,62 +14709,159 @@ async function cargarPendDir(forzar){
         .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
       _dirAprCargado = true; setTimeout(revisarAvisosNuevos, 0); }
     const deudas = snapDeu.docs.map(d=>d.data()).filter(x=>x.estado!=='saldada');
-    const antes = JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, dupCache?dupCache.grupos.length:0]);
+    const antes = JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy]);
     _dirAprPorMod = porMod; _dirDeudas = deudas; _dirCargadoT = Date.now();
     _dirVerif = verifCalcDir(snapLog.docs.map(d=>({id:d.id,...d.data()})), snapMov.docs.map(d=>d.data()));
+    try{ _dirRotos = cambiosRotos(snapLog.docs.map(d=>({id:d.id,...d.data()})), snapMov.docs.map(d=>({id:d.id,...d.data()}))); }catch(e){ _dirRotos = []; }
+    try{ const sp = await db.collection('piezasPrueba').get(); const dd = {};
+      sp.docs.map(x=>x.data()).filter(x=>(x.tipo==='hojaDia' || x.tipo==='audVerif') && x.modulo).forEach(x=>{ const n = (x.difs||[]).filter(k=>!(x.resol||{})[k.k]).length; if(n) dd[x.modulo] = (dd[x.modulo]||0) + n; });
+      _dirDifs = dd;
+      const hoyL = fechaHoyLocal(), hh = {}; sp.docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia' && x.modulo && x.dia===hoyL && x.firma && x.firma.ok).forEach(x=>{ hh[x.modulo] = true; }); _dirHdHoy = hh; }catch(e){}
+    try{ _dirCpz = (await cpzAudsTodos()).filter(cpzPendiente).length; }catch(e){}
+    setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 0);
     _dirRI = riCalcDir(snapRI.docs.map(d=>({id:d.id,...d.data()})));
-    if(!_dupT || Date.now()-_dupT > 60000){ _dupT = Date.now(); try{ await dupCargar(); }catch(e){} }
-    if(JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, dupCache?dupCache.grupos.length:0])!==antes && current==='home' && enDirModo()) renderHomeDir();
+    { // reporte de salida de hoy: de los módulos que usan el reporte (uno con direcciones en 7 días) y, desde el 2-dic (decidido por
+      // Dirección: «avísame lo de Escobedo»), de todos los módulos con sistema nuevo, aunque no lo hayan usado (a su coordinador ya le sale en «Tu día»).
+      const hoyR = fechaHoyLocal(), hace7 = sumarDiasISO(hoyR, -7), docsRI = snapRI.docs.map(d=>d.data()), rr = {};
+      docsRI.filter(x=>x.modulo && x.dia>=hace7 && x.dia<=hoyR && (x.direcciones||[]).length).forEach(x=>{ rr[x.modulo] = rr[x.modulo] || {salida:false}; });
+      MODULOS.filter(m=>sisNuevoMod(m.nombre)).forEach(m=>{ rr[m.nombre] = rr[m.nombre] || {salida:false}; });
+      docsRI.filter(x=>x.modulo && x.dia===hoyR && x.enviadoSalida && rr[x.modulo]).forEach(x=>{ rr[x.modulo].salida = true; });
+      _dirRIHoy = rr; }
+    if(JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy])!==antes && current==='home' && enDirModo()) renderHomeDir();
   }catch(e){}
   _dirCargando = false;
 }
+// v341 · Etapa 2 (pedido por el usuario, 1-dic: «verificar instalaciones, aprobar cosas de coordinadores, verificar que esté
+// fluyendo todo bien y hacer movimientos necesarios»): el Inicio de Dirección son SUS 4 pasos del día.
+// 1 🔍 Verificar · 2 ✅ Por decidir (todo lo que solo ella decide, en UNA lista) · 3 🚦 ¿Todo fluye? (la app revisa cada módulo
+// sola: hoja del día, reporte de salida, cierre, hoja de corte, piezas contra cortado, celulares) · 4 ✏️ Hacer un movimiento.
+// Solo acomoda lo que ya existía: cada renglón lleva a la pantalla de siempre y no mueve nada del inventario.
 function pendDirHtml(){
-  const fila = (ic, t, sub, c, btn, js) => `<div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:linear-gradient(0deg,${c}1f,${c}1f),var(--card);border:1px solid ${c};margin-top:8px"><span style="font-size:20px">${ic}</span><div style="flex:1;min-width:0"><strong style="font-size:14px">${t}</strong>${sub?`<div class="hint" style="margin:1px 0 0;font-size:12.5px">${sub}</div>`:''}</div><button class="btn small" style="background:${c};box-shadow:none;white-space:nowrap" onclick="${js}">${btn}</button></div>`;
-  const rows = [];
-  const apr = _dirAprPorMod ? Object.keys(_dirAprPorMod).filter(k=>_dirAprPorMod[k]) : [];
-  const nApr = apr.reduce((s,k)=>s+_dirAprPorMod[k],0);
-  if(nApr) rows.push(fila('✅', `${nApr} captura${nApr===1?'':'s'} por aprobar`, apr.map(k=>k+' '+_dirAprPorMod[k]).join(' · '), '#16a34a', 'Aprobar', "irA('apr')"));
-  { const vv = versionesViejas(); if(vv.length) rows.push(fila('📱', `App sin actualizar: ${vv.length}`, vv.map(v=>String(v.email||v.id).split('@')[0]+' '+v.version).join(' · ')+' · la nueva es '+APP_VERSION, '#64748b', 'Ver', 'verVersiones()')); }
-  const rV = verifPendRow(fila); if(rV) rows.push(rV);
-  const rA = verifPendRowAtr(fila); if(rA) rows.push(rA);
-  const rR = riPendRow(fila); if(rR) rows.push(rR);
+  const fila = (ic, t, sub, c, btn, js) => `<div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:linear-gradient(0deg,${c}1f,${c}1f),var(--card);border:1px solid ${c};margin-top:8px"><span style="font-size:20px">${ic}</span><div style="flex:1;min-width:0"><strong style="font-size:14px">${t}</strong>${sub?`<div class="hint" style="margin:2px 0 0;font-size:12.5px">${sub}</div>`:''}</div>${btn?`<button class="btn small" style="background:${c};flex:none" onclick="${js}">${btn}</button>`:''}</div>`;
+  const MS = {}; // semáforo: rojo = te toca decidir · nar = algo no fluye
+  const mark = (mod, k, lab) => { if(!mod) return; const x = (MS[mod] = MS[mod] || {rojo:0, nar:0, tl:[]}); x[k]++; if(lab && x.tl.length < 2) x.tl.push(lab); };
+  // ---- 1 · Verificar ----
+  const V = _dirVerif, nVer = (V && V.n) || 0;
+  if(V) Object.keys(V.porMod||{}).forEach(k=>mark(k, ((V.viejoMod||{})[k]||0) > VERIF_DIAS_ROJO ? 'rojo' : 'nar', '🔍 '+V.porMod[k]+' por verificar'));
+  // ---- 2 · Por decidir ----
+  const D = [];
+  const apr = _dirAprPorMod ? Object.keys(_dirAprPorMod).filter(k=>_dirAprPorMod[k]) : [], nApr = apr.reduce((s,k)=>s+_dirAprPorMod[k],0);
+  apr.forEach(k=>mark(k,'rojo','✅ '+_dirAprPorMod[k]+' por aprobar'));
+  if(nApr) D.push(fila('✅', `${nApr} captura${nApr===1?'':'s'} por aprobar`, apr.map(k=>k+' '+_dirAprPorMod[k]).join(' · ')+' · mermas, garantías, entradas, salidas…', '#16a34a', 'Aprobar', "irA('apr')"));
+  (_dirRotos||[]).forEach(x=>mark(x.n.modulo,'rojo','🔁 cambio sin terminar'));
+  if((_dirRotos||[]).length){ const ms = [...new Set(_dirRotos.map(x=>x.n.modulo))]; D.push(fila('🔁', `Cambio de modelo sin terminar: ${_dirRotos.length}`, _dirRotos.map(x=>x.n.modulo+' · '+(x.n.calle||'')).join(' · ')+' · está descontado dos veces', '#dc2626', 'Ver', `verifDia='';verifMod='${ms[0]}';verifPanel=null;irA('verif')`)); }
+  Object.keys(_dirDifs||{}).forEach(k=>{ mark(k,'rojo','💰 '+_dirDifs[k]+(_dirDifs[k]===1?' diferencia':' diferencias')); D.push(fila('💰', `Diferencias por decidir: ${_dirDifs[k]}`, k+' · de la hoja del día o la auditoría · nada se cobra solo', '#ca8a04', 'Decidir', `entrarModulo('${k}','home').then(()=>setTimeout(()=>{ const e=document.getElementById('hd-difs'); if(e) e.scrollIntoView({behavior:'smooth'}); },300))`)); });
+  { const hn = herrNoCuadran(); if(hn.length){ const por = {}; hn.forEach(c=>{ por[c.modulo]=(por[c.modulo]||0)+c.herrajes.filter(h=>!h.ok).length; });
+    Object.keys(por).forEach(k=>mark(k,'rojo','🔩 herrajes del cierre'));
+    D.push(fila('🔩', `Herrajes del cierre que no cuadran: ${Object.values(por).reduce((a,b)=>a+b,0)}`, Object.keys(por).map(k=>k+' '+por[k]).join(' · ')+' · aceptas o rechazas lo que contó el coordinador', '#dc2626', 'Decidir', "irA('herrcuad')")); } }
+  { const gs = prestFaltGrupos(''); if(gs.length){ gs.forEach(g=>{ mark(g.a,'rojo','🚚 no llegó completo'); });
+    D.push(fila('🚚', `No llegó completo: ${gs.length}`, gs.slice(0,3).map(g=>g.de+' → '+g.a+' · '+g.itemNombre).join(' · '), '#dc2626', 'Ver', "const e=document.getElementById('prest-falt'); if(e) e.scrollIntoView({behavior:'smooth'})")); } }
+  if(_dirCpz) D.push(fila('🧩', `Conteo de piezas por decidir: ${_dirCpz}`, 'Revisa y decide si se aplica', '#0e7490', 'Ver', "irA('cpz')"));
+  { const ms = Object.keys(_dirSx||{}).filter(k=>(_dirSx[k].pend||[]).length), q = k => _dirSx[k].pend.reduce((t,e)=>t+(Number(e.q)||0),0); // v341
+    if(ms.length){ ms.forEach(k=>mark(k,'rojo','🧩 piezas sin explicar'));
+      D.push(fila('🧩', `Piezas sin explicar: ${ms.reduce((t,k)=>t+q(k),0)}`, ms.map(k=>k+' '+q(k)).join(' · ')+' · tú decides si se cobran', '#c2410c', 'Decidir', 'pzSxDirAbrir()')); } }
+  (_valPend||[]).forEach(x=>{ mark(x.mod,'rojo','🔧 ajuste del conteo'); D.push(fila('🔧', `${x.mod}: falta ajustar el conteo inicial`, fmtNum(Math.abs(x.total))+' hojas de cortado', '#dc2626', 'Ver', `valAbrir('${x.mod}')`)); });
+  const H = herrCache, Vh = vehCache, A = [];
+  if(H){ const nP = herrPendientes(H).length; if(nP) D.push(fila('🧰', `${nP} de herramienta por aprobar`, 'Compras, altas y correcciones', '#c2410c', 'Aprobar', "irA('herrapr')"));
+    const nRec = herrPorRecibir(H).length, avD = herrAvisosDir(H), fR = ferRecibidosSinVer(H), nRecEnv = herrEnviosRecibidos(H).length;
+    if(nRec) A.push(fila('🏢', `${nRec} herramienta${nRec===1?'':'s'} en camino al almacén`, 'Toca "Ya la recibí" cuando la tengas', '#0891b2', 'Ver', "herrAlmSec='herr';herrAlmTab='recibir';irA('alm')"));
+    if(avD.length) A.push(fila('🏢', `El Auditor recogió ${avD.length} herramienta${avD.length===1?'':'s'}`, 'Ya regresaron al almacén general', '#0891b2', 'Ver', "herrAlmSec='herr';herrAlmTab='buenas';irA('alm')"));
+    if(fR.length) A.push(fila('📦', 'Ya recibieron la ferretería', [...new Set(fR.map(m=>m.modulo))].join(', '), '#16a34a', 'Ver', "herrAlmSec='fer';irA('alm')"));
+    if(nRecEnv) A.push(fila('📦', `Ya recibieron ${nRecEnv} envío${nRecEnv===1?'':'s'} de herramienta`, 'Confirmado por el módulo', '#16a34a', 'Ver', "irA('alm')"));
+  } else herrCargar().then(()=>{ if(current==='home' && enDirModo()) renderHomeDir(); }).catch(()=>{});
+  if(Vh){ const av = vehAvisos(Vh, ''), vp = vehPendientes(Vh, '').length;
+    if(vp) D.push(fila('🚐', `${vp} cambio${vp===1?'':'s'} de vehículos por aprobar`, '', '#0369a1', 'Ver', "vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')"));
+    if(av.length){ const venc = av.filter(a=>a.e.k==='venc').length; A.push(fila('🚐', `${av.length} aviso${av.length===1?'':'s'} de vehículos${venc?' · '+venc+' vencido'+(venc===1?'':'s'):''}`, av.slice(0,2).map(a=>a.que.replace(/^\S+\s/,'')+' '+(a.v.carro||'')+' ('+a.v.modulo+')').join(' · '), '#0369a1', 'Ver', "vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')")); }
+  } else vehCargar().then(()=>{ if(current==='home' && enDirModo()) renderHomeDir(); }).catch(()=>{});
+  const dR = diasSinRespaldo();
+  if(dR>=7) A.push(fila('💾', dR===Infinity ? 'No has descargado un respaldo en este aparato' : `Hace ${dR} días que no descargas un respaldo`, 'Un archivo con toda la información, por si acaso', '#16a34a', 'Descargar', 'respaldoDesdeInicio()'));
+  // ---- 3 · ¿Todo fluye? (cada módulo del sistema nuevo) ----
+  const hoy = fechaHoyLocal(), tarde = esHoraDeCierre(), vv = versionesViejas(); if(tarde) cargarCierresMovHoy();
+  const mods = MODULOS.filter(m=>sisNuevoMod(m.nombre)), chk = {};
+  const ahora = new Date(), hora = ahora.getHours(), domingo = ahora.getDay()===0, jsRI = "repRiDia=fechaHoyLocal();repRiCache=null;repAbrir('rinstDir')";
+  mods.forEach(m=>{ const k = m.nombre, L = [], ok = (b, t, js) => L.push({ok:!!b, t, js}), espera = (t, js) => L.push({ok:true, esp:true, t, js});
+    if(!domingo){ // antes de su hora sale ⏳ (no cuenta en el semáforo); horas sacadas de lo real (DIR_HORA)
+      if(_dirHdHoy[k]) ok(true, 'Hoja del día firmada'); else if(hora < DIR_HORA.hoja) espera('Todavía no firma la hoja del día (se firma en la mañana)', `entrarModulo('${k}','home')`); else ok(false, 'Falta firmar la hoja del día', `entrarModulo('${k}','home')`);
+      const ri = _dirRIHoy[k]; // solo si el módulo usa el reporte de instalaciones
+      if(ri){ if(ri.salida) ok(true, 'Reporte de salida enviado', jsRI); else if(hora < DIR_HORA.salida) espera('Todavía no manda el reporte de salida', jsRI); else ok(false, 'Falta mandar el reporte de salida', jsRI); }
+      if(tarde){ const c = cierresCache.some(x=>x.modulo===k && x.dia===hoy) || cierresMovHoy[k], jsC = "repCierresDia=fechaHoyLocal();repCierreAbierto='';repCierresCache=null;repAbrir('cierres')";
+        if(c) ok(true, 'Cierre del turno hecho', jsC); else if(hora < DIR_HORA.cierre) espera('Todavía no hace el cierre del turno (el turno termina 4:30)', jsC); else ok(false, 'Falta el cierre del turno', jsC); }
+    }
+    // Hoja de corte: la pasan el mismo día o al día siguiente (respaldos 21-nov a 1-dic), así que la de hoy y la del día
+    // anterior salen ⏳; solo es ⚠️ si ya pasó más de un día.
+    const hc = (_dirHC||{})[k] || [], pz = (_dirPzc||{})[k], ayerL = diaAnteriorLaboral(hoy), jsHC = `pzpVerMod('${k}')`;
+    const hcEsp = [...hc.filter(d=>d >= ayerL).map(d=>'del '+fCorta(d)), ...(pz && pz.espera ? ['de hoy'] : [])];
+    if(hc.some(d=>d < ayerL)) ok(false, 'Falta la hoja de corte del '+hc.map(fCorta).join(', '), jsHC);
+    else if(hcEsp.length) espera('Esperando la hoja de corte '+hcEsp.join(' y ')+' (la pasan el mismo día o al siguiente)', jsHC);
+    else ok(true, 'Hojas de corte al día', jsHC);
+    if(pz && !pz.espera && !hc.length) ok(!pz.length, pz.length ? 'Piezas contra cortado: '+pz.slice(0,3).map(x=>x.n+' '+(x.d>0?'+':'')+fmtNum(x.d)).join(', ')+(pz.length>3?' y '+(pz.length-3)+' más':'')+' hojas' : 'Las piezas cuadran con el cortado', `pzpVerMod('${k}')`);
+    const esp = ((V||{}).esp||{})[k]; if(esp) ok(false, 'Material apartado sin definir: '+esp, "apMod='';irA('apart')");
+    const deu = (_dirDeudas||[]).filter(d=>d.modulo===k).length; if(deu) ok(false, deu+' faltante'+(deu===1?'':'s')+' de auditoría sin saldar', `histTab='deuda';entrarModulo('${k}','hist')`);
+    const sxA = ((_dirSx||{})[k]||{}).antesSin; if(sxA) ok(false, sxA+' pieza'+(sxA===1?'':'s')+' sin explicar de antes: el coordinador todavía no contesta', `pzSxDirAbrir('${k}')`); // v341
+    const vk = vv.filter(v=>v.modulo===k && v.rol==='coordinador'); ok(!vk.length, vk.length ? 'Celular sin actualizar: '+vk.map(v=>String(v.email||v.id).split('@')[0]+' tiene la '+v.version).join(', ') : 'Celulares actualizados', 'verVersiones()');
+    chk[k] = L; L.filter(x=>!x.ok).forEach(x=>mark(k,'nar',x.t.split(':')[0])); });
   { const hace1 = new Date(Date.now()-864e5).toISOString(), xs = (prestamos||[]).filter(p=>p.estado==='encamino' && (p.fecha||'')<hace1);
     const ys = (prestamos||[]).flatMap(p=>(p.envios||[]).filter(e=>e.estado==='encamino' && (e.fecha||'')<hace1).map(e=>({p,e})));
-    if(xs.length || ys.length) rows.push(fila('🚚', `Material en camino sin confirmar: ${xs.length+ys.length}`, [...xs.map(p=>`${p.origen} → ${p.destino}`), ...ys.map(({p})=>`${p.destino} → ${p.origen}`)].join(' · ')+' · más de 1 día', '#0891b2', 'Ver', "traspSub='historial';irA('trasp')")); }
-  if(false && _dirSobPu && _dirSobPu.length){ // v209: ya no se crean sobrantes de puertas automáticos const por = {}; _dirSobPu.forEach(x=>{ por[x.modulo]=(por[x.modulo]||0)+1; });
-    rows.push(fila('🧩', `Sobrantes de puertas sin registrar: ${_dirSobPu.length}`, Object.keys(por).map(k=>k+' '+por[k]).join(' · ')+' · más de 2 días sin anotar qué piezas salieron', '#0e8a8a', 'Ver', "irA('sob')")); }
-  { const hn = herrNoCuadran(); if(hn.length){ const por = {}; hn.forEach(c=>{ por[c.modulo]=(por[c.modulo]||0)+c.herrajes.filter(h=>!h.ok).length; });
-    rows.push(fila('🔩', `Herrajes que no cuadran: ${Object.values(por).reduce((a,b)=>a+b,0)}`, Object.keys(por).map(k=>k+' '+por[k]).join(' · ')+' · del cierre del turno', '#dc2626', 'Ver', "irA('herrcuad')")); } }
-  if(dupCache && dupCache.grupos.length){ const por = {}; dupCache.grupos.forEach(g=>{ por[g.modulo]=(por[g.modulo]||0)+1; });
-    rows.push(fila('🔍', `Posibles duplicados: ${dupCache.grupos.length}`, Object.keys(por).map(k=>k+' '+por[k]).join(' · ')+' · capturas guardadas dos veces', '#7c3aed', 'Revisar', "dupMod='';irA('dup')")); }
-  const H = herrCache;
-  if(H){
-    const nP = herrPendientes(H).length, nRec = herrPorRecibir(H).length, avD = herrAvisosDir(H), fR = ferRecibidosSinVer(H), nRecEnv = herrEnviosRecibidos(H).length;
-    if(nP) rows.push(fila('🧰', `${nP} de herramienta por aprobar`, 'Compras, altas y correcciones', '#c2410c', 'Aprobar', "irA('herrapr')"));
-    if(nRec) rows.push(fila('🏢', `${nRec} herramienta${nRec===1?'':'s'} en camino al almacén`, 'Toca "Ya la recibí" cuando la tengas', '#0891b2', 'Ver', "herrAlmSec='herr';herrAlmTab='recibir';irA('alm')"));
-    if(avD.length) rows.push(fila('🏢', `El Auditor recogió ${avD.length} herramienta${avD.length===1?'':'s'}`, 'Ya regresaron al almacén general', '#0891b2', 'Ver', "herrAlmSec='herr';herrAlmTab='buenas';irA('alm')"));
-    if(fR.length) rows.push(fila('📦', 'Ya recibieron la ferretería', [...new Set(fR.map(m=>m.modulo))].join(', '), '#16a34a', 'Ver', "herrAlmSec='fer';irA('alm')"));
-    if(nRecEnv) rows.push(fila('📦', `Ya recibieron ${nRecEnv} envío${nRecEnv===1?'':'s'} de herramienta`, 'Confirmado por el módulo', '#16a34a', 'Ver', "irA('alm')"));
-  } else herrCargar().then(()=>{ if(current==='home' && enDirModo()) renderHomeDir(); }).catch(()=>{});
-  if(esHoraDeCierre()){
-    cargarCierresMovHoy();
-    const hoy = fechaHoyLocal(), faltan = MODULOS.filter(m=>!(cierresCache.some(x=>x.modulo===m.nombre && x.dia===hoy) || cierresMovHoy[m.nombre])).map(m=>m.nombre);
-    if(faltan.length) rows.push(fila('📝', `Cierres del turno: ${MODULOS.length-faltan.length} de ${MODULOS.length}`, 'Falta'+(faltan.length>1?'n ':' ')+faltan.join(', '), '#d97706', 'Ver', "repCierresDia=fechaHoyLocal();repCierreAbierto='';repCierresCache=null;repAbrir('cierres')"));
-  }
-  const V = vehCache;
-  if(V){
-    const av = vehAvisos(V, ''), vp = vehPendientes(V, '').length;
-    if(av.length || vp){ const venc = av.filter(a=>a.e.k==='venc').length;
-      rows.push(fila('🚐', av.length ? `${av.length} aviso${av.length===1?'':'s'} de vehículos${venc?' · '+venc+' vencido'+(venc===1?'':'s'):''}` : `${vp} cambio${vp===1?'':'s'} de vehículos por aprobar`, av.slice(0,2).map(a=>a.que.replace(/^\S+\s/,'')+' '+(a.v.carro||'')+' ('+a.v.modulo+')').join(' · ')+(vp&&av.length?` · ${vp} por aprobar`:''), venc?'#dc2626':'#0284c7', 'Ver', "vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')")); }
-  } else vehCargar().then(()=>{ if(current==='home' && enDirModo()) renderHomeDir(); }).catch(()=>{});
-  if(_dirDeudas && _dirDeudas.length){ const ms = [...new Set(_dirDeudas.map(d=>d.modulo).filter(Boolean))];
-    rows.push(fila('📉', `${_dirDeudas.length} faltante${_dirDeudas.length===1?'':'s'} de auditoría sin saldar`, ms.join(', '), '#7c3aed', 'Ver', ms.length===1 ? `histTab='deuda';entrarModulo('${ms[0]}','hist')` : "histTab='deuda';irElegirModulo('hist')")); }
-  const dR = diasSinRespaldo();
-  if(dR>=7) rows.push(fila('💾', dR===Infinity ? 'No has descargado un respaldo en este aparato' : `Hace ${dR} días que no descargas un respaldo`, 'Un archivo con toda la información, por si acaso', '#16a34a', 'Descargar', 'respaldoDesdeInicio()'));
+    if(xs.length || ys.length) A.unshift(fila('🚚', `Material en camino sin confirmar: ${xs.length+ys.length}`, [...xs.map(p=>`${p.origen} → ${p.destino}`), ...ys.map(({p})=>`${p.destino} → ${p.origen}`)].join(' · ')+' · más de 1 día', '#0891b2', 'Ver', "traspSub='historial';irA('trasp')")); }
+  { const otros = vv.filter(v=>!(v.rol==='coordinador' && mods.some(m=>m.nombre===v.modulo)));
+    if(otros.length) A.push(fila('📱', `Otros aparatos sin actualizar: ${otros.length}`, otros.map(v=>String(v.email||v.id).split('@')[0]+' '+v.version).join(' · ')+' · la nueva es '+APP_VERSION, '#64748b', 'Ver', 'verVersiones()')); }
+  const nMal = Object.values(chk).reduce((s,L)=>s+L.filter(x=>!x.ok).length, 0) + A.length;
+  // ---- dibujo ----
   const cargando = _dirAprPorMod===null;
-  if(!rows.length) return `<div class="card" style="padding:14px;border:2px solid var(--ok);background:linear-gradient(0deg,rgba(22,163,74,.12),rgba(22,163,74,.12)),var(--card)"><div style="font-weight:900;font-size:16px">${cargando?'🔔 Revisando pendientes…':'✅ Todo al día'}</div><p class="hint" style="margin:2px 0 0">${cargando?'Un momento.':'No hay nada por aprobar ni alertas.'}</p></div>`;
-  return `<div class="card" style="padding:12px"><div class="row" style="justify-content:space-between"><strong style="font-size:16px">🔔 Pendientes y alertas</strong><span style="background:var(--bad);color:#fff;border-radius:10px;padding:1px 9px;font-size:13px;font-weight:800">${rows.length}</span></div>${rows.join('')}</div>`;
+  const sem = mods.map(m=>{ const x = MS[m.nombre] || {rojo:0, nar:0, tl:[]}, c = x.rojo ? '#dc2626' : x.nar ? '#ea580c' : '#16a34a';
+    return `<button onclick="_dirPasoAbierto[3]=true;renderHomeDir();setTimeout(()=>{const e=document.getElementById('fluye-${m.nombre}'); if(e) e.scrollIntoView({behavior:'smooth',block:'center'});},120)" style="flex:1;min-width:0;border:2px solid ${c};border-radius:12px;padding:7px 4px;background:linear-gradient(0deg,${c}1a,${c}1a),var(--card);font:inherit;color:var(--ink);cursor:pointer;text-align:center">
+      <div style="font-weight:900;font-size:13.5px">${m.nombre}</div><div style="font-size:15px;line-height:1.1">${x.rojo?'🔴':x.nar?'🟠':'🟢'}</div>
+      <div style="font-size:11px;font-weight:800;color:${c};line-height:1.25">${x.rojo ? 'te toca decidir' : x.nar ? 'algo no fluye' : 'al día'}</div></button>`; }).join('');
+  const paso = (n, c, t, sub, cnt, cuerpo, js) => {
+    const cab = `<div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:50%;background:${c};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none">${n}</span><div style="flex:1;min-width:0"><div style="font-weight:900;font-size:16px">${t}</div><div class="hint" style="margin:1px 0 0;font-size:12.5px">${sub}</div></div>${cnt!=null?`<span style="background:${cnt?c:'#16a34a'};color:#fff;border-radius:999px;padding:2px 10px;font-weight:900;font-size:14px;flex:none">${cnt||'✓'}</span>`:''}</div>`;
+    const box = `border:2px solid ${c};border-radius:14px;padding:10px;margin-top:9px;background:linear-gradient(0deg,${c}10,${c}10),var(--card)`;
+    if(cuerpo==null) return `<div style="${box};cursor:pointer" onclick="${js}">${cab}</div>`;
+    return `<details ${_dirPasoAbierto[n]?'open':''} ontoggle="_dirPasoAbierto[${n}]=this.open" style="${box}"><summary style="list-style:none;cursor:pointer">${cab}</summary>${cuerpo}</details>`; };
+  const p1 = paso(1, '#2563eb', '🔍 Verificar instalaciones', nVer ? Object.keys(V.porMod).map(k=>k+' '+V.porMod[k]).join(' · ')+' · con el reporte y el grupo' : 'No hay instalaciones de días anteriores sin verificar', nVer, null, "verifDia='';verifMod='';verifPanel=null;irA('verif')");
+  const p2 = paso(2, '#dc2626', '✅ Por decidir', D.length ? 'Todo lo que solo tú decides, en una sola lista' : 'No tienes nada por decidir', D.length, D.length ? D.join('') : `<div class="hint" style="margin:8px 0 0">✅ Nada por decidir.</div>`);
+  const cuerpo3 = mods.map(m=>{ const L = chk[m.nombre]||[], mal = L.filter(x=>!x.ok).length;
+      return `<div id="fluye-${m.nombre}" style="margin-top:10px;border-left:5px solid ${m.color};padding:2px 0 2px 9px"><div style="font-weight:900;font-size:15px">${m.nombre} ${mal?`<span style="color:#ea580c;font-size:13px">· ${mal} por revisar</span>`:'<span style="color:#16a34a;font-size:13px">· todo bien</span>'}</div>
+        ${L.map(x=>`<div ${x.js?`onclick="${x.js}"`:''} style="display:flex;gap:7px;align-items:flex-start;padding:5px 0;${x.js?'cursor:pointer;':''}font-size:14px;${x.ok?'color:var(--sub)':'font-weight:800'}"><span>${x.esp?'⏳':x.ok?'✅':'⚠️'}</span><span style="flex:1">${x.t}</span>${x.ok?'':'<span style="color:var(--brand)">›</span>'}</div>`).join('')}</div>`; }).join('')
+    + (A.length ? `<div style="margin-top:12px;font-weight:900;font-size:13px;color:var(--sub)">AVISOS GENERALES</div>${A.join('')}` : '')
+    + `<p class="hint" style="margin:10px 0 0">La app revisa esto sola cada 10 minutos. Piezas contra cortado: solo salen los colores con 1 hoja o más de diferencia.</p>`;
+  const p3 = paso(3, '#ea580c', '🚦 ¿Todo fluye?', nMal ? 'Lo que no está bien en cada módulo' : 'Todos los módulos van bien', nMal, cuerpo3);
+  const p4 = paso(4, '#7c3aed', '✏️ Hacer un movimiento', 'Corregir, entrada, salida, piezas encontradas, conteo o auditoría', null, null, 'dirMovAbrir()');
+  return `<div class="card" id="pend-dir" style="padding:12px;border:2px solid #3E5CDE"><div class="row" style="justify-content:space-between"><strong style="font-size:17px">🧭 Tu día</strong><span class="hint" style="margin:0">${cargando?'revisando…':''}</span></div>
+    ${sem?`<div style="display:flex;gap:6px;margin-top:10px">${sem}</div>`:''}
+    ${p1}${p2}${p3}${p4}${ayudaBotonHtml()}</div>`;
 }
+// v341 · Etapa 2: «✏️ Hacer un movimiento» — primero el módulo, luego qué quieres hacer. Cada opción abre la pantalla de siempre.
+const DIR_MOV_ACC = [
+  ['✏️','Corregir un artículo','Cuando un número quedó mal capturado', "setView('inv');setTimeout(()=>invCorrAbrir(),350)"],
+  ['📥','Entrada','Llegó material', "irA('mov',{tipo:'entrada'})"],
+  ['📤','Salida o merma','Salió material o se dañó', "irA('mov',{tipo:'salida'})"],
+  ['🧩','Piezas encontradas','Piezas cortadas que no estaban en el inventario', "pzSetModo('enc');irA('pzenc')"],
+  ['🛡️','Garantía','', "irA('gar')"],
+  ['⇄','Traspaso a otro módulo','', "irA('trasp')"],
+  ['✂️','Hoja de corte','Ver, corregir o sacar el PDF', "hcFecha=null;hcCap=null;pzpD=null;irA('hcorte')"],
+  ['🔍','Auditoría','Contar el módulo (verificar)', "irA('aud')"],
+  ['🧮','Conteo inicial','Arrancar el módulo desde cero', 'audConteoDir()'],
+  ['📌','Paso 0','Antes del conteo inicial', 'abrirPaso0()']
+];
+function dirMovAbrir(mod){
+  if(!esAdmin()) return;
+  let ov = document.getElementById('dir-mov');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'dir-mov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
+  const b = (html, js, c) => `<button onclick="${js}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:2px solid ${c||'var(--line)'};border-radius:14px;padding:12px;margin-top:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer">${html}</button>`;
+  const cuerpo = !mod
+    ? `<div class="hint" style="margin:4px 0 0">¿En qué módulo?</div>${MODULOS.map(m=>b(`<span style="width:14px;height:14px;border-radius:50%;background:${m.color};flex:none"></span><strong style="font-size:16px">${m.nombre}</strong>`, `dirMovAbrir('${m.nombre}')`, m.color)).join('')}`
+    : `<div class="hint" style="margin:4px 0 0">📍 ${mod} · ¿qué quieres hacer?</div>${DIR_MOV_ACC.map((a,i)=>b(`<span style="font-size:22px;flex:none">${a[0]}</span><span><strong style="font-size:15px">${a[1]}</strong>${a[2]?`<span class="hint" style="display:block;margin:1px 0 0">${a[2]}</span>`:''}</span>`, `dirMovIr('${mod}',${i})`)).join('')}
+       <button class="btn small" style="margin-top:10px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="dirMovAbrir()">‹ Otro módulo</button>`;
+  ov.innerHTML = `<div style="width:100%;max-width:460px;background:var(--card);color:var(--ink);border:2px solid #7c3aed;border-radius:18px;padding:16px;margin-top:20px">
+    <div class="row" style="justify-content:space-between"><div style="font-size:18px;font-weight:900">✏️ Hacer un movimiento</div><button onclick="document.getElementById('dir-mov').remove()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>${cuerpo}</div>`;
+}
+async function dirMovIr(mod, i){
+  const a = DIR_MOV_ACC[i]; if(!a) return;
+  const ov = document.getElementById('dir-mov'); if(ov) ov.remove();
+  await entrarModulo(mod, 'home');
+  try{ (new Function(a[3]))(); }catch(e){ alert('No se pudo abrir: '+e.message); }
+}
+
 let _prestDirT = 0;
 function prestFaltDirHtml(){
   if(Date.now()-_prestDirT > 60000){ _prestDirT = Date.now(); const n0 = prestFaltantes().length; cargarPrestamos().then(()=>{ if(current==='home' && prestFaltantes().length!==n0) renderHomeDir(); }).catch(()=>{}); }
@@ -14371,11 +14875,17 @@ function renderHomeDir(){
   const nApr = _dirAprPorMod ? Object.values(_dirAprPorMod).reduce((s,n)=>s+n,0) : 0;
   const H = herrCache, nRec = H ? herrPorRecibir(H).length : 0;
   const V = vehCache, nVeh = V ? vehAvisos(V,'').length + vehPendientes(V,'').length : 0;
+  // v341 · Etapa 2 (decidido 1-dic): lo que no es del día a día pasa a «☰ Más», cerrado. No se quita nada.
+  const nDeuda = (_dirDeudas||[]).length;
   const tiles = [
     tile('aprobar','Aprobaciones','Revisar lo que capturaron',"irA('apr')",'#16a34a', nApr||''),
     tile('barras','Reportes','Del día, material, módulos…',"irA('rep')",'#b91c1c'),
     tile('mapa','Los 5 módulos','Cuánto hay en cada uno',"irA('todos')",'#4b5563'),
     tile('capas','Inventario de piezas','Piezas por módulo, día por día',"setView('pzp')",'#0e7490'),
+    tile('lista','Conteos de piezas','Los conteos de piezas y su PDF',"setView('cpz')",'#0e7490', _dirCpz||''),
+    tile('lista','Auditorías pasadas','Las que ya se hicieron',"irA('hist',{tab:'aud'})",'#5b21b6'),
+    tile('lista','Abrir conteo','Que un coordinador cuente hoy',"irA('conteo')",'#5b21b6'),
+    tile('tendencia','Faltantes (deuda)','De auditoría, sin saldar',"irA('hist',{tab:'deuda'})",'#7c3aed', nDeuda||''),
     tile('camion','Vehículos','Los 5 módulos',"vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')",'#0369a1', nVeh||''),
     tile('llave','Herramienta','Por módulo',"irA('herr')",'#c2410c'),
     tile('maquina','Maquinaria','Mantenimiento y reparaciones',"maqCache=null;maqAbierta='';maqForm=null;maqServ=null;irA('maq')",'#7c3aed'),
@@ -14383,20 +14893,19 @@ function renderHomeDir(){
     tile('almacen','Almacén general', nRec ? nRec+' por recibir' : 'Entregas, regresos y ferretería',"irA('alm')",'#9a3412', nRec||''),
     tile('lista','Pedidos','Material que va a llegar',"irA('ped')",'#2348b5'),
     tile('tendencia','Resumen semanal','Cómo va cada módulo',"irA('resumen')",'#0d7468'),
-    tile('engrane','Configuración','Usuarios, catálogo, PIN y respaldo',"irA('conf')",'#4b5563')
+    tile('engrane','Configuración','Usuarios, catálogo, PIN y respaldo',"irA('conf')",'#4b5563'),
+    tile('lista','¿Cómo hago…?','Las 10 dudas más comunes',"ayudaAbrir()",'#3E5CDE')
   ];
   const est = modEstados();
   $('#main').innerHTML = `
     <div class="hello">Hola${nombre?' '+nombre:''} 👋<div class="hint" style="margin:2px 0 0;font-size:14px">Esto es lo que necesita tu atención hoy</div></div>
-    ${valCardHtml()}
     ${pendDirHtml()}
-    ${prestFaltDirHtml()}
+    <div id="prest-falt">${prestFaltDirHtml()}</div>
     ${avisosCardHtml()}
     ${avisoInstalarHtml()}
-    ${audHomeCardHtml()}
-    <div class="home-sec" style="--tc:#7c3aed"><div class="home-sec-t">Dirección</div><div class="tiles">${tiles.join('')}</div></div>
     <div class="card" style="padding:12px"><strong style="font-size:16px">🏪 Entrar a un módulo</strong><p class="hint" style="margin:2px 0 0">Para ver su inventario o capturar algo como coordinador.</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">${MODULOS.map(m=>`<button onclick="entrarModulo('${m.nombre}','home')" style="border:0;border-radius:14px;padding:12px 8px;background:${m.color};color:#fff;font:inherit;cursor:pointer;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.18)"><div style="font-weight:900;font-size:15px">${m.nombre}</div><div style="font-size:11.5px;opacity:.92;margin-top:2px">${est[m.nombre]}</div></button>`).join('')}</div></div>
+    <details class="card" style="padding:12px" ${_dirPasoAbierto.mas?'open':''} ontoggle="_dirPasoAbierto.mas=this.open"><summary style="cursor:pointer;font-weight:900;font-size:16px">☰ Más<div class="hint" style="font-weight:600;margin:2px 0 0">Aprobaciones, reportes, herramienta, vehículos, maquinaria, multas, pedidos y configuración</div></summary><div class="tiles" style="margin-top:10px">${tiles.join('')}</div></details>
     <p class="hint" style="text-align:center;margin:14px 0 4px">Versión ${APP_VERSION}${versionServidor && numVersion(versionServidor)>numVersion(APP_VERSION)?` · <a href="#" onclick="actualizarApp();return false;">hay una nueva (${versionServidor})</a>`:' · ✅ al día'}</p>`;
 }
 // Inicio de Dirección DENTRO de un módulo: todo lo de ese módulo, con "‹ Volver a Dirección".
@@ -15150,7 +15659,7 @@ function renderCierre(){
   const cp = cortesPendientes();
   const conMaterial = hojas.filter(it=>{ const f=calcFormulaConPendientes(it.id); return f.completas>0.0005 || (f.autoCortes||0)>0 || !vacioCierre(cierreVals[it.id]); });
   const visibles = cierreTodasHojas ? hojas : conMaterial;
-  $('#main').innerHTML = `${hcFaltaHtml()}<div class="card">
+  $('#main').innerHTML = `${hcFaltaHtml()}${pzSxHtml(true)}<div class="card">
       <div style="font-size:17px;font-weight:800">📝 Cierre del turno · ${modulo()}</div>
       ${modoCierreConteo() ? cierrePasosHtml() : ''}
       <p class="hint">Tubos, bridas, correderas, jaladeras, bisagras, espejos, rieles, sistemas y bastidores <strong>ya se descontaron solos</strong> con las instalaciones y garantías. Aquí solo va lo demás.</p>
@@ -16660,6 +17169,7 @@ async function renderResumen(){
 
 // ===== Menú "Más" del coordinador =====
 function renderMas(){
+  if(coordNuevoUI()) return renderMasCoordNuevo(); // v341 · etapa 3b
   const t = (ic, tit, sub, js, color) => `<button class="tile" style="--tc:${color}" onclick="${js}"><span class="tile-ic">${ic}</span><span class="tile-t">${tit}</span><span class="tile-s">${sub}</span></button>`;
   $('#main').innerHTML = `<div class="card"><strong>☰ Más opciones</strong><p class="hint">Lo que se usa de vez en cuando.</p></div>
     <div class="tiles">
@@ -18308,7 +18818,7 @@ function unaSolaVez(nombre, fn){
  'guardarCierre','guardarMermaArm','guardarMermaPiezas','confirmarSobrante','confirmarTransformacion','guardarPzEnc',
  'guardarTubos','guardarGas','guardarPedido','borrarInstalacionError','aplicarAuditoriaUI','guardarIni',
  'verifRegresa','verifDestino','prestConfirmar','traspConfirmar','verifOtroDia','verifDestGuardar','sobCerrarPuertas','verifPuertasSob','verifPuertasMerma','verifPuertasReinstalar','verifYaRegresado','verifDirReinstalada','verifDirRedecidir','verifEnterado',
- 'dupQuitar','dupIgnorar','verifCambiarFecha','verifCoordReprogramar','herrMeterAjuste','maqGuardar','maqServGuardar','maqBorrar','maqServBorrar','riAgregarTexto','riAgregarTarde','riMandar','riSalida','riTodasSalen','riGuardarMotivo','riCierre','riGuardarEdit','riBorrarDir','riBorrarTodo','valAplicar'
+ 'dupQuitar','dupIgnorar','verifCambiarFecha','verifCoordReprogramar','herrMeterAjuste','maqGuardar','maqServGuardar','maqBorrar','maqServBorrar','riAgregarTexto','riAgregarTarde','riMandar','riSalida','riTodasSalen','riGuardarMotivo','riCierre','riGuardarEdit','riBorrarDir','riBorrarTodo','valAplicar','pzSxAntesGuardar','pzSxDecidir'
 ].forEach(n=>{ try{ const f = window[n]; if(typeof f==='function') window[n] = unaSolaVez(n, f); }catch(e){} });
 // v194: después de dibujar el formulario de instalación, pregunta de qué día es si ayer no se capturó nada.
 ['renderInstMueble','renderInstPuertas'].forEach(n=>{ try{ const f = window[n]; if(typeof f==='function') window[n] = function(...a){ const r = f.apply(this, a); try{ instDiaPintar(n==='renderInstMueble'?'i':'p'); }catch(e){} return r; }; }catch(e){} });
@@ -18381,17 +18891,20 @@ function pzpOtroTxt(m){
   return PZP_OTRO_TXT[m.tipo] || m.tipo;
 }
 
-async function pzpCargar(mod){
-  const [sA, sM, sL, sP] = await Promise.all([
+// v341: pzpLeer lee sin cambiar el pzpD de la pantalla (lo usan los avisos de piezas sin explicar).
+async function pzpLeer(mod){
+  const [sA, sM, sL, sP, sC] = await Promise.all([
     db.collection('auditorias').where('modulo','==',mod).get(),
     db.collection('movimientos').where('modulo','==',mod).get(),
     db.collection('instalacionesLog').where('modulo','==',mod).get(),
-    db.collection('piezasPrueba').where('modulo','==',mod).get()]);
+    db.collection('piezasPrueba').where('modulo','==',mod).get(),
+    db.collection('cierres').where('modulo','==',mod).get().catch(()=>({docs:[]}))]);
   const d = s => s.docs.map(x=>Object.assign({id:x.id}, x.data()));
   const pp = d(sP);
-  pzpD = {mod, auds:d(sA), movs:d(sM), logs:d(sL), cfg:pp.find(x=>x.id==='cfg_'+mod)||null, dias:pp.filter(x=>x.tipo==='dia'), chks:pp.filter(x=>x.tipo==='chk'), reclas:pp.filter(x=>x.tipo==='reclas' && !x.anulado)};
-  return pzpD;
+  return {mod, auds:d(sA), movs:d(sM), logs:d(sL), cfg:pp.find(x=>x.id==='cfg_'+mod)||null, dias:pp.filter(x=>x.tipo==='dia'), chks:pp.filter(x=>x.tipo==='chk'), reclas:pp.filter(x=>x.tipo==='reclas' && !x.anulado), cierres:d(sC),
+    antes:pp.find(x=>x.tipo==='pzAntes')||null, decs:pp.filter(x=>x.tipo==='pzDecide' && !x.anulado)};
 }
+async function pzpCargar(mod){ pzpD = await pzpLeer(mod); return pzpD; }
 function pzpAudsBase(D){ return D.auds.filter(a=>(a.piezasContadas&&a.piezasContadas.length) || (a.armadosContados&&a.armadosContados.length)).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')); }
 // v259: "Melamina (cajonera Max)" y similares son el renglón de "1 hoja por mueble Max" del inventario oficial,
 // no una pieza: sus piezas reales (pared Max, entrepaños Max, respaldo, zóclos) ya vienen aparte. La prueba las ignora.
@@ -18401,6 +18914,16 @@ function pzpInstPiezas(l){
   try{ const r = piezasMelDeInstalacion(l); return r ? r.filter(p=>!pzpEsRenglonMax(p.n)) : r; }catch(e){ return null; }
 }
 
+// v341: días con cierre del turno (de la colección cierres o, si no viene, de los cortes del cierre). Devuelve el
+// primer día con cierre igual o posterior a `dia`; si todavía no hay cierre, null (la instalación se queda en su día).
+function pzpDiaCierre(D, dia, t0){
+  const nM = (D.movs||[]).length + (D.cierres||[]).length;
+  if(!D._diasCierre || D._diasCierreN!==nM){ const t = diaLocal(t0||''), s = new Set(); D._diasCierreN = nM;
+    (D.cierres||[]).forEach(c=>{ const d = c.dia || (c.fecha ? diaLocal(c.fecha) : ''); if(d) s.add(d); });
+    (D.movs||[]).forEach(m=>{ if((m.tipo==='corte' || m.cierreTurno) && m.fecha && !m.anulado) s.add(diaLocal(m.fecha)); });
+    D._diasCierre = [...s].filter(x=>!t || x>=t).sort(); }
+  return D._diasCierre.find(x=>x>=dia) || null;
+}
 // Motor de la prueba. `hasta` (YYYY-MM-DD) corta la cuenta en ese día; `borrador` reemplaza la captura de su día.
 function pzpCalcular(D, hasta, borrador){
   const base = D.cfg && D.auds.find(a=>a.id===D.cfg.auditoriaId); if(!base) return null;
@@ -18438,10 +18961,17 @@ function pzpCalcular(D, hasta, borrador){
     if(m.tipo==='corte'){ (cortes[dia] = cortes[dia]||{}); cortes[dia][m.itemId] = (cortes[dia][m.itemId]||0) + (Number(m.cantidad)||0); dias.add(dia); }
     else if(pzpEsOtro(m)){ (otros[dia] = otros[dia]||[]).push(m); dias.add(dia); }
   });
-  const insts = D.logs.filter(l=>!l.cambiadaPor && l.estado!=='rechazado' && (l.fecha||'') > t0 && (!hastaT || (l.fecha||'') <= hastaT))
+  // v341: una captura repetida cuyo descuento se anuló (el material regresó) tampoco descuenta piezas.
+  const insts = D.logs.filter(l=>!l.cambiadaPor && l.estado!=='rechazado' && !l.duplicadoAnulado && !(l.registroDuplicado && l.registroDuplicado.regresa) && (l.fecha||'') > t0 && (!hastaT || (l.fecha||'') <= hastaT))
     // v257 (revisado con el usuario): si la instalación se pasó a otro día (no se instaló y el coordinador
     // la reprogramó), el material se cortó el día ORIGINAL; para la prueba cuenta ese día, no el nuevo.
-    .map(l=>({l, dia:(l.pospuesta && l.pospuesta.primero) || l.fechaDia || diaLocal(l.fecha)})).filter(x=>!hasta || x.dia <= hasta);
+    .map(l=>({l, dia:(l.pospuesta && l.pospuesta.primero) || l.fechaDia || diaLocal(l.fecha)}))
+    // v341 (pedido por el usuario: «el de piezas y el cortado deben ir de la mano»): lo que se corta un día SIN
+    // cierre (p. ej. el sábado) queda en el cierre siguiente. Las instalaciones de ese día cuentan en ese cierre,
+    // para que sus puertas tomen las «hojas para puertas» que se anotaron ahí (antes salían del retazo y esas
+    // hojas quedaban como sobrante → la app proponía mandarlas a merma).
+    .map(x=>{ const y = pzpDiaCierre(D, x.dia, t0); return (y && (!hasta || y <= hasta)) ? Object.assign(x, {dia:y, diaReal:x.dia}) : x; })
+    .filter(x=>!hasta || x.dia <= hasta);
   insts.forEach(x=>dias.add(x.dia));
   const capt = {};
   // v274 (pedido por el usuario): si el arranque es un cierre con conteo (al final del día), la hoja de ese mismo día
@@ -18449,6 +18979,8 @@ function pzpCalcular(D, hasta, borrador){
   const dIni = c => base.cierreConteo ? c.fecha > d0 : c.fecha >= d0;
   D.dias.forEach(c=>{ if(dIni(c) && (!hasta || c.fecha <= hasta)){ capt[c.fecha] = c; dias.add(c.fecha); } });
   const recl = (D.reclas||[]).filter(r=>dIni(r) && (!hasta || r.fecha <= hasta)); recl.forEach(r=>dias.add(r.fecha));
+  // v341: piezas sin explicar de ANTES que el coordinador ya contestó: dejan de estar en negativo el día de corte.
+  const antesSx = (D.antes && D.antes.hasta && Array.isArray(D.antes.items) && dIni({fecha:D.antes.hasta}) && (!hasta || D.antes.hasta <= hasta)) ? D.antes : null; if(antesSx) dias.add(antesSx.hasta);
   if(borrador && borrador.fecha && dIni(borrador) && (!hasta || borrador.fecha <= hasta)){ capt[borrador.fecha] = borrador; dias.add(borrador.fecha); }
   const lista = [...dias].sort();
   const porDia = {};
@@ -18566,6 +19098,9 @@ function pzpCalcular(D, hasta, borrador){
     // Solo cambia de renglón en el inventario de piezas; el inventario oficial (hojas) no se mueve.
     recl.filter(r=>r.fecha===dia).forEach(r=>{ const De = PIEZAS_AUDIT.find(x=>x.key===r.de), A = PIEZAS_AUDIT.find(x=>x.key===r.a), q = Number(r.q)||0;
       if(!De || !A || !(q>0) || !r.itemId) return; add(r.itemId, De.dim, -q, De.nombre, 'correccion'); add(r.itemId, A.dim, q, A.nombre, 'correccion'); });
+    // v341: lo que el coordinador contestó «No sé» (o de antes) deja la pieza en cero, no en negativo; Dirección decide si se cobra.
+    if(c && Array.isArray(c.sinExplicar)) c.sinExplicar.forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
+    if(antesSx && antesSx.hasta===dia) antesSx.items.forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
     if(!c && (Object.keys(cutH).length || info.otros.some(m=>!pzpOtroAuto(D, m)))) avisos.push({dia, falta:true, t:'Falta capturar la hoja de corte de este día.'});
     porDia[dia] = info;
   });
@@ -19123,8 +19658,10 @@ async function hcDesperdicioSync(mod, f){
       const it = CATALOGO.find(i=>i.id===id); if(!it) continue;
       const v = Math.round(((D[id]||0)/PZP_A)*100)/100, H = Hc[id]||0;
       const esMerma = v < -0.004, esAjuste = v > 0.004, q = Math.abs(v);
-      const autoOk = modoAutoOn(mod) || (esMerma && H>0 && !sinAuto[id] && q/H <= 0.10 + 1e-9);
-      const nota = `${esAjuste?'Ajuste del corte (salió más de lo que dice la receta)':'Merma del corte (lo que se tiró al cortar)'} del ${pzpFmtDia(f)}: ${(txt[id]||[]).join(' · ')} → ${esAjuste?'+':'−'}${fmtNum(q)} hoja(s)${autoOk?' · aprobada sola (10 % o menos)':''}${esMerma&&!autoOk&&H>0?' · ⚠️ más de 10 %: revisa la hoja antes de aprobar':''}`;
+      // v341: si ese día ese color tiene piezas sin explicar, la merma puede llevarlas (se descontarían dos veces): no se aprueba sola.
+      const sxQ = (doc.sinExplicar||[]).filter(e=>e.itemId===id).reduce((t,e)=>t+(Number(e.q)||0),0);
+      const autoOk = !sxQ && (modoAutoOn(mod) || (esMerma && H>0 && !sinAuto[id] && q/H <= 0.10 + 1e-9));
+      const nota = `${esAjuste?'Ajuste del corte (salió más de lo que dice la receta)':'Merma del corte (lo que se tiró al cortar)'} del ${pzpFmtDia(f)}: ${(txt[id]||[]).join(' · ')} → ${esAjuste?'+':'−'}${fmtNum(q)} hoja(s)${autoOk?' · aprobada sola (10 % o menos)':''}${esMerma&&!autoOk&&H>0&&!sxQ?' · ⚠️ más de 10 %: revisa la hoja antes de aprobar':''}${sxQ?' · ⚠️ '+sxQ+' pieza(s) de este color sin explicar ese día: esta merma puede incluirlas, revísala':''}`;
       const datos = esAjuste ? {tipo:'ajuste', motivo:'hojaCorteAjuste', cantidad:q, completasDelta:0, cortadoDelta:q} : {tipo:'merma', lado:'cortado', motivo:'hojaCorteDesperdicio', cantidad:q};
       const prevId = map[id];
       if(prevId){
@@ -19181,9 +19718,254 @@ async function hcGuardar(){
     const otros = Object.assign({}, prev.otros||{});
     const doc = Object.assign({}, prev, {tipo:'dia', modulo:mod, fecha:f, corte:Object.assign({}, prev.corte||{}, corte), retFilas:c.retFilas||[], recortes:c.recortes||[], mermas:c.mermas||[], otros, puertasSobra, puertasTodo:true, hojaCoord:true, hojaCortador:c.hojaCortador||'', hojaPor:quien, hojaGuardado:ahora, guardado:prev.guardado||ahora, por:prev.por||quien});
     delete doc.id;
+    if(!pzSxPreparar(mod, f, doc)) return; // v341: antes de guardar, ¿de dónde salieron las piezas que se instalaron y no están?
     await db.collection('piezasPrueba').doc('dia_'+mod+'_'+f).set(doc);
     hcBorrBorrar(f); toast('✅ Hoja de corte guardada'); await pzpCargar(mod); await hcDesperdicioSync(mod, f); hcCap = null; hcRender(); window.scrollTo(0,0);
+    if(hcSxAviso && hcSxAviso.f===f) pzSxAvisoRojo(hcSxAviso.n); hcSxAviso = null; if(_pzSxC) _pzSxC.t = 0;
   }catch(e){ alert('Error al guardar: '+e.message); }
+}
+// ===== v341 · Piezas sin explicar (pedido por el usuario, 1-dic) =====
+// Una pieza que se instaló y que el inventario de piezas no tiene (quedaría en negativo) se pregunta al GUARDAR la hoja
+// de corte, que es cuando entran las piezas del día: ✂️ se cortó y no se anotó (se anota en la hoja, solo si cabe en las
+// hojas que se cortaron), ♻️ salió de un retazo (baja el retazo anotado, solo si alcanza) o ❓ no sé (queda «sin explicar»
+// a nombre del coordinador y Dirección decide si se cobra). Se mide con el TOTAL de cada pieza (sueltas + las de los
+// armados) y sin las instalaciones que Dirección marcó «Se capturó de más» o «No se instaló». Lo que contesta el
+// coordinador deja la pieza en cero (no en negativo); NADA de esto mueve el inventario oficial (en hojas). «Cobrar» es
+// deuda sin volver a descontar material (la instalación ya lo descontó). Las piezas de ANTES (del conteo a la última
+// hoja de corte sin esta pregunta) se contestan una sola vez (doc pzantes_<módulo>) y las decide Dirección (docs pzDecide).
+let hcSx = null, hcSxAviso = null, _pzSxC = null, _dirSx = {}, pzSxAnt = null, _pzSxDirL = null;
+function pzSxD(D){ return Object.assign({}, D, {logs:(D.logs||[]).filter(l=>!l.registroDuplicado && !l.duplicadoAnulado && !(l.verif && l.verif.estado==='no'))}); }
+function pzSxFalta(R){ const o = {}; if(!R) return o; Object.keys(R.N).forEach(k=>{ const t = R.T[k]||0; if(t < -0.5) o[k] = Math.round(-t); }); return o; }
+function pzSxNomP(e){ const P = e && e.pk && PIEZAS_AUDIT.find(x=>x.key===e.pk); return P ? hcNom(P) : String((e && e.n) || 'Pieza'); }
+function pzSxInstsDe(R, k, dias){ const ls = []; (dias||Object.keys(R.porDia||{}).sort()).forEach(d=>(((R.porDia||{})[d]||{}).insts||[]).forEach(l=>{ if((pzpInstPiezas(l)||[]).some(p=>p.itemId && pzpKey(p.itemId, p.dim)===k)) ls.push(l); })); return ls; }
+function pzSxCalles(ls){ return [...new Set((ls||[]).map(l=>l.calle||String(l.descripcion||'').split(' · ')[0]))].filter(Boolean).slice(0,4); }
+const pzSxOrden = (x, y) => pzpColor(x.itemId).localeCompare(pzpColor(y.itemId)) || y.q*pzpArea(y.dim) - x.q*pzpArea(x.dim);
+// Lo que falta de NUEVO el día f (con la hoja que se va a guardar), sin lo que ya faltaba el día anterior.
+function pzSxNuevas(D, f, doc){
+  const Dx = pzSxD(D), R1 = pzpCalcular(Dx, f, Object.assign({}, doc, {fecha:f})), R0 = pzpCalcular(Dx, pzpDiaAntes(f));
+  if(!R1) return [];
+  const a = pzSxFalta(R1), b = pzSxFalta(R0), cortes = ((R1.porDia||{})[f]||{}).cortes || {}, out = [];
+  Object.keys(a).forEach(k=>{ const q = a[k] - (b[k]||0); if(!(q>0)) return; const N = R1.N[k], ls = pzSxInstsDe(R1, k, [f]);
+    out.push({k, itemId:N.itemId, dim:N.dim, n:N.n, pk:pzpKeyDeDim(N.itemId, N.dim), q, calles:pzSxCalles(ls), logIds:ls.map(l=>l.id).slice(0,4), H:Number(cortes[N.itemId])||0, retA:Math.max(0, (R1.ret||{})[N.itemId]||0)}); });
+  return out.sort(pzSxOrden);
+}
+// Último día con hoja de corte guardada SIN la pregunta (antes de esta versión). Las piezas que faltaban hasta ese día
+// son «de antes»: se contestan una sola vez. Si antes de ese día hay un día con corte sin hoja, se corta antes.
+function pzSxCorte(D){
+  if(D.antes && D.antes.hasta) return D.antes.hasta;
+  const R = pzpCalcular(pzSxD(D)); if(!R) return null;
+  const sinHoja = (R.avisos||[]).filter(a=>a.falta && a.dia && Object.keys(((R.porDia||{})[a.dia]||{}).cortes||{}).length).map(a=>a.dia).sort()[0] || '9999';
+  const viejas = (D.dias||[]).filter(x=>x.hojaCoord && !x.sxV && x.fecha < sinHoja).map(x=>x.fecha).sort();
+  return viejas[viejas.length-1] || null;
+}
+function pzSxAntes(D){
+  if(D.antes) return {hecho:true, hasta:D.antes.hasta, items:D.antes.items||[]};
+  const hasta = pzSxCorte(D); if(!hasta) return {hecho:false, hasta:null, items:[]};
+  const R = pzpCalcular(pzSxD(D), hasta); if(!R) return {hecho:false, hasta, items:[]};
+  const a = pzSxFalta(R);
+  const items = Object.keys(a).map(k=>{ const N = R.N[k], ls = pzSxInstsDe(R, k).slice(-4);
+    return {k, itemId:N.itemId, dim:N.dim, n:N.n, pk:pzpKeyDeDim(N.itemId, N.dim), q:a[k], calles:pzSxCalles(ls), logIds:ls.map(l=>l.id)}; }).sort(pzSxOrden);
+  return {hecho:false, hasta, items};
+}
+// Todo lo contestado (del día y de antes) con su referencia y lo que decidió Dirección.
+function pzSxPend(D){
+  const dec = {}, decEn = {}; (D.decs||[]).forEach(x=>(x.refs||[]).forEach(r=>{ dec[r] = x.acc; decEn[r] = x.en||''; }));
+  const out = [];
+  (D.dias||[]).forEach(c=>(c.sinExplicar||[]).forEach(e=>{ const ref = 'd|'+c.fecha+'|'+e.k+'|'+(e.en||''); out.push(Object.assign({}, e, {ref, dia:c.fecha, origen:'dia', dec:dec[ref]||null, decEn:decEn[ref]||null})); }));
+  if(D.antes) (D.antes.items||[]).forEach(e=>{ const ref = 'a|'+D.antes.hasta+'|'+e.k; out.push(Object.assign({}, e, {ref, dia:D.antes.hasta, origen:'antes', dec:dec[ref]||null, decEn:decEn[ref]||null})); });
+  return out;
+}
+const PZSX_RESP = {corte:'✂️ Se cortaron y no se anotaron', retazo:'♻️ De un retazo', nose:'❓ No sé'};
+
+// ---- Al guardar la hoja de corte ----
+// Devuelve true si se puede guardar (y deja en doc las respuestas); false si abrió el panel para preguntar.
+function pzSxPreparar(mod, f, doc){
+  const D = pzpD; if(!D || D.mod!==mod || !sisNuevoMod(mod)) return true;
+  const corte = pzSxCorte(D); if(corte && f <= corte) return true; // los días de antes se contestan aparte (una vez)
+  const prev = Array.isArray(doc.sinExplicar) ? doc.sinExplicar : [];
+  const raw = pzSxNuevas(D, f, Object.assign({}, doc, {sinExplicar:[]}));
+  const prevK = {}; prev.forEach(e=>{ (prevK[e.k] = prevK[e.k]||[]).push(e); });
+  const queda = [], pregunta = [];
+  raw.forEach(r=>{ let falta = r.q; (prevK[r.k]||[]).slice().sort((a,b)=>String(a.en||'').localeCompare(String(b.en||''))).forEach(e=>{ const q = Math.min(Number(e.q)||0, falta); if(q>0){ queda.push(Object.assign({}, e, {q})); falta -= q; } });
+    if(falta>0) pregunta.push(Object.assign({}, r, {q:falta})); });
+  const S = (hcSx && hcSx.f===f) ? hcSx : null;
+  if(pregunta.length && !(S && S.listo && pregunta.every(p=>S.resp[p.k]))){ pzSxPanel(f, pregunta, S); return false; }
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
+  doc.corte = Object.assign({}, doc.corte||{});
+  pregunta.forEach(p=>{ const r = S.resp[p.k];
+    if(r==='corte'){ const cc = doc.corte[p.itemId] = Object.assign({piezas:[], otras:[]}, doc.corte[p.itemId]||{});
+      if(p.pk){ cc.piezas = (cc.piezas||[]).map(x=>Object.assign({}, x)); const row = cc.piezas.find(x=>x.k===p.pk); if(row) row.q = (Number(row.q)||0) + p.q; else cc.piezas.push({k:p.pk, q:p.q}); }
+      else { const dd = pzpDims(p.dim)||[0,0]; cc.otras = (cc.otras||[]).concat([{n:p.n, w:dd[0], h:dd[1], q:p.q}]); }
+      cc.sxAnotadas = (cc.sxAnotadas||[]).concat([{k:p.k, q:p.q, en:ahora}]); }
+    else if(r==='retazo'){ doc.retazo = Object.assign({}, doc.retazo||{}); doc.retazo[p.itemId] = (doc.retazo[p.itemId]||[]).concat([{k:p.pk, q:p.q, sx:true}]); }
+    else queda.push({k:p.k, itemId:p.itemId, pk:p.pk||null, dim:p.dim, n:p.n, q:p.q, calles:p.calles||[], logIds:p.logIds||[], resp:'nose', por:quien, en:ahora}); });
+  doc.sinExplicar = queda; doc.sxV = true; if(S && S.nota) doc.sxNota = S.nota;
+  const nN = queda.filter(e=>!prev.some(x=>x.en===e.en && x.k===e.k)).reduce((t,e)=>t+(Number(e.q)||0),0);
+  hcSxAviso = nN ? {f, n:nN} : null; hcSx = null;
+  return true;
+}
+function pzSxPanel(f, filas, prevS){
+  hcSx = {f, filas, resp:Object.assign({}, prevS && prevS.f===f ? prevS.resp : {}), nota:prevS && prevS.f===f ? prevS.nota||'' : ''};
+  Object.keys(hcSx.resp).forEach(k=>{ if(!filas.some(x=>x.k===k)) delete hcSx.resp[k]; });
+  pzSxPintar();
+}
+function pzSxLibre(i){ const S = hcSx, x = S.filas[i];
+  if(!(x.H>0)) return {ok:false, t:'Ese día no se cortó '+pzpColor(x.itemId)};
+  const cc = (hcCap.corte||{})[x.itemId]||{}; let a = 0;
+  (cc.piezas||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(z=>z.key===r.k); if(P) a += (Number(r.q)||0)*pzpArea(P.dim); });
+  (cc.otras||[]).forEach(r=>{ a += (Number(r.q)||0)*(Number(r.w)||0)*(Number(r.h)||0); });
+  a += (Number(cc.puertasOtroDia)||0)*PZP_A - hcPuertasEx(x.itemId, cc, x.H);
+  S.filas.forEach((y,j)=>{ if(j!==i && y.itemId===x.itemId && S.resp[y.k]==='corte') a += y.q*pzpArea(y.dim); });
+  return x.q*pzpArea(x.dim) <= x.H*PZP_A - a + 1 ? {ok:true} : {ok:false, t:'No caben en las '+fmtNum(x.H)+' hoja(s) de '+pzpColor(x.itemId)+' que se cortaron'}; }
+function pzSxRet(i){ const S = hcSx, x = S.filas[i];
+  if(!x.pk) return {ok:false, t:'Esta pieza no se puede anotar de retazo'};
+  let u = 0; S.filas.forEach((y,j)=>{ if(j!==i && y.itemId===x.itemId && S.resp[y.k]==='retazo') u += y.q*pzpArea(y.dim); });
+  return x.q*pzpArea(x.dim) + u <= x.retA + 1 ? {ok:true} : {ok:false, t:'Tu retazo anotado de '+pzpColor(x.itemId)+' no alcanza ('+pzpH(x.retA)+' hoja)'}; }
+function pzSxResp(i, r){ const S = hcSx; if(!S) return; const x = S.filas[i]; if(!x) return;
+  if(r==='corte'){ const c = pzSxLibre(i); if(!c.ok) return toast('⛔ '+c.t); }
+  if(r==='retazo'){ const c = pzSxRet(i); if(!c.ok) return toast('⛔ '+c.t); }
+  S.resp[x.k] = r; pzSxPintar(); }
+function pzSxBtn3(js3, sel, dis, antes){ return ['corte','retazo','nose'].map((r,j)=>{ const on = sel===r, d = dis[j], c = ['#2563eb','#16a34a','#64748b'][j];
+  const t = [antes?'<span>✂️ Se cortaron</span><span style="font-size:11.5px;font-weight:700">y no se anotaron</span>':'<span>✂️ Se cortaron</span><span style="font-size:11.5px;font-weight:700">(anotarlas)</span>','<span>♻️ De un</span><span>retazo</span>','<span>❓ No sé</span>'][j];
+  return `<button type="button" onclick="${js3[j]}" style="all:unset;box-sizing:border-box;cursor:pointer;text-align:center;border-radius:12px;padding:8px 4px;font-weight:900;font-size:13px;line-height:1.25;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid ${on?c:'var(--line)'};background:${on?c:'var(--card)'};color:${on?'#fff':'var(--ink)'};${d&&!on?'opacity:.42;':''}">${t}</button>`; }).join(''); }
+function pzSxPintar(){
+  const S = hcSx; let ov = document.getElementById('pzsx-ov');
+  if(!S){ if(ov) ov.remove(); return; }
+  if(!ov){ ov = document.createElement('div'); ov.id = 'pzsx-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto'; document.body.appendChild(ov); }
+  const top = ov.scrollTop;
+  const filas = S.filas.map((x,i)=>{ const lb = pzSxLibre(i), rt = pzSxRet(i), r = S.resp[x.k];
+    const motivo = [!lb.ok?'✂️ '+lb.t:'', !rt.ok?'♻️ '+rt.t:''].filter(Boolean);
+    return `<div style="border-top:1px solid var(--line);padding:10px 0 6px">
+      <div style="font-weight:900;font-size:15px">${pzpColor(x.itemId)} · ${herrEsc(pzSxNomP(x))}</div>
+      <div style="font-size:13.5px;margin-top:1px">${herrEsc(String(x.dim||''))} · <b style="color:#b91c1c">${x.q} sin anotar</b>${x.calles.length?' · '+x.calles.map(escCalle).join(', '):''}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px">${pzSxBtn3([`pzSxResp(${i},'corte')`,`pzSxResp(${i},'retazo')`,`pzSxResp(${i},'nose')`], r, [!lb.ok, !rt.ok, false])}</div>
+      ${motivo.length && !r?`<div class="hint" style="margin:4px 0 0;font-size:12px">${motivo.map(herrEsc).join(' · ')}</div>`:''}</div>`; }).join('');
+  const nose = S.filas.filter(x=>S.resp[x.k]==='nose').reduce((t,x)=>t+x.q,0), faltan = S.filas.filter(x=>!S.resp[x.k]).length;
+  ov.innerHTML = `<div style="width:100%;max-width:520px;background:var(--card);color:var(--ink);border:3px solid #dc2626;border-radius:18px;padding:14px;margin-top:8px">
+    <div style="font-size:19px;font-weight:900">🧩 Antes de guardar</div>
+    <div style="font-size:14.5px;margin-top:3px">Estas piezas <b>se instalaron</b> y <b>no están en tu hoja de corte</b> ni en tu inventario de piezas. ¿De dónde salieron?</div>
+    ${filas}
+    <input placeholder="¿Quieres explicar algo? (opcional)" value="${herrEsc(S.nota||'')}" oninput="hcSx.nota=this.value" style="margin-top:8px">
+    ${nose?`<div style="margin-top:10px;padding:10px 12px;border-radius:12px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d"><b>⚠️ Quedan ${nose} pieza${nose===1?'':'s'} SIN EXPLICAR a tu nombre.</b><br>Si no se aclaran, saldrán como FALTANTE en tu auditoría. Puedes guardar y hacer tu cierre; Dirección las va a revisar.</div>`:''}
+    <button class="btn" style="width:100%;min-height:54px;margin-top:10px;font-size:16px;background:${faltan?'#94a3b8':'#0e7490'}" onclick="pzSxConfirmar()">${faltan?`Contesta ${faltan===1?'la pieza que falta':'las '+faltan+' piezas que faltan'}`:'💾 Guardar hoja de corte'}</button>
+    <button class="btn small" style="width:100%;margin-top:8px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="hcSx=null;pzSxPintar()">‹ Volver a la hoja (no se guarda todavía)</button></div>`;
+  ov.scrollTop = top;
+}
+function pzSxConfirmar(){ const S = hcSx; if(!S) return; const f = S.filas.find(x=>!S.resp[x.k]);
+  if(f) return toast('Falta contestar: '+pzpColor(f.itemId)+' · '+pzSxNomP(f)+' (si no sabes, toca «❓ No sé»)');
+  S.listo = true; const ov = document.getElementById('pzsx-ov'); if(ov) ov.remove(); hcGuardar(); }
+function pzSxAvisoRojo(n){
+  let ov = document.getElementById('pzsx-av'); if(!ov){ ov = document.createElement('div'); ov.id = 'pzsx-av'; ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div style="width:100%;max-width:440px;background:#fef2f2;color:#7f1d1d;border:3px solid #dc2626;border-radius:18px;padding:18px;text-align:center">
+    <div style="font-size:40px;line-height:1">⚠️</div>
+    <div style="font-size:21px;font-weight:900;margin-top:6px">Quedan ${n} pieza${n===1?'':'s'} SIN EXPLICAR a tu nombre</div>
+    <div style="font-size:17px;font-weight:800;margin-top:8px">Si no se aclaran, saldrán como FALTANTE en tu auditoría.</div>
+    <div style="font-size:14px;margin-top:8px">Dirección las va a revisar.</div>
+    <button class="btn" style="width:100%;min-height:52px;margin-top:14px;background:#dc2626" onclick="document.getElementById('pzsx-av').remove()">Entendido</button></div>`;
+}
+
+// ---- Coordinador: aviso en su Inicio y en el cierre; piezas de antes (una sola vez) ----
+async function pzSxCoordCargar(forzar){
+  const mod = modulo(); if(!mod || esAdmin() || !esCoordinador() || !sisNuevoMod(mod) || !hcActivo(mod)) return;
+  if(!forzar && _pzSxC && _pzSxC.mod===mod && Date.now()-_pzSxC.t < 60000) return;
+  const antes = (_pzSxC && _pzSxC.mod===mod) ? _pzSxC : null; _pzSxC = Object.assign({}, antes||{}, {mod, t:Date.now()});
+  try{ const D = await pzpLeer(mod), A = pzSxAntes(D), P = pzSxPend(D);
+    const X = {mod, t:Date.now(), listo:true, antes:A.hecho ? [] : A.items, hasta:A.hasta, nose:P.filter(e=>e.resp==='nose' && !e.dec)};
+    const cambio = !antes || !antes.listo || JSON.stringify([antes.antes, antes.nose])!==JSON.stringify([X.antes, X.nose]);
+    _pzSxC = X; if(cambio){ if(current==='home') renderHome(); else if(current==='cierre') renderCierre(); }
+  }catch(e){ console.warn('piezas sin explicar', e); }
+}
+function pzSxHtml(enCierre){
+  if(esAdmin() || esSoloLectura() || !esCoordinador()) return '';
+  const mod = modulo(); if(!sisNuevoMod(mod) || !hcActivo(mod)) return '';
+  if(!_pzSxC || _pzSxC.mod!==mod || Date.now()-_pzSxC.t > 60000) setTimeout(()=>pzSxCoordCargar(), 0);
+  const X = (_pzSxC && _pzSxC.mod===mod && _pzSxC.listo) ? _pzSxC : null; if(!X) return '';
+  let h = ''; const nA = X.antes.reduce((t,e)=>t+e.q,0), nN = X.nose.reduce((t,e)=>t+(Number(e.q)||0),0);
+  if(nA) h += `<div class="card" style="border:3px solid #c2410c;background:#fff7ed"><div style="font-size:12px;font-weight:900;color:#9a3412">UNA SOLA VEZ</div>
+    <div style="font-size:18px;font-weight:900;margin-top:2px">🧩 ${nA} pieza${nA===1?'':'s'} sin explicar desde tu conteo</div>
+    <div style="font-size:14px;margin-top:4px">Se instalaron y no están en tu hoja de corte. Dinos de dónde salieron.</div>
+    <button class="btn" style="width:100%;min-height:52px;margin-top:10px;font-size:16px;background:#c2410c" onclick="pzSxAntesAbrir()">Contestar ahora →</button></div>`;
+  if(nN) h += `<div class="card" style="border:3px solid #dc2626;background:#fef2f2"><div style="font-size:19px;font-weight:900;color:#991b1b">⚠️ Tienes ${nN} pieza${nN===1?'':'s'} sin explicar</div>
+    <div style="font-size:15.5px;font-weight:800;color:#7f1d1d;margin-top:4px">Si no se aclaran, saldrán como FALTANTE en tu auditoría.</div>
+    <div style="font-size:13.5px;margin-top:6px;color:#7f1d1d">${X.nose.slice(0,4).map(e=>`• ${pzpColor(e.itemId)} · ${herrEsc(pzSxNomP(e))} · ${e.q}${(e.calles||[])[0]?' · '+escCalle(e.calles[0]):''}`).join('<br>')}${X.nose.length>4?'<br>…':''}</div>
+    <div class="hint" style="margin:6px 0 0">Dirección las va a revisar.${enCierre?' Puedes hacer tu cierre.':''}</div></div>`;
+  return h;
+}
+function pzSxAntesAbrir(){ const X = _pzSxC; if(!X || !X.antes.length) return; pzSxAnt = {resp:{}, nota:''}; pzSxAntesPintar(); }
+function pzSxAntesResp(i, r){ if(!pzSxAnt) return; pzSxAnt.resp[i] = r; pzSxAntesPintar(); }
+function pzSxAntesPintar(){
+  const X = _pzSxC, A = pzSxAnt; let ov = document.getElementById('pzsx-ant');
+  if(!X || !A){ if(ov) ov.remove(); return; }
+  if(!ov){ ov = document.createElement('div'); ov.id = 'pzsx-ant'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto'; document.body.appendChild(ov); }
+  const top = ov.scrollTop;
+  const filas = X.antes.map((x,i)=>`<div style="border-top:1px solid var(--line);padding:10px 0 6px">
+      <div style="font-weight:900;font-size:15px">${pzpColor(x.itemId)} · ${herrEsc(pzSxNomP(x))}</div>
+      <div style="font-size:13.5px;margin-top:1px">${herrEsc(String(x.dim||''))} · <b style="color:#b91c1c">${x.q} sin anotar</b>${(x.calles||[]).length?' · '+x.calles.map(escCalle).join(', '):''}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px">${pzSxBtn3([`pzSxAntesResp(${i},'corte')`,`pzSxAntesResp(${i},'retazo')`,`pzSxAntesResp(${i},'nose')`], A.resp[i], [false,false,false], true)}</div></div>`).join('');
+  const faltan = X.antes.filter((x,i)=>!A.resp[i]).length, nose = X.antes.reduce((t,x,i)=>t+(A.resp[i]==='nose'?x.q:0),0);
+  ov.innerHTML = `<div style="width:100%;max-width:520px;background:var(--card);color:var(--ink);border:3px solid #c2410c;border-radius:18px;padding:14px;margin-top:8px">
+    <div class="row" style="justify-content:space-between"><div style="font-size:19px;font-weight:900">🧩 Piezas de antes</div><button onclick="pzSxAnt=null;pzSxAntesPintar()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
+    <div style="font-size:14.5px;margin-top:3px">Desde tu conteo hasta el <b>${pzpFmtDia(X.hasta)}</b> se instalaron estas piezas y <b>no están en tu hoja de corte</b>. Contesta una sola vez de dónde salieron. Después decide Dirección.</div>
+    ${filas}
+    <input placeholder="¿Quieres explicar algo? (opcional)" value="${herrEsc(A.nota||'')}" oninput="pzSxAnt.nota=this.value" style="margin-top:8px">
+    ${nose?`<div style="margin-top:10px;padding:10px 12px;border-radius:12px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d"><b>⚠️ ${nose} pieza${nose===1?'':'s'} SIN EXPLICAR a tu nombre.</b><br>Si no se aclaran, saldrán como FALTANTE en tu auditoría.</div>`:''}
+    <button class="btn" style="width:100%;min-height:54px;margin-top:10px;font-size:16px;background:${faltan?'#94a3b8':'#c2410c'}" onclick="pzSxAntesGuardar()">${faltan?`Contesta ${faltan===1?'la pieza que falta':'las '+faltan+' piezas que faltan'}`:'💾 Guardar mis respuestas'}</button></div>`;
+  ov.scrollTop = top;
+}
+async function pzSxAntesGuardar(){
+  const X = _pzSxC, A = pzSxAnt; if(!X || !A) return;
+  const i0 = X.antes.findIndex((x,i)=>!A.resp[i]); if(i0>=0) return toast('Falta contestar: '+pzpColor(X.antes[i0].itemId)+' · '+pzSxNomP(X.antes[i0])+' (si no sabes, toca «❓ No sé»)');
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
+  const items = X.antes.map((x,i)=>Object.assign({}, x, {resp:A.resp[i]}));
+  try{ const ya = await db.collection('piezasPrueba').doc('pzantes_'+X.mod).get(); if(ya && ya.exists){ pzSxAnt = null; pzSxAntesPintar(); toast('Ya estaban contestadas.'); await pzSxCoordCargar(true); return; }
+    await db.collection('piezasPrueba').doc('pzantes_'+X.mod).set({tipo:'pzAntes', modulo:X.mod, hasta:X.hasta, items, nota:A.nota||'', por:quien, en:ahora}); }
+  catch(e){ return alert('Error al guardar: '+e.message); }
+  pzSxAnt = null; pzSxAntesPintar(); await pzSxCoordCargar(true); if(current==='home') renderHome();
+  const n = items.filter(x=>x.resp==='nose').reduce((t,x)=>t+x.q,0);
+  if(n) pzSxAvisoRojo(n); else toast('✅ Listo. Dirección revisa tus respuestas.');
+}
+
+// ---- Dirección: decide si se cobran ----
+async function pzSxDirAbrir(mod){
+  if(!esAdmin()) return;
+  let ov = document.getElementById('pzsx-dir');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'pzsx-dir'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
+  const caja = h => `<div style="width:100%;max-width:520px;background:var(--card);color:var(--ink);border:3px solid #c2410c;border-radius:18px;padding:14px;margin-top:8px">
+    <div class="row" style="justify-content:space-between"><div style="font-size:19px;font-weight:900">🧩 Piezas sin explicar${mod?' · '+mod:''}</div><button onclick="document.getElementById('pzsx-dir').remove()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>${h}</div>`;
+  if(!mod){ const ms = Object.keys(_dirSx||{}).filter(k=>(_dirSx[k].pend||[]).length || _dirSx[k].antesSin);
+    if(ms.length===1) return pzSxDirAbrir(ms[0]);
+    ov.innerHTML = caja(`<div class="hint" style="margin:4px 0 0">¿De qué módulo?</div>${ms.map(k=>`<button onclick="pzSxDirAbrir('${k}')" style="display:flex;justify-content:space-between;width:100%;border:2px solid var(--line);border-radius:14px;padding:12px;margin-top:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer"><strong>${k}</strong><span>${(_dirSx[k].pend||[]).reduce((t,e)=>t+(Number(e.q)||0),0)} por decidir${_dirSx[k].antesSin?' · '+_dirSx[k].antesSin+' sin contestar':''}</span></button>`).join('')||'<div class="hint">No hay piezas sin explicar.</div>'}`); return; }
+  ov.innerHTML = caja('<div class="hint">Cargando…</div>');
+  let D; try{ D = await pzpLeer(mod); }catch(e){ ov.innerHTML = caja('Error: '+herrEsc(e.message)); return; }
+  const P = pzSxPend(D).filter(e=>!e.dec).sort((a,b)=>String(a.dia).localeCompare(String(b.dia)) || pzSxOrden(a,b)), A = pzSxAntes(D);
+  _pzSxDirL = {mod, items:P};
+  const fila = (e,i) => `<div style="border-top:1px solid var(--line);padding:10px 0 6px">
+      <div style="font-weight:900;font-size:15px">${pzpColor(e.itemId)} · ${herrEsc(pzSxNomP(e))} · ${e.q} pza${e.q===1?'':'s'} <span class="hint" style="margin:0;font-weight:700">(${fmtNum(e.q*pzValorMedida(e.dim))} hoja)</span></div>
+      <div style="font-size:13px;margin-top:2px">${(e.calles||[]).length?(e.calles||[]).map(escCalle).join(', ')+' · ':''}${e.origen==='antes'?'de antes (hasta el '+pzpFmtDia(e.dia)+')':pzpFmtDia(e.dia)} · contestó <b>${PZSX_RESP[e.resp]||'—'}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr${(e.logIds||[]).length?' 1fr':''};gap:6px;margin-top:7px">
+        <button class="btn small" style="margin:0;min-height:44px;background:#b91c1c" onclick="pzSxDecidir('${i}','cobrar')">💰 Cobrar</button>
+        <button class="btn small" style="margin:0;min-height:44px;background:#16a34a" onclick="pzSxDecidir('${i}','noCobrar')">No cobrar</button>
+        ${(e.logIds||[]).length?`<button class="btn small" style="margin:0;min-height:44px;background:#2563eb" onclick="instFicha('${e.logIds[0]}')">📄 Instalación</button>`:''}</div></div>`;
+  const expl = P.map((e,i)=>[e,i]).filter(([e])=>e.origen==='antes' && e.resp!=='nose').map(([e,i])=>i);
+  ov.innerHTML = caja(`<div style="font-size:14px;margin-top:3px">Se instalaron y no estaban en la hoja de corte. <b>Cobrar</b> = deuda del coordinador, <b>sin volver a descontar material</b> (la instalación ya lo descontó). <b>No cobrar</b> = se cierra sin deuda. Ninguna mueve el inventario.</div>
+    ${expl.length>1?`<button class="btn" style="width:100%;min-height:46px;margin-top:10px;background:#16a34a" onclick="pzSxDecidir('${expl.join(',')}','noCobrar')">✔️ No cobrar las ${expl.length} que explicó (de antes)</button>`:''}
+    ${P.length ? P.map(fila).join('') : '<div class="hint" style="margin-top:10px">✅ No hay nada por decidir.</div>'}
+    ${!A.hecho && A.items.length ? `<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff7ed;border:1.5px solid #c2410c"><b>⏳ Esperando al coordinador:</b> ${A.items.reduce((t,e)=>t+e.q,0)} pieza(s) de antes (hasta el ${pzpFmtDia(A.hasta)}) que todavía no contesta. En cuanto conteste, te salen aquí.</div>` : ''}`);
+}
+async function pzSxDecidir(idxs, acc){
+  const L = _pzSxDirL; if(!L || !esAdmin()) return;
+  const items = String(idxs).split(',').map(Number).map(i=>L.items[i]).filter(Boolean); if(!items.length) return;
+  const hojas = items.reduce((t,e)=>t+e.q*pzValorMedida(e.dim),0), lista = items.slice(0,12).map(e=>'• '+pzpColor(e.itemId)+' · '+pzSxNomP(e)+' · '+e.q).join('\n')+(items.length>12?'\n…':'');
+  if(!confirm(acc==='cobrar' ? `💰 Cobrar como faltante a ${L.mod}:\n\n${lista}\n\n≈ ${fmtNum(hojas)} hoja(s). Queda como deuda del coordinador. No se vuelve a descontar material (la instalación ya lo descontó).\n\n¿Seguir?`
+    : `No cobrar (${L.mod}):\n\n${lista}\n\nSe cierra sin deuda. El inventario no se mueve.\n\n¿Seguir?`)) return;
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), deudas = [];
+  try{
+    if(acc==='cobrar') for(const e of items){ const it = CATALOGO.find(i=>i.id===e.itemId)||{}, id = cryptoId();
+      await db.collection('deudasAuditoria').doc(id).set({modulo:L.mod, fechaAuditoria:ahora, auditor:'Piezas sin explicar', itemId:e.itemId, itemNombre:(it.nombre||'')+' · '+pzSxNomP(e), unidad:'hojas', lado:'cortado', cantidad:Math.round(e.q*pzValorMedida(e.dim)*10000)/10000, piezas:e.q, estado:'pendiente', sinInventario:true, origen:'sinExplicar', ref:e.ref, creadoPor:quien, creado:ahora}); deudas.push(id); }
+    await db.collection('piezasPrueba').doc('pzdec_'+L.mod+'_'+cryptoId()).set({tipo:'pzDecide', modulo:L.mod, acc, refs:items.map(e=>e.ref), items:items.map(e=>({ref:e.ref, itemId:e.itemId, dim:e.dim, n:e.n, pk:e.pk||null, q:e.q, resp:e.resp||null, dia:e.dia})), deudas, por:quien, en:ahora});
+  }catch(e){ return alert('Error: '+e.message); }
+  toast(acc==='cobrar' ? '💰 Quedó como deuda de '+L.mod : '✔️ Cerrado sin cobrar');
+  _dirHCT = 0; try{ dirHcCargar(); }catch(e){} pzSxDirAbrir(L.mod);
 }
 async function pzpArrancarDesde(mod, audId, desde){
   try{ const d = await db.collection('piezasPrueba').doc('cfg_'+mod).get(); const c = d && d.data ? d.data() : {};
@@ -19661,7 +20443,7 @@ function pzpPiezasHtml(){
 // otros movimientos, y cuántas debe haber hoy (sueltas + en armados).
 function pzpFlujo(R, k){
   const f = (R.F||{})[k] || {}, g = x => f[x]||0;
-  return {ini:g('ini'), cort:g('corte')+g('ret'), inst:g('inst'), otros:g('regreso')+g('salida')+g('recorte')+g('otro'), debe:R.T[k]||0, arm:R.AC[k]||0};
+  return {ini:g('ini'), cort:g('corte')+g('ret'), inst:g('inst'), otros:g('regreso')+g('salida')+g('recorte')+g('otro')+g('correccion')+g('sinExplicar'), debe:R.T[k]||0, arm:R.AC[k]||0};
 }
 let pzpDebeAbiertas = new Set();
 function pzpDebeHtml(){
@@ -19891,12 +20673,14 @@ function pzpAvisosHtml(){
 async function pzpInicio(){
   try{
     if(!esAdmin() || current!=='home' || document.getElementById('pzp-home')) return; // v231: solo Dirección; el coordinador no ve nada
+    if(enDirModo()) return; // v341: en el Inicio general de Dirección ya no va (está en ¿Todo fluye? y ☰ Más)
     const C = await pzpCfgTodos(); const on = MODULOS.filter(m=>C[m.nombre] && C[m.nombre].activo).map(m=>m.nombre);
     if(current!=='home' || document.getElementById('pzp-home')) return;
     const m = $('#main'); if(!m) return;
     const hoyAct = MODULOS.filter(x=>conteoCierreHoy(x.nombre)).map(x=>x.nombre); const pendAud = (await cpzAudsTodos()).filter(cpzPendiente).length;
     if(current!=='home' || document.getElementById('pzp-home')) return;
-    m.insertAdjacentHTML('afterbegin', `<div id="pzp-home" class="card" style="border:2px solid #0e7490;display:flex;align-items:center;gap:10px;padding:12px"><div style="flex:1"><strong>🧩 Conteo de piezas</strong><div class="hint" style="margin:0">${hoyAct.length?'🟢 Conteo hoy en '+hoyAct.join(', '):'Sin conteo activado hoy'}${pendAud?` · <b style="color:#b3742c">${pendAud} conteo(s) por decidir</b>`:''}<br>✂️ Inventario de piezas: ${on.length?'activo en '+on.join(', '):'apagado'} · solo tú lo ves${(()=>{ const f = on.map(m=>({m, d:hcFaltantes(m)})).filter(x=>x.d.length); return f.length ? `<div style="margin-top:4px;font-weight:800;color:#dc2626">⚠️ Falta hoja de corte: ${f.map(x=>x.m+' ('+x.d.map(pzpFmtDia).join(', ')+')').join(' · ')}</div>` : ''; })()}</div></div><button class="btn small" style="background:#0e7490" onclick="setView('cpz')">Conteos</button></div>`);
+    const pdRef = document.getElementById('pend-dir'); // v341: la bandeja 🚦 va primero
+    (pdRef ? pdRef : m).insertAdjacentHTML(pdRef ? 'afterend' : 'afterbegin', `<div id="pzp-home" class="card" style="border:2px solid #0e7490;display:flex;align-items:center;gap:10px;padding:12px"><div style="flex:1"><strong>🧩 Conteo de piezas</strong><div class="hint" style="margin:0">${hoyAct.length?'🟢 Conteo hoy en '+hoyAct.join(', '):'Sin conteo activado hoy'}${pendAud?` · <b style="color:#b3742c">${pendAud} conteo(s) por decidir</b>`:''}<br>✂️ Inventario de piezas: ${on.length?'activo en '+on.join(', '):'apagado'} · solo tú lo ves${(()=>{ const f = on.map(m=>({m, d:hcFaltantes(m)})).filter(x=>x.d.length); return f.length ? `<div style="margin-top:4px;font-weight:800;color:#dc2626">⚠️ Falta hoja de corte: ${f.map(x=>x.m+' ('+x.d.map(pzpFmtDia).join(', ')+')').join(' · ')}</div>` : ''; })()}</div></div><button class="btn small" style="background:#0e7490" onclick="setView('cpz')">Conteos</button></div>`);
     // v292 (pedido por el usuario): las piezas de cada módulo a un toque, sin buscarlas.
     if(on.length){ const el = document.getElementById('pzp-home'); if(el){ el.style.flexWrap = 'wrap';
       el.insertAdjacentHTML('beforeend', `<div style="width:100%;margin-top:4px"><div style="font-weight:900;font-size:14px;margin-bottom:6px">✂️ Ver las piezas de:</div><div style="display:grid;grid-template-columns:repeat(${Math.min(on.length,3)},1fr);gap:8px">${on.map(n=>{ const M = MODULOS.find(x=>x.nombre===n)||{color:'#0e7490'}; return `<div style="display:flex;flex-direction:column;gap:6px"><button onclick="pzpVerMod('${n}')" style="border:0;border-radius:12px;padding:12px 8px;background:${M.color};color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)">✂️ ${n}</button><button onclick="pzpPdfMod('${n}')" style="border:1px solid ${M.color};border-radius:10px;padding:8px;background:#fff;color:${M.color};font:inherit;font-weight:800;font-size:13.5px;cursor:pointer">📄 PDF de ${n}</button></div>`; }).join('')}</div></div>`); } }
