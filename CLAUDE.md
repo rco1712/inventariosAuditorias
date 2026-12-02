@@ -110,6 +110,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   respaldos): hoja del día 12 pm, reporte de salida 12 pm (todo módulo con sistema nuevo, decidido 2-dic, y los que lo usaron en 7 días), cierre 6 pm
   (desde las 4 pm sale ⏳). La hoja de corte de hoy y la del día anterior son ⏳ (la pasan el mismo día o al siguiente); más vieja, ⚠️.
   Domingo no se revisa nada del día. Los celulares de cada módulo cuentan solo coordinadores; los demás aparatos van a `A`.
+  Desde v344 la hoja del día firmada **con objeción** cuenta como firmada; si sus diferencias siguen sin decidir sale ⚠️ «firmada con objeción».
 - **Inicio del coordinador** (v341, solo coordinadores de módulos con sistema nuevo, `coordNuevoUI()`; los demás ven la app como antes):
   `renderHomeCoordNuevo` arma «TU DÍA» (`tuDiaCoordHtml`): ☀️ 1 Hoja del día · 2 Reporte de salida · 🔨 4 botones (🔧 Instalación · 📥 Entró
   · 📤 Salió · ➕ Otro, menús en `coordMenuOps`/`coordMenu`) · 🌙 3 Reporte de cierre · 4 Cierre del turno y hoja de corte (rojo si falta una hoja
@@ -145,6 +146,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - Desde v343, «❓ No coincide» solo sigue abierto si nadie hizo el cambio (`verifModeloAbierto`: sin `resuelto` y sin `cambiadaPor`).
       Antes, un cambio hecho fuera de Verificar dejaba la vieja «esperando al coordinador» (Montepeña 210, Apodaca).
   - Puertitas sin push o jaladeras: casilla `i-puertitas-sinjal` (v333).
+  - **Zóclos 10×52** (`buildDespiece`): 2 por mueble (el de espejo lleva los suyos). La cajonera, los 2 del color del frente. Desde v344 la
+    **entrepañera** lleva 1 del frente y 1 del color de la estructura (todo blanco = 2 blancos; «todo de un color» = 2 de ese color).
+    Ej.: Doble 3 Cajones Durango = 3 Durango + 1 Blanco. Igual en combinaciones (`buildComposicion`) y en la entrepañera extra con frente.
   - Extras sueltos (v337): «Puertita suelta (de cajonera)» (cada una con 1 bisagra y 1 jaladera; Max 1 push por par) y «Puerta de zapatera suelta» (1.5 bisagras y 1 jaladera).
   - **Reagendar (v334):** solo las **puertas** (`reagendable(l)`). Al apartar una puerta para otro día, solo quedan apartadas
     las puertas; los herrajes regresan al inventario y se descuentan otra vez en «🚚 Sale». Un **mueble** que no se instaló
@@ -171,6 +175,11 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
     guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Nada de esto mueve el inventario oficial.
   - «🔁 Corregir pieza mal anotada» (reclas) es solo para Dirección.
+- **Piezas y cortado (etapa 1, v344):** en módulos del sistema nuevo el cortado se corrige solo con piezas («Piezas encontradas» /
+  «Merma de piezas»); «Corregir un artículo» solo cambia completas. Todo movimiento que mueve el cortado debe decir qué piezas son
+  (`piezasPz`, o un modo en `pzpOtroAuto`); si no, queda «sin acomodar» y sale en ¿Todo fluye? («movimientos del cortado sin piezas»,
+  `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra`. Corregir o borrar un corte
+  vuelve a calcular la merma de su hoja (`hcDesperdicioSync`). Si agregas un movimiento nuevo que toque el cortado, dale sus piezas.
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
   (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.
 - **Hoja del día** (`hdia_…`): conteo diario con firma. Sus diferencias van a «Diferencias por decidir» (`hdResolver`).
@@ -242,11 +251,16 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Decidido (2-dic): las pestañas de Dirección se quedan en 6 (el dibujo del 1-dic tenía 4: Inicio, Módulos, Reportes y Más). Escobedo no manda
   el reporte de instalaciones desde el 16-nov: en su «Tu día» le sigue saliendo en rojo hasta que lo mande y a Dirección le avisa «¿Todo fluye?».
 
+- **Piezas y cortado, etapas 2 y 3 (propuestas 2-dic, pendientes):** 2 · conteo diario de 3 piezas al azar en la hoja del día y lista de
+  retazos para escoger el usado (lo pidió Chino, Escobedo); 3 · el cortado se calcula de las piezas (una sola cuenta) cuando 1 y 2 lleven
+  2 semanas sin diferencias. Visto: el retazo del inventario de piezas está en negativo en varios colores (retazos que no se anotan).
 - Rol de auditor de zona y módulo Querétaro (diciembre). Conteo inicial nuevo de Saltillo.
 - Ideas en evaluación para cortadores que no registran retazos ni recortes:
   - candado de merma (más de 12% y más de 0.75 hoja → registrar en 🧩 Sobrantes o foto);
   - conteo diario aleatorio de 3 piezas.
 - Cosmético: el aviso «Ya estaba aplicada» queda tapado por «✅ Listo».
+- Por preguntar a Dirección: en una **combinación** con cajonera normal o Emma, los frentes de cajón salen del color de la cajonera, no del
+  frente (en los modelos con nombre salen del frente). Solo 1 caso (Escobedo, 18-nov).
 - Cosmético (visto 2-dic): en «Diferencias por decidir», un renglón de «Material separado» al tocar Aceptar dice «se da de baja como merma»,
   pero `hdResolver` no mueve nada en renglones `sep` (ni deuda). Cambiar el texto a «no se mueve nada».
 - Desde v338, `avisoMismoMueble` ignora las instalaciones marcadas «No se instaló» cuyo material ya regresó con el acta.

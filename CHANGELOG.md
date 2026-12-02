@@ -4,6 +4,27 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v344 — 2026-12-02
+- **Zóclos de la entrepañera** (confirmado por Dirección): la entrepañera lleva 1 zóclo del color del frente y 1 del color de la
+  estructura; antes los 2 salían del frente. Ej.: Doble 3 Cajones Durango = 2 Durango de la cajonera + 1 Durango y 1 Blanco de la
+  entrepañera (antes 4 Durango). Si todo es de un color, los 2 de ese color. También en combinaciones y en la entrepañera extra con frente.
+  Solo cambia lo que se capture desde ahora. Antes de v344, desde su conteo, Apodaca y Escobedo descontaron 12 zóclos cada uno del color
+  en lugar de blanco (0.22 hoja por módulo): si la auditoría da zóclos blancos de menos y de color de más, es por esto.
+- **¿Todo fluye? · hoja del día:** firmar con objeción también es firmar. Si sus diferencias ya se decidieron sale ✅; si no, ⚠️
+  «firmada con objeción: N diferencia(s) por decidir». Caso real: Saltillo 2-dic decía «Falta firmar» aunque Alexis firmó a las 9:03.
+- **Etapa 1 · piezas y cortado van de la mano** (pedido por Dirección, 2-dic: «que se sumen las piezas y esas piezas pasen al cortado»):
+  - En módulos del sistema nuevo, «✏️ Corregir un artículo» solo corrige **completas**; el cortado se corrige con «🧩 Piezas encontradas»
+    (sube) o «✂️ Merma de piezas» (baja), que apuntan en los dos inventarios. Antes la corrección movía solo las hojas.
+  - La garantía de puerta, fijo o pieza a la medida sale de lo apartado para puertas y del retazo (`pzpOtroAuto`, modo `puertaSob`);
+    antes quedaba «sin acomodar» (Escobedo: Gris 0.73, Cenizo 0.50).
+  - Lo que regresa de una garantía (↩️ Regreso, «Sirve») trae sus piezas (`garRetPiezas`) y entra solo al inventario de piezas; antes quedaba «sin acomodar».
+  - El cambio de modelo guarda en su merma o sobrante las piezas que sobran (`piezasPz`/`extraRetA`, `pzSobra`); antes «sin acomodar».
+  - Al corregir o borrar un corte se vuelve a calcular la merma de la hoja de corte de ese día (`hcDesperdicioSync`). Caso real:
+    Apodaca MDF 3 mm 25-nov (se corrigió el corte 12→11 y la merma de 2.22 nunca se hizo; por eso «piezas contra cortado» −2.2).
+  - ¿Todo fluye?: nueva línea «N movimientos del cortado sin piezas» con su lista (`dirSinPzAbrir`) para acomodarlos en su día.
+- Probado con el respaldo del 2-dic (13:04) contra v343: el inventario oficial queda idéntico en los 3 módulos; en piezas solo cambian
+  las 2 garantías de Escobedo (pasan de «sin acomodar» al retazo).
+
 ## v343 — 2026-12-02
 - Verificar, **«❓ No coincide» que ya se cambió**: si la instalación ya tiene su cambio de modelo aplicado (`cambiadaPor`), el aviso
   se toma como resuelto aunque el cambio se haya hecho fuera de Verificar (`verifModeloAbierto`). Caso real (Apodaca, Montepeña 210):
