@@ -4,6 +4,13 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v343 — 2026-12-02
+- Verificar, **«❓ No coincide» que ya se cambió**: si la instalación ya tiene su cambio de modelo aplicado (`cambiadaPor`), el aviso
+  se toma como resuelto aunque el cambio se haya hecho fuera de Verificar (`verifModeloAbierto`). Caso real (Apodaca, Montepeña 210):
+  Dirección marcó «No coincide», luego hizo el cambio desde otra pantalla y la vieja quedó flotando en «Material apartado sin definir»,
+  «Esperando al coordinador» y en el Inicio de Roberto con «✏️ Capturar el modelo real». Ahora a Roberto le sale «Ya se cambió el modelo.
+  No tienes que hacer nada» con «👍 Enterado». Solo cambia qué avisos salen: no mueve inventario. Revisado en los 3 módulos: era el único caso.
+
 ## v342 — 2026-12-02
 - Inventario de piezas, **fondos de MDF** (fondo de cajón, de cajonera y de cajón Max): los que regresaban con un acta se iban
   al «retazo» y no a fondos (solo se buscaban piezas de melamina), y los que aparecían en una auditoría u hoja del día se guardaban sin

@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v342';
+const APP_VERSION = 'v343';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -8649,13 +8649,17 @@ function verifCalcDir(logs, movsAll){
 // Lo que espera al coordinador (puertas sin decidir, cambio de modelo, puertas por reinstalar).
 // Se avisa a Dirección si pasan más de 3 días sin decidir, o más de 7 por reinstalar.
 const VERIF_DIAS_DECIDIR = 3, VERIF_DIAS_REINST = 7;
+// v343 (pedido por Dirección, 2-dic): «❓ No coincide» sigue abierto solo si nadie ha hecho el cambio de modelo.
+// Si la instalación ya tiene su cambio aplicado (cambiadaPor), se toma como resuelto aunque el cambio se haya
+// hecho fuera de Verificar (Montepeña 210, Apodaca: flotaba en «Esperando al coordinador»). No mueve nada.
+function verifModeloAbierto(l){ const v = l && l.verif; return !!(v && v.estado==='modelo' && !v.resuelto && !l.cambiadaPor); }
 function verifEsperando(logs){
   const dias = iso => iso ? verifDiasAtras(diaLocal(iso)) : 0;
   const out = [];
   (logs||[]).forEach(l=>{ const v = l.verif; if(!v) return;
     if(v.estado==='no' && v.puertas==='pendiente'){ const d = dias(v.fecha); out.push({l, que:(l.categoria==='Puerta'?'puertas':'clóset')+' sin decidir', dias:d, atrasada:d>VERIF_DIAS_DECIDIR}); }
     else if(v.puertas==='reinstalar'){ const d = dias(v.fechaDecision||v.fecha); out.push({l, que:'por volver a instalar', dias:d, atrasada:d>VERIF_DIAS_REINST}); }
-    else if(v.estado==='modelo' && !v.resuelto){ const d = dias(v.fecha); out.push({l, que:'cambio de modelo', dias:d, atrasada:d>VERIF_DIAS_DECIDIR}); } });
+    else if(verifModeloAbierto(l)){ const d = dias(v.fecha); out.push({l, que:'cambio de modelo', dias:d, atrasada:d>VERIF_DIAS_DECIDIR}); } });
   return out.sort((a,b)=>b.dias-a.dias);
 }
 function verifPendRowAtr(fila){
@@ -8737,7 +8741,7 @@ function verifEstadoTxt(l){
   const v = l.verif||{}; const t = VERIF_TAG[v.estado]; if(!t) return '';
   let extra = '';
   if(v.estado==='no') extra = {otrolado:' · ✔ ya se había regresado por otro lado', regreso:' · ↩️ regresó al inventario', pendiente:' · esperando al coordinador', reinstalar:' · 🔁 se vuelven a instalar', reinstalada: v.reEstado==='ok' ? ' · ✅ reinstalación verificada' : ' · 🔁 reinstaladas, por verificar', sobrantes:' · 🧩 a sobrantes', merma:' · 🗑️ a merma', cambio:' · ✏️ el coordinador corrigió el modelo'}[v.puertas]||'';
-  if(v.estado==='modelo') extra = v.resuelto ? ' · el coordinador corrigió el modelo' : ' · esperando al coordinador';
+  if(v.estado==='modelo') extra = v.resuelto ? ' · el coordinador corrigió el modelo' : l.cambiadaPor ? ' · ya se cambió el modelo' : ' · esperando al coordinador';
   return `<span class="tag" style="color:${t[1]};border-color:${t[1]}">${t[0]}${extra}</span>`;
 }
 // v283 (pedido por el usuario): buscar una instalación (ya verificada o no) por calle, modelo, color o coordinador,
@@ -10895,7 +10899,7 @@ function verifCoordHtml(){
   if(!_verifCoord || _verifCoord.mod!==modulo()){ verifCoordCargar(); return ''; }
   setTimeout(verifCoordCargar, 50);
   const logs = _verifCoord.logs;
-  const accion = l => (l.verif.estado==='modelo' && !l.verif.resuelto) || (l.verif.estado==='no' && l.verif.puertas==='pendiente');
+  const accion = l => verifModeloAbierto(l) || (l.verif.estado==='no' && l.verif.puertas==='pendiente');
   const aviso = logs.filter(l=>accion(l) || !l.verif.visto);
   const reinst = logs.filter(l=>l.verif.puertas==='reinstalar');
   let html = '';
@@ -10912,8 +10916,8 @@ function verifCoordHtml(){
       else if(v.estado==='no' && v.puertas==='cambio'){ ic='✏️'; txt = 'Corregiste el modelo: Dirección lo va a volver a verificar.'; }
       else if(v.estado==='no'){ ic='❌'; txt = l.estado==='rechazado' ? 'No se instaló: se rechazó y el material regresó al inventario.' : 'No se instaló.'; }
       else if(v.estado==='parte'){ ic='🔸'; txt='Solo se instaló una parte: lo que regresó ya está en el inventario.'; }
-      else if(v.estado==='modelo'){ ic='❓'; txt = v.resuelto ? 'Corregiste el modelo: Dirección lo va a volver a verificar.' : 'No coincide con el reporte del grupo de instalaciones'+(v.nota?`: “${v.nota}”`:'.')+' Captura el modelo que de verdad se instaló.';
-        if(!v.resuelto) bt = `<button class="btn small" style="width:100%;min-height:42px;margin-top:8px;background:#3E5CDE" onclick="verifCapturarModelo('${l.id}')">✏️ Capturar el modelo real</button>`; }
+      else if(v.estado==='modelo'){ ic='❓'; txt = v.resuelto ? 'Corregiste el modelo: Dirección lo va a volver a verificar.' : l.cambiadaPor ? 'Ya se cambió el modelo. No tienes que hacer nada.' : 'No coincide con el reporte del grupo de instalaciones'+(v.nota?`: “${v.nota}”`:'.')+' Captura el modelo que de verdad se instaló.';
+        if(verifModeloAbierto(l)) bt = `<button class="btn small" style="width:100%;min-height:42px;margin-top:8px;background:#3E5CDE" onclick="verifCapturarModelo('${l.id}')">✏️ Capturar el modelo real</button>`; }
       const notaD = v.nota && v.estado!=='modelo' ? `<div style="margin-top:4px;font-size:13.5px">📝 Dirección: “${v.nota}”</div>` : '';
       return `<div style="padding:10px;border-radius:12px;border:1px solid var(--line);margin-top:8px;background:var(--card)"><div style="display:flex;gap:8px"><span style="font-size:18px">${ic}</span><div style="flex:1;min-width:0">${d}<div class="hint" style="margin:2px 0 0">${txt}</div>${notaD}</div></div>${bt}</div>`; };
     const nInfo = aviso.filter(l=>!accion(l)).length;
@@ -11125,7 +11129,7 @@ async function verifRegresa(id){
   setView('inst');
 }
 async function verifEnterado(){
-  const xs = (_verifCoord?_verifCoord.logs:[]).filter(l=>!l.verif.visto && !((l.verif.estado==='modelo' && !l.verif.resuelto) || l.verif.puertas==='pendiente'));
+  const xs = (_verifCoord?_verifCoord.logs:[]).filter(l=>!l.verif.visto && !(verifModeloAbierto(l) || l.verif.puertas==='pendiente'));
   try{ for(const l of xs) await verifGuardar(l.id, {visto:true}); _verifCoordT = 0; _verifCoord = null; renderHome(); }catch(e){ alert('Error: '+e.message); }
 }
 async function verifPuertasSob(id){
@@ -13680,7 +13684,7 @@ function rpEstado(l, C){
   }
   if(v.estado==='ok') return {k:'ok', t:'✅ Verificada', d:'', c:'#16a34a'};
   if(v.estado==='parte') return {k:'ok', t:'🔸 Se instaló una parte', d:reg.length?'lo demás regresó':'', c:'#d97706'};
-  if(v.estado==='modelo') return {k:'sv', t:'❓ No coincide', d:'', c:'#3E5CDE'};
+  if(v.estado==='modelo') return {k:'sv', t:'❓ No coincide', d:l.cambiadaPor?'ya se cambió el modelo':'', c:'#3E5CDE'};
   if(l.pospuesta) return {k:'sv', t:'⏳ Pasó a otro día', d:'se instala el '+fCorta(l.fechaDia), c:'#7c3aed'};
   return {k:'sv', t:'Sin verificar', d:l.estado==='pendiente'?'aún sin aprobar':'', c:'#6b7280'};
 }
@@ -13897,7 +13901,7 @@ function instEstadoTxt(l){
   if(v.estado==='ok') return {t:'Verificada', c:[22,128,74]};
   if(v.estado==='no') return {t:'No se instaló'+({reinstalar:' (por reinstalar)', reinstalada:' (ya se reinstaló)', regreso:' (regresó)', sobrantes:' (a sobrantes)', merma:' (a merma)', pendiente:''}[v.puertas]||''), c:[185,28,28]};
   if(v.estado==='parte') return {t:'Una parte', c:[180,83,9]};
-  if(v.estado==='modelo') return {t:v.resuelto?'Cambio de modelo':'Cambio de modelo (pendiente)', c:[62,92,222]};
+  if(v.estado==='modelo') return {t:(v.resuelto || l.cambiadaPor)?'Cambio de modelo':'Cambio de modelo (pendiente)', c:[62,92,222]};
   return {t:'Por verificar', c:[100,116,139]};
 }
 function renderRepInstDia(){
@@ -18520,7 +18524,7 @@ async function coordAvisosInst(dia){
   const capDia = logs.filter(l=>(l.fechaDia||diaLocal(l.fecha))===dia && !l.cambioDe);
   const faltan = salen.filter(d=>!capDia.some(l=>calleEmpata(l.calle, d))).map(d=>[d.calle, d.numero].filter(Boolean).join(' '));
   const repOk = salen.length, repSalen = salen.length;
-  const pendL = logs.filter(l=>l.verif && ((l.verif.estado==='no' && l.verif.puertas==='pendiente') || (l.verif.estado==='modelo' && !l.verif.resuelto)));
+  const pendL = logs.filter(l=>l.verif && ((l.verif.estado==='no' && l.verif.puertas==='pendiente') || verifModeloAbierto(l)));
   const pendDecidir = pendL.length, pendCalles = pendL.map(l=>(l.calle||String(l.descripcion||'').split(' · ')[0]||'Instalación')+(l.verif.estado==='modelo'?' → captura el modelo real':' → decide a dónde va el material'));
   return {capt, repOk, repSalen, hayReporte:!!dirs.length, faltan, pendDecidir, pendCalles};
 }
