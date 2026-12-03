@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v345 — (en preparación)
+## v345 — 2026-12-02
 - **Flujo correcto de piezas, A1 · garantías por renglón** (pedido por Dirección): una garantía que junta piezas o muebles armados con
   una puerta o pieza a la medida ya no manda todo al retazo. Las piezas de lista, los armados y los zóclos de las puertas bajan como
   piezas; solo la parte a la medida sale de lo apartado para puertas o del retazo (`porCortarQ`, `sobQ` en `pzpOtroAuto`).
