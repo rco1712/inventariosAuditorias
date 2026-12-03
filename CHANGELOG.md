@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v346 — (en preparación)
+## v346 — 2026-12-02
 - **Lo que sobró de las hojas para puertas ya no se pregunta** (pedido por Dirección: confundía). Las puertas se cortan el mismo día
   que se instalan: al guardar la hoja de corte, el retazo anotado en «¿Sobró retazo útil?» que no cabe en las demás hojas se toma como
   lo que sobró de las puertas y lo demás se tiró (`puertasSobra` con `auto`). La tarjeta solo la ve Dirección. En papel, el cortador
