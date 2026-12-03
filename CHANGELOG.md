@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v347 — (en preparación)
+## v347 — 2026-12-02
 - **📐 Pieza a la medida que salió de un retazo** (pedido por Dirección, para que la hoja de corte en papel cuadre con la app): en
   «Piezas sacadas de un retazo» (Hoja 2) se puede anotar un fijo, marco, puerta o pieza de garantía con su medida (`hcRFMedHtml`,
   `retFilas[].med`). No suma piezas ni vuelve a restar el retazo (su instalación o garantía ya lo descontó): el retazo sale de la lista
