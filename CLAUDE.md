@@ -197,6 +197,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - Primero se acomodan puertas y paredes falsas. Marcos, fijos y extensiones van en los sobrantes de esas hojas;
     si no caben, se cobran proporcional, nunca una hoja completa.
   - Un pedazo de 10 cm × 27 cm o más queda en cortado; de menos de 10 cm es merma.
+- **Garantías** (v349): tipos 🚪 Puertas · 🧩 Pieza (lista por grupos, `GAR_PZ_GRUPOS`) · 📐 A medida · 📦 Cajonera o cajón · 🗄️ Mueble
+  (zapatera, entrepañera o modelo completo, `garMueblePiezas`, misma receta que la instalación) · 🔩 Herraje.
 - **Herramienta:** el stock del módulo es un fondo (v328). Funciones: `herrEsStock`, `stockFuera` y el movimiento `stockQueda`.
 - **Traspasos y deudas entre módulos:**
   - Lo que se manda queda «en camino» y se suma hasta que el que recibe confirma.
