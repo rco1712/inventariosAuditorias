@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v348';
+const APP_VERSION = 'v349';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -11545,15 +11545,30 @@ const GAR_TIPOS = {
   puertas:{ic:'🚪', t:'Puertas', s:'Completas, 1 puerta, el fijo… (por medida del hueco)'},
   pieza:  {ic:'🧩', t:'Pieza', s:'Pared, entrepaño, maletero, frente, pieza de cajón, fondo…'},
   medida: {ic:'📐', t:'Pieza a medida', s:'Cualquier pieza con ancho y alto (marco, repisa…)'},
-  armado: {ic:'📦', t:'Mueble armado', s:'Cajonera, cajón, cuadro, espejo, zapatera'},
+  armado: {ic:'📦', t:'Cajonera o cajón', s:'Cajonera, cajón, cuadro, espejo, puerta de zapatera'},
+  mueble: {ic:'🗄️', t:'Mueble', s:'Zapatera, entrepañera o un mueble completo (Lateral, Doble…)'},
   item:   {ic:'🔩', t:'Herraje u otro', s:'Jaladera, espejo, correderas, bisagras…'}
 };
 const GAR_MEDIDA_NOMBRES = ['Puerta','Marco','Fijo','Pared falsa','Extensión de fijo','Repisa','Otra pieza'];
+// v349 (pedido por Dirección): en garantías faltaban muebles (zapateras, entrepañeras, un mueble completo). Usan la MISMA receta
+// que la instalación (extras: buildAdicionalPiezas; modelos: buildDespiece), así descuentan igual pieza por pieza.
+const GAR_MUEBLES = {zapatera:'Zapatera', zapatera_grande:'Zapatera grande', entrepanera:'Entrepañera', entrepanera_max:'Entrepañera Max', modelo:'Mueble completo (modelo)'};
+function garMueblePiezas(l, n){ let P = [];
+  try{ if(l.mTipo==='modelo'){ const M = MODELOS[Number(l.mIdx)||0]; if(!M) return []; const conCaj = (Number(M.cajones)||0)>0 || (Number(M.espejos)||0)>0;
+      P = buildDespiece(M.fam, M.cajones, M.espejos, l.color, false, /max/i.test(M.nombre||''), conCaj ? (l.colorCaj||'Blanco') : null, false, false).piezas||[]; }
+    else P = buildAdicionalPiezas(l.mTipo, 0, l.color, false, !!l.conPuerta, {})||[]; }catch(e){ P = []; }
+  return P.filter(p=>p.estado==='ok' && typeof p.cantidad==='number' && p.cantidad>0).map(p=>Object.assign({}, p, {cantidad:p.cantidad*n})); }
+const GAR_PZ_GRUPOS = [['Estructura',['pared','entrepano','maletero','zoclo','cargador']],['Cajón',['frente','frenteemma','pchica','pgrande']],['Max',['paredmax','entmaxlargo','entmaxcorto','respaldomax','zoclomax','frentemax','pchicamax','pgrandemax']],['Puertitas',['puertita3','puertita5','puertitamax']],['Zapatera',['entzap','puertazap','zoclozap12','zoclozap','entzapg','tapazapg','zoclozapg']],['Espejo',['espzoclo16','espzoclo18','espmarco160','espmarco35','espzoclo16max','espzoclo18max','espmarco160max']],['Marcos de puerta',['marcotira','marcocort']],['MDF (fondos)',['fondocajon','fondocajonera','fondomax']]];
+function garPiezaGrupos(){ const usados = new Set(), out = GAR_PZ_GRUPOS.map(([g,ks])=>[g, ks.map(k=>PIEZAS_AUDIT.find(x=>x.key===k)).filter(Boolean)]).filter(([g,L])=>L.length);
+  out.forEach(([g,L])=>L.forEach(x=>usados.add(x.key))); const resto = PIEZAS_AUDIT.filter(x=>!usados.has(x.key)); if(resto.length) out.push(['Otras', resto]); return out; }
+function garMuebleTxt(l){ const M = l.mTipo==='modelo' ? MODELOS[Number(l.mIdx)||0] : null;
+  return (M ? M.nombre : (GAR_MUEBLES[l.mTipo]||l.mTipo)) + (l.mTipo==='zapatera' && l.conPuerta ? ' con puerta' : '') + ' · ' + l.color + (M && ((Number(M.cajones)||0)>0 || (Number(M.espejos)||0)>0) ? ' · cajonera '+(l.colorCaj||'Blanco') : ''); }
 
 function describirLineaGar(l){
   if(l.tipo==='pieza'){ const p=PIEZAS_AUDIT.find(x=>x.key===l.pieza); return `${l.cantidad} × ${p?p.label:l.pieza}${p&&p.tipo==='mel'?' · '+l.color:''}`; }
   if(l.tipo==='medida') return `${l.cantidad} × ${l.nombre} de ${fmtNum(l.ancho)}×${fmtNum(l.alto)} cm · ${l.color}`;
   if(l.tipo==='armado') return `${l.cantidad} × ${describirArmado({tipo:l.armTipo, variante:l.armVar, color:l.color, colorCuadro:l.colorCuadro, colorFrente:l.colorFrente, ext:l.ext, cantidad:l.cantidad})}`;
+  if(l.tipo==='mueble') return `${l.cantidad} × ${garMuebleTxt(l)}`; // v349
   if(l.tipo==='item'){ const it=CATALOGO.find(i=>i.id===l.itemId); return `${l.cantidad} ${it?it.unidad:''} de ${it?it.nombre:l.itemId}`; }
   if(l.tipo==='puertas'){
     const base = `puertas "${l.pTipo}" (hueco ${fmtNum(l.pAncho)} ancho × ${fmtNum(l.pAlto)} alto) · ${l.color}`;
@@ -11592,6 +11607,8 @@ function consumoGarantiaDetalle(lineas){
         if(CORR_SUELTA_ITEM[p.nombre]) medias[p.nombre] = (medias[p.nombre]||0) + p.cantidad;
         else pool.push(p);
       });
+    } else if(l.tipo==='mueble'){ // v349
+      garMueblePiezas(l, n).forEach(p=>{ if(CORR_SUELTA_ITEM[p.nombre]) medias[p.nombre] = (medias[p.nombre]||0) + p.cantidad; else pool.push(p); });
     } else if(l.tipo==='item'){
       directo[l.itemId] = (directo[l.itemId]||0) + n;
     } else if(l.tipo==='puertas'){
@@ -11694,7 +11711,7 @@ function renderGar(){
   } else if(garTipo==='pieza'){
     const p = PIEZAS_AUDIT.find(x=>x.key===f.pieza) || PIEZAS_AUDIT[0];
     campos = `<label class="hint">¿Qué pieza?</label>
-      <select style="margin-top:4px" onchange="garForm.pieza=this.value;renderGar()">${PIEZAS_AUDIT.map(x=>`<option value="${x.key}" ${x.key===p.key?'selected':''}>${x.label} (${x.dim})</option>`).join('')}</select>
+      <select style="margin-top:4px" onchange="garForm.pieza=this.value;renderGar()">${garPiezaGrupos().map(([g,L])=>`<optgroup label="${g}">${L.map(x=>`<option value="${x.key}" ${x.key===p.key?'selected':''}>${x.label} (${x.dim})</option>`).join('')}</optgroup>`).join('')}</select>
       <div class="grid2" style="margin-top:10px">
         ${p.tipo==='mel'?`<div><label class="hint">Color</label><select style="margin-top:4px" onchange="garForm.color=this.value">${colorOpts(f.color)}</select></div>`:'<div class="hint" style="margin-top:22px">Es de MDF (sin color)</div>'}
         <div><label class="hint">¿Cuántas?</label><input type="number" min="1" inputmode="numeric" style="margin-top:4px" value="${f.cantidad}" oninput="garForm.cantidad=this.value" placeholder="1"></div>
@@ -11710,6 +11727,19 @@ function renderGar(){
         <div><label class="hint">¿Cuántas?</label><input type="number" min="1" inputmode="numeric" style="margin-top:4px" value="${f.cantidad}" oninput="garForm.cantidad=this.value" placeholder="1"></div>
       </div>
       <p class="hint">Se descuenta la parte de la hoja que usa; si la pieza ocupa la hoja entera (como una puerta), se descuenta 1 hoja.</p>`;
+  } else if(garTipo==='mueble'){ // v349
+    if(!GAR_MUEBLES[f.mTipo]) f.mTipo = 'zapatera'; const M = f.mTipo==='modelo' ? MODELOS[Number(f.mIdx)||0] : null, conCaj = M && ((Number(M.cajones)||0)>0 || (Number(M.espejos)||0)>0);
+    const ver = garMueblePiezas({mTipo:f.mTipo, mIdx:f.mIdx, color:f.color, colorCaj:f.colorCaj, conPuerta:f.conPuerta}, 1).filter(p=>!/^(Bisagra|Jaladera|Push|Juego|Corredera|Tornillo|Pija|Brida|Tubo|Taquete|Soporte)/i.test(p.nombre));
+    campos = `<label class="hint">¿Qué mueble?</label>
+      <div class="chips" style="margin-top:4px">${Object.keys(GAR_MUEBLES).map(k=>`<button type="button" class="chip ${k===f.mTipo?'on':''}" onclick="garForm.mTipo='${k}';renderGar()">${GAR_MUEBLES[k]}</button>`).join('')}</div>
+      ${f.mTipo==='modelo'?`<label class="hint" style="display:block;margin-top:8px">Modelo</label><select style="margin-top:4px" onchange="garForm.mIdx=this.value;renderGar()">${MODELOS.map((x,i)=>`<option value="${i}" ${i===(Number(f.mIdx)||0)?'selected':''}>${herrEsc(x.nombre)}</option>`).join('')}</select>`:''}
+      ${f.mTipo==='zapatera'?`<label class="row" style="margin-top:8px;gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" style="width:22px;min-height:22px;flex:0 0 22px" ${f.conPuerta?'checked':''} onchange="garForm.conPuerta=this.checked;renderGar()"> Con puerta</label>`:''}
+      <div class="grid2" style="margin-top:10px">
+        <div><label class="hint">Color</label><select style="margin-top:4px" onchange="garForm.color=this.value;renderGar()">${colorOpts(f.color)}</select></div>
+        ${conCaj?`<div><label class="hint">Color de la cajonera</label><select style="margin-top:4px" onchange="garForm.colorCaj=this.value;renderGar()">${colorOpts(f.colorCaj||'Blanco')}</select></div>`:''}
+        <div><label class="hint">¿Cuántos?</label><input type="number" min="1" inputmode="numeric" style="margin-top:4px" value="${f.cantidad}" oninput="garForm.cantidad=this.value" placeholder="1"></div>
+      </div>
+      <p class="hint" style="margin-top:8px">Lleva (por cada uno): ${ver.map(p=>`${fmtNum(p.cantidad)} ${herrEsc(p.nombre)}${p.dim&&p.dim!=='—'?' '+herrEsc(p.dim):''}`).join(' · ')||'—'} y sus herrajes.</p>`;
   } else if(garTipo==='armado'){
     const esCaj = f.armTipo==='cajonera' || f.armTipo==='cajonera_espejo';
     const vars = armadoVariantes(f.armTipo);
@@ -11787,6 +11817,7 @@ function agregarLineaGar(){
   if(!n || n<=0) return alert('Escribe la cantidad.');
   let l;
   if(garTipo==='pieza'){ const p = PIEZAS_AUDIT.find(x=>x.key===f.pieza)||PIEZAS_AUDIT[0]; l = {tipo:'pieza', pieza:p.key, color:f.color, cantidad:n}; }
+  else if(garTipo==='mueble'){ l = {tipo:'mueble', mTipo:f.mTipo||'zapatera', mIdx:Number(f.mIdx)||0, conPuerta:!!f.conPuerta, color:f.color, colorCaj:f.colorCaj||'Blanco', cantidad:n}; } // v349
   else if(garTipo==='medida'){
     const an = Number(f.ancho), al = Number(f.alto);
     if(!an || !al) return alert('Escribe el ancho y el alto en centímetros.');
@@ -11859,14 +11890,19 @@ async function confirmarGar(){
     // v345 (pedido por Dirección): cada renglón con sus piezas. Antes, si la garantía llevaba una puerta o una pieza a la medida,
     // TODA salía del retazo (aunque llevara una cajonera). Ahora las piezas de lista, los armados y los zóclos de las puertas bajan
     // como piezas, y solo lo que es a la medida sale de lo apartado para puertas o del retazo (`porCortarQ`).
-    const garMixta = garLineas.some(l=>l.tipo==='puertas' || l.tipo==='medida');
-    try{ if(garLineas.length && garLineas.every(l=>['pieza','armado','item','puertas','medida'].includes(l.tipo))){
+    const garMixta = garLineas.some(l=>l.tipo==='puertas' || l.tipo==='medida' || l.tipo==='mueble');
+    try{ if(garLineas.length && garLineas.every(l=>['pieza','armado','item','puertas','medida','mueble'].includes(l.tipo))){
       const arms = garLineas.filter(l=>l.tipo==='armado').map(l=>({tipo:l.armTipo, variante:l.armVar, color:l.color, colorCuadro:l.colorCuadro, colorFrente:l.colorFrente, ext:l.ext, cantidad:Number(l.cantidad)||0}));
       const R = pzpPiezasDeArmados(arms);
       if(!R.falta.length){ pzG = R.out;
         garLineas.filter(l=>l.tipo==='pieza').forEach(l=>{ const P = PIEZAS_AUDIT.find(x=>x.key===l.pieza); if(!P) return; const it = P.tipo==='mdf' ? null : itemByName('Melamina '+l.color);
           let id = it && it.id; if(P.tipo==='mdf'){ try{ id = ((piezasAConsumo([{nombre:P.nombre, cantidad:Number(l.cantidad)||0, dim:P.dim, colorDestino:'—', estado:'ok'}], '—')||[]).find(r=>esHojaId(r.itemId))||{}).itemId; }catch(e){} }
           if(!id){ pzG = null; return; } if(!pzG) return; (pzG[id] = pzG[id]||[]); const r = pzG[id].find(x=>x.k===P.key); if(r) r.q += Number(l.cantidad)||0; else pzG[id].push({k:P.key, q:Number(l.cantidad)||0}); });
+        // v349: las piezas de un mueble (zapatera, entrepañera, modelo) que son de la lista bajan como piezas; las demás, a la medida.
+        if(pzG) garLineas.filter(l=>l.tipo==='mueble').forEach(l=>garMueblePiezas(l, Number(l.cantidad)||0).forEach(p=>{ if(!pzG || PZP_A_LA_MEDIDA.includes(p.nombre)) return;
+          let r = []; try{ r = (piezasAConsumo([p], p.colorDestino)||[]).filter(x=>esHojaId(x.itemId) && x.cantidad>0); }catch(e){} if(r.length!==1) return;
+          const k = pzpKeyDeDim(r[0].itemId, p.dim); if(!k) return;
+          const L = (pzG[r[0].itemId] = pzG[r[0].itemId]||[]), x = L.find(z=>z.k===k); if(x) x.q += p.cantidad; else L.push({k, q:p.cantidad}); }));
         // v345: los zóclos de las puertas completas son piezas de stock.
         if(pzG) garLineas.filter(l=>l.tipo==='puertas' && l.pModo==='completas').forEach(l=>{ if(!pzG) return; let r = null; try{ r = calcularPuerta(l.pTipo, Number(l.pAlto), Number(l.pAncho), false); }catch(e){}
           const n = (Number(l.cantidad)||0) * ((r && r.zoclos)||0), it = itemByName('Melamina '+l.color); if(!(n>0)) return; if(!it){ pzG = null; return; }
@@ -11980,6 +12016,8 @@ function componentesRetorno(lineas){
     } else if(l.tipo==='armado'){
       const origen = ' (de '+describirArmado({tipo:l.armTipo, variante:l.armVar, color:l.color, colorCuadro:l.colorCuadro, colorFrente:l.colorFrente, ext:l.ext, cantidad:n}).split(' · ')[0].toLowerCase()+')';
       piezasDeArmado({tipo:l.armTipo, variante:l.armVar, color:l.color, colorCuadro:l.colorCuadro, colorFrente:l.colorFrente, ext:l.ext, cantidad:n}).forEach(p=>addPieza(p, origen));
+    } else if(l.tipo==='mueble'){ // v349
+      const origen = ' (de '+garMuebleTxt(l).split(' · ')[0].toLowerCase()+')'; garMueblePiezas(l, n).forEach(p=>addPieza(p, origen));
     } else if(l.tipo==='item'){
       addItem(l.itemId, n);
     } else if(l.tipo==='puertas'){
