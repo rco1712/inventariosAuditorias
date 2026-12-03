@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v348 — (en preparación)
+## v348 — 2026-12-03
 - **Merma del corte repetida** (visto en el respaldo del 3-dic, Escobedo 2-dic): la hoja de corte y el cierre calcularon la merma al
   mismo tiempo y cada uno la creó: todas las del día quedaron dobles (Blanco 0.54 y Gris 0.19 aprobadas dos veces = 0.73 hoja de más).
   Ahora el cálculo va uno a la vez por módulo y día (`_hcSyncCola`) y al terminar anula las copias que no son la que guarda la hoja
