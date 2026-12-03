@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v347';
+const APP_VERSION = 'v348';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -14803,6 +14803,7 @@ function verVersiones(){
 async function cargarPendDir(forzar){
   if(_dirCargando || (!forzar && Date.now()-_dirCargadoT < 3000)) return;
   _dirCargando = true;
+  hcMermaDobleRevisarTodo(); // v348
   try{
     try{ await valPendCargar(); }catch(e){}
     try{ await cargarPrestamos(); }catch(e){}
@@ -19777,7 +19778,34 @@ function hcRender(){
 // manda como MERMA del cortado, PENDIENTE de que Dirección la apruebe, para que el inventario oficial no se infle.
 // Solo cuando el cierre de ese día ya dijo cuántas hojas se cortaron y coincide con la hoja del cortador. Si la hoja
 // se corrige, la merma pendiente se actualiza; una ya aprobada no se toca.
-async function hcDesperdicioSync(mod, f){
+// v348 (visto en el respaldo del 3-dic, Escobedo 2-dic): la hoja de corte y el cierre calculaban la merma del corte al mismo
+// tiempo y cada uno la creó: quedó DOBLE (Blanco 0.54 y Gris 0.19 aprobadas dos veces). Ahora va una a la vez por módulo y día,
+// y al terminar se anulan las copias que no son la que guarda la hoja (`desperdicioMov`), para que nunca se descuente de más.
+const _hcSyncCola = {};
+function hcDesperdicioSync(mod, f){ const k = mod+'|'+f;
+  _hcSyncCola[k] = (_hcSyncCola[k] || Promise.resolve()).then(()=>hcDesperdicioSync0(mod, f)).then(()=>hcMermaDobleLimpiar(mod, f)).catch(e=>console.warn('merma del corte', e));
+  return _hcSyncCola[k]; }
+async function hcMermaDobleLimpiar(mod, f){
+  try{ const d = await db.collection('piezasPrueba').doc('dia_'+mod+'_'+f).get(); const doc = d && d.data ? d.data() : null; if(!doc) return 0;
+    const map = Object.assign({}, doc.desperdicioMov||{}), snap = await db.collection('movimientos').where('modulo','==',mod).get(), g = {};
+    snap.docs.map(x=>({id:x.id, ...x.data()})).filter(m=>(m.motivo==='hojaCorteDesperdicio' || m.motivo==='hojaCorteAjuste') && !m.anulado && (m.hojaCorte||{}).fecha===f)
+      .forEach(m=>(g[m.itemId] = g[m.itemId]||[]).push(m));
+    let n = 0; const ahora = new Date().toISOString(), quien = getCurrentUserEmail ? getCurrentUserEmail() : '';
+    for(const id of Object.keys(g)){ const L = g[id].sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))); if(L.length < 2) continue;
+      const queda = L.find(m=>m.id===map[id]) || L[0];
+      for(const m of L){ if(m.id===queda.id) continue;
+        await db.collection('movimientos').doc(m.id).update({estado:'rechazado', anulado:true, correccion:{fecha:ahora, por:quien||'app', anulado:true, motivo:'Merma del corte repetida (se creó dos veces)'}, nota:(m.nota?m.nota+' · ':'')+'🗑️ Anulada sola: era una copia repetida de la merma del corte (v348)'}); n++; } }
+    return n; }catch(e){ console.warn('merma doble', e); return 0; } }
+// v348: Dirección, al abrir su Inicio, limpia las copias que ya existen (una vez por sesión).
+let _hcDoblesRev = false;
+async function hcMermaDobleRevisarTodo(){ if(_hcDoblesRev || !esAdmin()) return; _hcDoblesRev = true;
+  try{ const snap = await db.collection('movimientos').get(), g = {};
+    snap.docs.map(x=>({id:x.id, ...x.data()})).filter(m=>(m.motivo==='hojaCorteDesperdicio' || m.motivo==='hojaCorteAjuste') && !m.anulado && (m.hojaCorte||{}).fecha && m.modulo)
+      .forEach(m=>{ const k = m.modulo+'|'+m.hojaCorte.fecha+'|'+m.itemId; g[k] = (g[k]||0) + 1; });
+    const dias = [...new Set(Object.keys(g).filter(k=>g[k]>1).map(k=>k.split('|').slice(0,2).join('|')))]; let n = 0;
+    for(const k of dias){ const [mod, f] = k.split('|'); n += await hcMermaDobleLimpiar(mod, f); }
+    if(n) toast('🧹 Se anularon '+n+' merma(s) del corte repetida(s)'); }catch(e){ console.warn('merma doble', e); } }
+async function hcDesperdicioSync0(mod, f){
   // v276 (pedido por el usuario, revisado a fondo): en REAL, la hoja de corte deja el CORTADO oficial igual a lo que
   // físicamente salió, valuado con el MISMO rendimiento con el que lo descuentan las instalaciones:
   //   valor que sale = piezas (con su rendimiento de receta) + retazo útil (por área)

@@ -4,6 +4,13 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v348 — (en preparación)
+- **Merma del corte repetida** (visto en el respaldo del 3-dic, Escobedo 2-dic): la hoja de corte y el cierre calcularon la merma al
+  mismo tiempo y cada uno la creó: todas las del día quedaron dobles (Blanco 0.54 y Gris 0.19 aprobadas dos veces = 0.73 hoja de más).
+  Ahora el cálculo va uno a la vez por módulo y día (`_hcSyncCola`) y al terminar anula las copias que no son la que guarda la hoja
+  (`hcMermaDobleLimpiar`). Al abrir su Inicio, Dirección limpia las que ya existen (`hcMermaDobleRevisarTodo`). Revisado en los 3 módulos:
+  solo pasó ese día en Escobedo.
+
 ## v347 — 2026-12-02
 - **📐 Pieza a la medida que salió de un retazo** (pedido por Dirección, para que la hoja de corte en papel cuadre con la app): en
   «Piezas sacadas de un retazo» (Hoja 2) se puede anotar un fijo, marco, puerta o pieza de garantía con su medida (`hcRFMedHtml`,
