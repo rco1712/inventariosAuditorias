@@ -24,6 +24,10 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
   (`audVCuadre`, `cuadre:true`, motivo `audCortado`) que al aplicarse deja el cortado oficial igual a lo contado; nunca es deuda
   automática (al aplicar toda la auditoría se acepta; Dirección puede cobrarlo a mano). La lista de retazos arranca de lo medido.
   Probado con el respaldo del 2-dic (Apodaca): después de aplicar, piezas = cortado en todos los colores y 0 deudas de más.
+- **Detalles:** botón «📄 PDF del cierre de hoy (para el grupo)» en el Inicio del coordinador al terminar su cierre (lo pidió Chino);
+  aviso «📱 Tu app cambió» de la v345 (clave `am_nov345_`) con lo nuevo de la hoja de corte; el PDF de la auditoría trae «Retazos
+  medidos»; la ayuda «Hacer la auditoría» explica los retazos y el cuadre; en «Diferencias por decidir» el texto de Aceptar ya dice
+  «no se mueve nada» en material separado y lo que hace el cuadre.
 - Probado contra v344 con el respaldo del 2-dic: inventario oficial, piezas, Verificar e Inicio de los coordinadores iguales; sin errores.
 
 ## v344 — 2026-12-02

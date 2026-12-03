@@ -9640,11 +9640,16 @@ async function actaPDF(id){
     if(neg.length) S.tabla([{t:'Articulo',w:84},{t:'Teorico',w:22},{t:'Fisico',w:22},{t:'Falta',w:22},{t:'Decision',w:32}], neg.map(x=>[{t:nombreDif(x), b:true}, String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:String(fmtNum(x.dif)), col:ROJ, b:true}, decid(x)]), ROJ);
     if(sepx.length) S.tabla([{t:'Material separado / sobrantes que no estan completos',w:182}], sepx.map(x=>[pdfS(x.n+(x.nota?' - '+x.nota:''))]), ROJ);
     // v341: piezas que se instalaron y nadie anotó en la hoja de corte: no salen arriba; aquí con lo que contestó el coordinador y tu decisión.
-    if((d.sx||[]).length){ const NAR = [194,65,12], RSX = {corte:'Se cortaron', retazo:'De un retazo', nose:'No se'};
+    if((d.sx||[]).length){ const NAR = [194,65,12], RSX = {corte:'Se cortaron', retazo:'De un retazo', nose:'No se', retSinAnotar:'Retazo sin anotar', otra:'De otra pieza'};
       S.seccion(pdfS('Piezas sin explicar'), pdfS('Se instalaron y no estaban en la hoja de corte. No se cuentan arriba: tu decides si se cobran (sin volver a descontar material).'), NAR);
       S.tabla([{t:'Pieza',w:66},{t:'Cant.',w:14},{t:'Donde',w:46},{t:'Contesto',w:26},{t:'Decision',w:30}], d.sx.map(x=>[pdfS(x.color+' · '+x.n), String(x.q), pdfS(((x.calles||[]).slice(0,2).join(', ')||'-')+(x.dia?' · '+x.dia:'')), pdfS(RSX[x.resp]||'Sin contestar'), x.dec ? {t:pdfS(x.dec==='cobrar'?'Deuda':'No se cobra'), b:true, col:x.dec==='cobrar'?ROJ:VER} : {t:'Por decidir', col:[120,120,120]}]), NAR); }
     if(pos.length){ S.seccion(pdfS('Lo que sobra (diferencia positiva)'), pdfS(pos.length+' renglon(es) con mas de lo que dice la app'), [3,105,161]);
       S.tabla([{t:'Articulo',w:84},{t:'Teorico',w:22},{t:'Fisico',w:22},{t:'Sobra',w:22},{t:'Decision',w:32}], pos.map(x=>[nombreDif(x), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:'+'+fmtNum(x.dif), col:[3,105,161], b:true}, decid(x)]), [3,105,161]); }
+    // v345: retazos medidos en la auditoría (con ellos arranca la lista de retazos y se cuadra el cortado).
+    { const RM = d.retMed||{}, ids = Object.keys(RM).filter(id=>(RM[id]||[]).length);
+      if(ids.length){ const VRD = [21,128,61]; S.seccion(pdfS('Retazos medidos'), pdfS('Ancho x alto x cuantos, por color. Con esto arranca la lista de retazos.'), VRD);
+        S.tabla([{t:'Color',w:40},{t:'Retazos',w:110},{t:'Hojas',w:32}], ids.sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b))).map(id=>{ const L = RM[id], a = L.reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0);
+          return [pdfS(pzpColor(id)), pdfS(L.map(x=>fmtNum(x.w)+'x'+fmtNum(x.h)+(Number(x.q)>1?' ('+x.q+')':'')).join(', ')), String(pzpH(a))]; }), VRD); } }
     // v322 (pedido por el usuario): después de las diferencias, hojas completas (un color), herrajes (otro color)
     // y al final todo el conteo de piezas (armados + piezas por color + separado).
     const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; });
@@ -10038,7 +10043,7 @@ async function hdAplicarAud(hid){
 async function hdResolver(hid, k, acc, silencio){
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const d = (h.difs||[]).find(x=>x.k===k); if(!d) return;
   const it = CATALOGO.find(i=>i.id===d.itemId)||{}, quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
-  const TXT = {ok:d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja como merma (sin deuda)', deuda:'Deuda: se da de baja y queda como deuda del coordinador', recontar:'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'};
+  const TXT = {ok:d.sep?'Aceptar: no se mueve nada':(d.cuadre?(d.dif>0?'Aceptar: el cortado sube a lo contado (sin deuda)':'Aceptar: el cortado baja a lo contado (sin deuda)'):(d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja como merma (sin deuda)')), deuda:'Deuda: se da de baja y queda como deuda del coordinador', recontar:'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'};
   if(!silencio && !confirm(`${d.n}\n${d.sep?'':'Diferencia: '+(d.dif>0?'+':'')+fmtNum(d.dif)+'\n'}\n${TXT[acc]}\n\n¿Seguir?`)) return;
   if(d.teo!=null && d.d==null){ d.d = d.teo; d.tengo = d.fis; d.motivo = d.motivo || 'Auditoría'; }
   try{
@@ -10248,6 +10253,7 @@ function tuDiaCoordHtml(){
     ${momento('🌙','EN LA TARDE')}
     ${paso(3, e3, 'Reporte de cierre', t3, jsRI)}
     ${paso(4, e4, 'Cierre del turno y hoja de corte', t4, js4)}
+    ${cierre ? `<button class="btn" style="width:100%;margin-top:6px;min-height:48px;background:#0e7490" onclick="repDiaSel=fechaHoyLocal();repAbrir('dia')">📄 PDF del cierre de hoy (para el grupo)</button>` : ''}
     ${ayudaBotonHtml()}
   </div>`;
 }
@@ -10276,7 +10282,7 @@ function renderHomeCoordNuevo(o){
 // solo una vez»). Explica su Inicio nuevo y la pregunta de las piezas. Sale una sola vez por celular y usuario (`am_nov341_<correo>`)
 // y solo se cierra con «Entendido» (no tocando afuera), para que lo lean.
 let _novVisto = false;
-function novedadesClave(){ return 'am_nov341_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
+function novedadesClave(){ return 'am_nov345_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
 function novedadesCoord(){
   if(_novVisto || !coordNuevoUI() || document.getElementById('nov-ov')) return;
   try{ if(localStorage.getItem(novedadesClave())==='1'){ _novVisto = true; return; } }catch(e){}
@@ -10288,6 +10294,11 @@ function novedadesCoord(){
   ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
   ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0">
     <div style="font-size:24px;font-weight:900;line-height:1.2">📱 Tu app cambió</div>
+    <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.08);border:2px solid #16a34a;font-size:15px;line-height:1.45"><b>✂️ Nuevo en la hoja de corte:</b><br>
+      ♻️ En «Hoja 2», <b>toca el retazo que usaron</b> (ya no escribes la medida).<br>
+      🗑️ Si se tira mucho, <b>anota el retazo o escribe por qué</b> se tiró.<br>
+      🔁 Si algo salió de otra pieza (ej. un maletero), la app te pregunta <b>cuál</b>.<br>
+      📄 Al terminar tu cierre sale el botón <b>«PDF del cierre»</b> para el grupo.</div>
     <p style="margin:6px 0 0;font-size:16px">Hola${nombre?' '+herrEsc(nombre):''}. Ahora <b>todo tu día está en el Inicio</b>, en 3 partes:</p>
     ${m('☀️ EN LA MAÑANA')}
     ${fila(1,'#ea580c','Hoja del día','Fírmala primero')}
@@ -10348,7 +10359,7 @@ const AYUDA_DIR = [
   ['🧩','Piezas sin explicar', ['En ✅ Por decidir toca «🧩 Piezas sin explicar».','Lee lo que contestó el coordinador de cada pieza.','💰 Cobrar = deuda del coordinador (no vuelve a descontar material) · No cobrar = queda anotado.'], 'pzSxDirAbrir()'],
   ['✏️','Corregir un número mal capturado', ['Inicio → 4 ✏️ Hacer un movimiento.','Elige el módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
   ['✂️','Corregir la hoja de corte', ['4 ✏️ Hacer un movimiento → módulo → «✂️ Hoja de corte».','Cambia la fecha al día que quieres corregir.','Una pieza anotada con otro nombre: «🔁 Corregir pieza mal anotada», abajo en esa pantalla.'], 'dirMovAbrir()'],
-  ['📋','Hacer la auditoría y sacar su PDF', ['4 ✏️ Hacer un movimiento → módulo → «🔍 Auditoría».','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','Luego, en el Inicio del módulo: «💰 Diferencias por decidir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'dirMovAbrir()'],
+  ['📋','Hacer la auditoría y sacar su PDF', ['4 ✏️ Hacer un movimiento → módulo → «🔍 Auditoría».','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','En cada color mide los ♻️ retazos (ancho × alto × cuántos), también lo apartado para puertas. Al aplicar, el renglón «Cortado: cuadre» deja el cortado igual a lo contado (no es deuda).','Luego, en el Inicio del módulo: «💰 Diferencias por decidir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'dirMovAbrir()'],
   ['📱','Un celular no tiene la versión nueva', ['En 3 🚦 ¿Todo fluye? sale qué celular está atrasado.','Pídele al coordinador que cierre la app por completo y la vuelva a abrir.','Si le sale «Hay una versión nueva», que toque «Actualizar».'], "_dirPasoAbierto[3]=true;setView('home');window.scrollTo(0,0)"],
   ['💾','Descargar el respaldo para la revisión', ['⚙️ Configuración → 💾 Respaldo → «Descargar respaldo».','Mándalo después de los cierres (alrededor de las 10 pm).'], "irA('conf')"]
 ];
