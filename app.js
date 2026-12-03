@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v345';
+const APP_VERSION = 'v346';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10282,7 +10282,7 @@ function renderHomeCoordNuevo(o){
 // solo una vez»). Explica su Inicio nuevo y la pregunta de las piezas. Sale una sola vez por celular y usuario (`am_nov341_<correo>`)
 // y solo se cierra con «Entendido» (no tocando afuera), para que lo lean.
 let _novVisto = false;
-function novedadesClave(){ return 'am_nov345_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
+function novedadesClave(){ return 'am_nov346_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
 function novedadesCoord(){
   if(_novVisto || !coordNuevoUI() || document.getElementById('nov-ov')) return;
   try{ if(localStorage.getItem(novedadesClave())==='1'){ _novVisto = true; return; } }catch(e){}
@@ -10297,6 +10297,7 @@ function novedadesCoord(){
     <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.08);border:2px solid #16a34a;font-size:15px;line-height:1.45"><b>✂️ Nuevo en la hoja de corte:</b><br>
       ♻️ En «Hoja 2», <b>toca el retazo que usaron</b> (ya no escribes la medida).<br>
       🗑️ Si se tira mucho, <b>anota el retazo o escribe por qué</b> se tiró.<br>
+      🚪 Lo que sobre de las hojas de puertas va en <b>«¿Sobró retazo?»</b> con su medida (la app ya no pregunta aparte).<br>
       🔁 Si algo salió de otra pieza (ej. un maletero), la app te pregunta <b>cuál</b>.<br>
       📄 Al terminar tu cierre sale el botón <b>«PDF del cierre»</b> para el grupo.</div>
     <p style="margin:6px 0 0;font-size:16px">Hola${nombre?' '+herrEsc(nombre):''}. Ahora <b>todo tu día está en el Inicio</b>, en 3 partes:</p>
@@ -19511,7 +19512,7 @@ function hcColorHtml(id){
       <div style="display:flex;gap:6px;align-items:center;margin-top:4px"><input id="hcr-w" type="number" inputmode="decimal" placeholder="ancho" style="flex:1;min-width:0;margin:0"><b>×</b><input id="hcr-h" type="number" inputmode="decimal" placeholder="alto" style="flex:1;min-width:0;margin:0"><input id="hcr-q" type="number" inputmode="numeric" placeholder="cuántos" style="width:70px;margin:0"><button class="btn small" style="margin:0;background:#16a34a" onclick="hcRetAgregar('${id}')">+</button></div>` : ''}
       ${H>0&&resto>-1&&cc.sobroRet?(()=>{ const rW = Math.max(0, H*PZP_A - hcEquivA(id, cc, H)), aR = Math.min(rW, (cc.retazos||[]).reduce((t,x)=>t+x.w*x.h*x.q,0)); const d = rW-aR;
         // v345 (A3): si se tira mucho (más de 12 % y más de 0.75 hoja) hay que anotar el retazo o decir por qué se tiró.
-        const grande = d > HC_TIRO_H*PZP_A && d/(H*PZP_A) > HC_TIRO_PCT; cc._tiro = grande ? d : 0;
+        const grande = d > HC_TIRO_H*PZP_A && d/(H*PZP_A) > HC_TIRO_PCT; cc._tiro = grande ? d : 0; cc._rW = rW;
         return `<div style="margin-top:8px;font-size:13px;line-height:1.45">${aR>0?`♻️ Retazo: <b>${pzpH(aR)}</b> hojas`:''}${d/(H*PZP_A)>0.10 && !grande?`${aR>0?'<br>':''}<span style="color:#b45309;font-weight:800">⚠️ Revisa que no falten piezas o retazo por anotar.</span>`:''}</div>
           ${grande?`<div style="margin-top:6px;padding:10px;border-radius:12px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d"><b>⚠️ Se tiró ${pzpH(d)} hoja(s) (${Math.round(d/(H*PZP_A)*100)} %). Es mucho.</b><br>Anota el retazo que sobró (arriba, «Sí») o escribe por qué se tiró:
             <input placeholder="¿Por qué se tiró? (obligatorio)" value="${herrEsc(cc.porqueTiro||'')}" onchange="hcSet('${id}','porqueTiro',this.value)" style="margin:6px 0 0"></div>`:''}`; })():''}
@@ -19643,7 +19644,7 @@ function pzpRetLista(D, antesDe){
     (c.retFilas||[]).forEach(rf=>{ const a = L[rf.itemId]||[], i = a.findIndex(x=>norm(x.w,x.h)===norm(rf.w,rf.h)); if(i>=0) a.splice(i,1); });
     (c.retTirar||[]).forEach(id=>{ L[id] = []; });
     Object.keys(c.corte||{}).forEach(id=>{ const cc = c.corte[id]||{}; if(cc.sobroRet==='si') (cc.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'corte')); });
-    Object.keys(c.puertasSobra||{}).forEach(id=>{ const ps = c.puertasSobra[id]||{}; if(ps.dest==='retazo') (ps.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'puertas')); });
+    Object.keys(c.puertasSobra||{}).forEach(id=>{ const ps = c.puertasSobra[id]||{}; if(ps.dest==='retazo' && !ps.auto) (ps.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'puertas')); });
   });
   return L;
 }
@@ -19751,7 +19752,7 @@ function hcRender(){
       ${cfg.modo!=='real'?'<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:2px dashed #7c3aed;background:rgba(124,58,237,.08);font-size:13px;font-weight:700;color:#6d28d9">🎓 Práctica: lo que captures aquí no cambia tu inventario.</div>':''}
       ${guardada?`<p class="hint" style="margin:6px 0 0;color:var(--ok)">✔ Hoja de este día guardada ${new Date(guardada.hojaGuardado).toLocaleString('es-MX',{hour:'numeric',minute:'2-digit'})}. Puedes corregirla y volver a guardar.</p>`:'<p class="hint" style="margin:6px 0 0">Copia la hoja del cortador renglón por renglón: mismo orden y mismos colores que el papel.</p>'}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${tabs}</div></div>
-    ${hcPuertasHtml(hcPuertasPend())}
+    ${esAdmin() ? hcPuertasHtml(hcPuertasPend()) : ''}
     ${cuerpo}
     ${esAdmin()?hcReclasHtml():''}
     <div class="card"><button class="btn" style="width:100%;min-height:54px;font-size:16px;background:#0e7490" onclick="hcGuardar()">💾 Guardar hoja de corte del ${pzpFmtDia(hcFecha)}</button>
@@ -19850,7 +19851,12 @@ async function hcGuardar(){
   // v290: lo que sobró de las hojas para puertas
   const PL = hcPuertasPend(), puertasSobra = {};
   for(const x of PL){ const s = (c.puertasSobra||{})[x.id] || {};
-    if(!s.dest && x.hoy>0) return alert(`${pzpColor(x.id)}: hoy se usaron hojas apartadas para puertas y sobran ${pzpH(x.p)}.\n\nContesta arriba qué pasó con lo que sobró: ⏳ Faltan puertas, ♻️ Se guardó o 🗑️ Se tiró.`);
+    // v345 (pedido por Dirección: la pregunta confundía): las puertas se cortan el mismo día que se instalan. Lo que sobra de sus
+    // hojas ya está en «¿Sobró retazo útil?» (el cortador lo marca con P): el retazo anotado que no cabe en las demás hojas es de
+    // las puertas y lo demás se tiró. Ya no se pregunta. Una puerta que se pasa a otro día se queda apartada desde Verificar.
+    if(!s.dest && x.hoy>0){ const cc = (c.corte||{})[x.id]||{}, aRet = (cc.sobroRet==='si' ? (cc.retazos||[]) : []).reduce((t,r)=>t+(Number(r.w)||0)*(Number(r.h)||0)*(Number(r.q)||0),0);
+      const extra = Math.min(x.p, Math.max(0, aRet - (Number(cc._rW)||0)));
+      puertasSobra[x.id] = extra > 1 ? {dest:'retazo', retazos:[{w:Math.round(extra/244*10)/10, h:244, q:1}], auto:true} : {dest:'tiro', retazos:[], auto:true}; continue; }
     if(s.dest==='retazo'){ const aR = (s.retazos||[]).reduce((t,r)=>t+r.w*r.h*r.q,0);
       if(!(aR>0)) return alert(`${pzpColor(x.id)}: anota la medida del retazo que se guardó de las puertas (ancho × alto y +).`);
       if(aR > x.p + 1) return alert(`${pzpColor(x.id)}: los retazos anotados (${pzpH(aR)}) son más de lo que sobró de las puertas (${pzpH(x.p)}). Revisa la medida.`);
