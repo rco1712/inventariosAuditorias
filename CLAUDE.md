@@ -165,6 +165,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
     Si falta una media de juegos completos, al aplicar se separan esos juegos (`rompe`).
   - PDF: diferencias con su decisión, hojas completas, herrajes y conteo de piezas.
+  - **Desde v345 la auditoría es el punto de partida de piezas y cortado:** se miden los retazos por color (`retMed`, también lo
+    apartado para puertas); al guardar, el inventario de piezas queda como se contó (`audVAjustePz`) y el renglón de cuadre por color
+    (`audVCuadre`, motivo `audCortado`, excluido del inventario de piezas) deja el cortado oficial igual. El cuadre no es deuda automática.
 - **Hoja de corte** (sección «v273»):
   - El coordinador copia la hoja del cortador.
   - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso.
@@ -175,6 +178,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     Desde v345 también pregunta lo «A la medida» que usó retazo sin anotar (renglón `ret|<color>`, `medA`) y existe «🔁 De otra pieza» (recorte `sx`). Las de antes (hasta `pzSxCorte`) se contestan una vez (`pzantes_<mod>`).
     Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
     guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Nada de esto mueve el inventario oficial.
+  - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
+    0.75 hoja, pide `porqueTiro`.
   - «🔁 Corregir pieza mal anotada» (reclas) es solo para Dirección.
 - **Piezas y cortado (etapa 1, v344):** en módulos del sistema nuevo el cortado se corrige solo con piezas («Piezas encontradas» /
   «Merma de piezas»); «Corregir un artículo» solo cambia completas. Todo movimiento que mueve el cortado debe decir qué piezas son

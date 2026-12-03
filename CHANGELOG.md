@@ -13,6 +13,18 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
   🔁 De otra pieza (se anota como recorte; lo que sobra queda de retazo) · ♻️ De un retazo que no se anotó · ❓ No sé (las dos
   últimas dejan el retazo en cero y van a Dirección como «sin explicar», `medA`). Las piezas de lista también tienen «🔁 Se cortaron
   de otra pieza». Lo que se cortó ese día ya se usaba primero para las puertas; solo se pregunta lo que no alcanzó.
+- **A3 · retazos con medida** (pedido por Chino y Dirección): en la Hoja 2 («Piezas sacadas de un retazo») salen los retazos anotados
+  de ese color para tocar el que usaron (`pzpRetLista`, `hcRetChips`; entran los «Sí» con medida del corte, lo guardado de las hojas
+  para puertas y lo medido en la auditoría; salen al usarse o al tirar retazo). Si se tira más de 12 % y más de 0.75 hoja de un color,
+  la hoja de corte no se guarda sin anotar el retazo o escribir por qué se tiró (`porqueTiro`, `HC_TIRO_PCT`, `HC_TIRO_H`).
+- **Auditoría = nuevo punto de partida de piezas y cortado** (pedido por Dirección): en cada color se miden los retazos (ancho × alto ×
+  cuántos, también lo apartado para puertas; `audVRetHtml`, `retMed`). Al guardar: el retazo del inventario de piezas queda como se
+  midió, lo apartado para puertas pasa a ese retazo y las piezas que la app tenía en negativo quedan en 0 (`audVAjustePz`: `retAj`,
+  `pendAj`, `negAj`; solo inventario de piezas). Además sale por color un renglón «Cortado: cuadre con las piezas y retazos contados»
+  (`audVCuadre`, `cuadre:true`, motivo `audCortado`) que al aplicarse deja el cortado oficial igual a lo contado; nunca es deuda
+  automática (al aplicar toda la auditoría se acepta; Dirección puede cobrarlo a mano). La lista de retazos arranca de lo medido.
+  Probado con el respaldo del 2-dic (Apodaca): después de aplicar, piezas = cortado en todos los colores y 0 deudas de más.
+- Probado contra v344 con el respaldo del 2-dic: inventario oficial, piezas, Verificar e Inicio de los coordinadores iguales; sin errores.
 
 ## v344 — 2026-12-02
 - **Zóclos de la entrepañera** (confirmado por Dirección): la entrepañera lleva 1 zóclo del color del frente y 1 del color de la
