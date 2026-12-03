@@ -114,11 +114,11 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Inicio del coordinador** (v341, solo coordinadores de módulos con sistema nuevo, `coordNuevoUI()`; los demás ven la app como antes):
   `renderHomeCoordNuevo` arma «TU DÍA» (`tuDiaCoordHtml`): ☀️ 1 Hoja del día · 2 Reporte de salida · 🔨 4 botones (🔧 Instalación · 📥 Entró
   · 📤 Salió · ➕ Otro, menús en `coordMenuOps`/`coordMenu`) · 🌙 3 Reporte de cierre · 4 Cierre del turno y hoja de corte (rojo si falta una hoja
-  de corte de un día anterior). Abajo, «⚠️ TE TOCA (N)»: las tarjetas de siempre que piden algo (cada tarjeta cuenta una; arriba, «Te toca N ⬇️»).
+  de corte de un día anterior; con el cierre hecho, botón «📄 PDF del cierre», v345). Abajo, «⚠️ TE TOCA (N)»: las tarjetas de siempre que piden algo (cada tarjeta cuenta una; arriba, «Te toca N ⬇️»).
   Pestañas: 🏠 Inicio · 📦 Inventario · 📜 Historial (`renderHistCoord`) · ☰ Más (`renderMasCoordNuevo`). Nada cambia de regla: cada botón abre la
   pantalla de siempre. Si agregas algo del coordinador: si lo tiene que resolver, su tarjeta va a «Te toca»; si es del día, a un menú; si ya pasó,
   al Historial; si casi no se usa, a ☰ Más.
-  La primera vez que abre la v341 le sale «📱 Tu app cambió» (`novedadesCoord`), una sola vez por celular y usuario (`am_nov341_<correo>`);
+  La primera vez que abre la v341 (y otra vez con la v345) le sale «📱 Tu app cambió» (`novedadesCoord`), una sola vez por celular y usuario (`am_nov345_<correo>`);
   solo se cierra con «Entendido». Para otra versión con cambios para el coordinador, cambia la clave y el texto.
 - **«❓ ¿Cómo hago…?»** (v341, `ayudaAbrir`): las 10 dudas de Dirección (`AYUDA_DIR`) o del coordinador (`AYUDA_COORD`), con pasos y «Llévame
   ahí», y «📖 Qué quiere decir cada palabra» (`AYUDA_PALABRAS`). Si cambias un flujo o un nombre de botón, cambia también su duda aquí.
@@ -165,20 +165,26 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
     Si falta una media de juegos completos, al aplicar se separan esos juegos (`rompe`).
   - PDF: diferencias con su decisión, hojas completas, herrajes y conteo de piezas.
+  - **Desde v345 la auditoría es el punto de partida de piezas y cortado:** se miden los retazos por color (`retMed`, también lo
+    apartado para puertas); al guardar, el inventario de piezas queda como se contó (`audVAjustePz`) y el renglón de cuadre por color
+    (`audVCuadre`, motivo `audCortado`, excluido del inventario de piezas) deja el cortado oficial igual. El cuadre no es deuda automática.
 - **Hoja de corte** (sección «v273»):
   - El coordinador copia la hoja del cortador.
   - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso.
   - **Piezas sin explicar** (v341, sección «v341 · Piezas sin explicar»): al guardar, `pzSxPreparar` busca lo que falta de nuevo ese día
     (`pzSxNuevas`: total de cada pieza, sin capturas «de más» ni «No se instaló», `pzSxD`) y pregunta ✂️ se cortaron (se anotan; deben
     caber, `pzSxLibre`) · ♻️ retazo (debe alcanzar el retazo anotado, `pzSxRet`) · ❓ no sé (`sinExplicar` en la hoja; deja la pieza en 0).
-    Con «no sé», la merma del corte de ese color no se aprueba sola. Las de antes (hasta `pzSxCorte`) se contestan una vez (`pzantes_<mod>`).
+    Con «no sé», la merma del corte de ese color no se aprueba sola.
+    Desde v345 también pregunta lo «A la medida» que usó retazo sin anotar (renglón `ret|<color>`, `medA`) y existe «🔁 De otra pieza» (recorte `sx`). Las de antes (hasta `pzSxCorte`) se contestan una vez (`pzantes_<mod>`).
     Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
     guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Nada de esto mueve el inventario oficial.
+  - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
+    0.75 hoja, pide `porqueTiro`.
   - «🔁 Corregir pieza mal anotada» (reclas) es solo para Dirección.
 - **Piezas y cortado (etapa 1, v344):** en módulos del sistema nuevo el cortado se corrige solo con piezas («Piezas encontradas» /
   «Merma de piezas»); «Corregir un artículo» solo cambia completas. Todo movimiento que mueve el cortado debe decir qué piezas son
   (`piezasPz`, o un modo en `pzpOtroAuto`); si no, queda «sin acomodar» y sale en ¿Todo fluye? («movimientos del cortado sin piezas»,
-  `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra`. Corregir o borrar un corte
+  `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; desde v345 una garantía mixta baja sus piezas y solo lo de medida va a `puertaSob` (`porCortarQ`); lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra`. Corregir o borrar un corte
   vuelve a calcular la merma de su hoja (`hcDesperdicioSync`). Si agregas un movimiento nuevo que toque el cortado, dale sus piezas.
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
   (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.
@@ -261,7 +267,5 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - Cosmético: el aviso «Ya estaba aplicada» queda tapado por «✅ Listo».
 - Por preguntar a Dirección: en una **combinación** con cajonera normal o Emma, los frentes de cajón salen del color de la cajonera, no del
   frente (en los modelos con nombre salen del frente). Solo 1 caso (Escobedo, 18-nov).
-- Cosmético (visto 2-dic): en «Diferencias por decidir», un renglón de «Material separado» al tocar Aceptar dice «se da de baja como merma»,
-  pero `hdResolver` no mueve nada en renglones `sep` (ni deuda). Cambiar el texto a «no se mueve nada».
 - Desde v338, `avisoMismoMueble` ignora las instalaciones marcadas «No se instaló» cuyo material ya regresó con el acta.
 - El aviso «Ese mueble ya está capturado» (`avisoMismoMueble` / `calleParecida`) y el botón «🗂️ Se capturó dos veces (el material regresa)» (`verifRepetida(id,true)`) se subieron por error con la v331. El 30-nov Dirección decidió **dejarlos**.

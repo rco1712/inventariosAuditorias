@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v344';
+const APP_VERSION = 'v345';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -9640,11 +9640,16 @@ async function actaPDF(id){
     if(neg.length) S.tabla([{t:'Articulo',w:84},{t:'Teorico',w:22},{t:'Fisico',w:22},{t:'Falta',w:22},{t:'Decision',w:32}], neg.map(x=>[{t:nombreDif(x), b:true}, String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:String(fmtNum(x.dif)), col:ROJ, b:true}, decid(x)]), ROJ);
     if(sepx.length) S.tabla([{t:'Material separado / sobrantes que no estan completos',w:182}], sepx.map(x=>[pdfS(x.n+(x.nota?' - '+x.nota:''))]), ROJ);
     // v341: piezas que se instalaron y nadie anotó en la hoja de corte: no salen arriba; aquí con lo que contestó el coordinador y tu decisión.
-    if((d.sx||[]).length){ const NAR = [194,65,12], RSX = {corte:'Se cortaron', retazo:'De un retazo', nose:'No se'};
+    if((d.sx||[]).length){ const NAR = [194,65,12], RSX = {corte:'Se cortaron', retazo:'De un retazo', nose:'No se', retSinAnotar:'Retazo sin anotar', otra:'De otra pieza'};
       S.seccion(pdfS('Piezas sin explicar'), pdfS('Se instalaron y no estaban en la hoja de corte. No se cuentan arriba: tu decides si se cobran (sin volver a descontar material).'), NAR);
       S.tabla([{t:'Pieza',w:66},{t:'Cant.',w:14},{t:'Donde',w:46},{t:'Contesto',w:26},{t:'Decision',w:30}], d.sx.map(x=>[pdfS(x.color+' · '+x.n), String(x.q), pdfS(((x.calles||[]).slice(0,2).join(', ')||'-')+(x.dia?' · '+x.dia:'')), pdfS(RSX[x.resp]||'Sin contestar'), x.dec ? {t:pdfS(x.dec==='cobrar'?'Deuda':'No se cobra'), b:true, col:x.dec==='cobrar'?ROJ:VER} : {t:'Por decidir', col:[120,120,120]}]), NAR); }
     if(pos.length){ S.seccion(pdfS('Lo que sobra (diferencia positiva)'), pdfS(pos.length+' renglon(es) con mas de lo que dice la app'), [3,105,161]);
       S.tabla([{t:'Articulo',w:84},{t:'Teorico',w:22},{t:'Fisico',w:22},{t:'Sobra',w:22},{t:'Decision',w:32}], pos.map(x=>[nombreDif(x), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:'+'+fmtNum(x.dif), col:[3,105,161], b:true}, decid(x)]), [3,105,161]); }
+    // v345: retazos medidos en la auditoría (con ellos arranca la lista de retazos y se cuadra el cortado).
+    { const RM = d.retMed||{}, ids = Object.keys(RM).filter(id=>(RM[id]||[]).length);
+      if(ids.length){ const VRD = [21,128,61]; S.seccion(pdfS('Retazos medidos'), pdfS('Ancho x alto x cuantos, por color. Con esto arranca la lista de retazos.'), VRD);
+        S.tabla([{t:'Color',w:40},{t:'Retazos',w:110},{t:'Hojas',w:32}], ids.sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b))).map(id=>{ const L = RM[id], a = L.reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0);
+          return [pdfS(pzpColor(id)), pdfS(L.map(x=>fmtNum(x.w)+'x'+fmtNum(x.h)+(Number(x.q)>1?' ('+x.q+')':'')).join(', ')), String(pzpH(a))]; }), VRD); } }
     // v322 (pedido por el usuario): después de las diferencias, hojas completas (un color), herrajes (otro color)
     // y al final todo el conteo de piezas (armados + piezas por color + separado).
     const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; });
@@ -10024,8 +10029,8 @@ let _hdAplicando = false;
 async function hdAplicarAud(hid){
   if(_hdAplicando) return toast('⏳ Ya se está aplicando, espera…');
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const ys = (h.difs||[]).filter(d=>!(h.resol||{})[d.k]); if(!ys.length) return;
-  const F = ys.filter(d=>!d.sep && d.dif<0), S = ys.filter(d=>!d.sep && d.dif>0), P = ys.filter(d=>d.sep || Math.abs(d.dif||0)<0.0005);
-  if(!confirm(`⚡ Aplicar toda la auditoría de ${h.modulo}\n\n💰 ${F.length} faltante(s): se dan de baja y quedan como DEUDA del coordinador\n✅ ${S.length} sobrante(s): se suman al inventario${P.length?'\n🔁 '+P.length+' de material separado: quedan para recontar':''}\n\n¿Aplicar?`)) return;
+  const F = ys.filter(d=>!d.sep && d.dif<0 && !d.cuadre), S = ys.filter(d=>!d.sep && (d.dif>0 || (d.cuadre && d.dif<0))), P = ys.filter(d=>d.sep || Math.abs(d.dif||0)<0.0005);
+  if(!confirm(`⚡ Aplicar toda la auditoría de ${h.modulo}\n\n💰 ${F.length} faltante(s): se dan de baja y quedan como DEUDA del coordinador\n✅ ${S.length} sobrante(s) o cuadre del cortado: se suman o ajustan, sin deuda${P.length?'\n🔁 '+P.length+' de material separado: quedan para recontar':''}\n\n¿Aplicar?`)) return;
   _hdAplicando = true; toast('Aplicando… no cierres la app'); let n = 0;
   try{
     for(const d of F){ await hdResolver(hid, d.k, 'deuda', true); n++; }
@@ -10038,7 +10043,7 @@ async function hdAplicarAud(hid){
 async function hdResolver(hid, k, acc, silencio){
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const d = (h.difs||[]).find(x=>x.k===k); if(!d) return;
   const it = CATALOGO.find(i=>i.id===d.itemId)||{}, quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
-  const TXT = {ok:d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja como merma (sin deuda)', deuda:'Deuda: se da de baja y queda como deuda del coordinador', recontar:'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'};
+  const TXT = {ok:d.sep?'Aceptar: no se mueve nada':(d.cuadre?(d.dif>0?'Aceptar: el cortado sube a lo contado (sin deuda)':'Aceptar: el cortado baja a lo contado (sin deuda)'):(d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja como merma (sin deuda)')), deuda:'Deuda: se da de baja y queda como deuda del coordinador', recontar:'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'};
   if(!silencio && !confirm(`${d.n}\n${d.sep?'':'Diferencia: '+(d.dif>0?'+':'')+fmtNum(d.dif)+'\n'}\n${TXT[acc]}\n\n¿Seguir?`)) return;
   if(d.teo!=null && d.d==null){ d.d = d.teo; d.tengo = d.fis; d.motivo = d.motivo || 'Auditoría'; }
   try{
@@ -10049,14 +10054,14 @@ async function hdResolver(hid, k, acc, silencio){
     if(ya && !silencio) toast('Ya estaba aplicada: solo se marca como decidida');
     if(!ya && (acc==='ok' || acc==='deuda') && !d.sep && Math.abs(d.dif)>0.0005 && d.itemId){
       const esPz = String(k).startsWith('p_'), hojasEq = esPz ? Math.round(Math.abs(d.dif)*(d.area||0)/HD_HOJA*10000)/10000 : Math.abs(d.dif);
-      const base = {modulo:h.modulo, itemId:d.itemId, itemNombre:it.nombre||d.n, fecha:ahora, estado:'aprobado', creadoPor:quien, hojaDiaId:hid, difK:k, motivo:'hojaDia', nota:`${h.tipo==='audVerif'?'Auditoría':'Hoja del día'} ${fCorta(h.dia||diaLocal(h.fecha))} · ${d.n} · ${d.motivo||''}`};
+      const base = {modulo:h.modulo, itemId:d.itemId, itemNombre:it.nombre||d.n, fecha:ahora, estado:'aprobado', creadoPor:quien, hojaDiaId:hid, difK:k, motivo:String(k).startsWith('c_')?'audCortado':'hojaDia', nota:`${h.tipo==='audVerif'?'Auditoría':'Hoja del día'} ${fCorta(h.dia||diaLocal(h.fecha))} · ${d.n} · ${d.motivo||''}`};
       // v331: media que faltó de juegos completos → primero se separan esos juegos (su pareja queda suelta).
       if(d.dif<0 && Number(d.rompe)>0 && d.rompeIds){ const n = Number(d.rompe), R = d.rompeIds;
         for(const [iid, q] of [[R.juego,-n],[R.hembra,n],[R.macho,n]]){ const I = CATALOGO.find(i=>i.id===iid)||{};
           await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {itemId:iid, itemNombre:I.nombre||iid, tipo:'ajuste', motivo:'separarJuegos', cantidad:q, completasDelta:q, cortadoDelta:0, difK:k+'#separa', nota:base.nota+' · se separaron '+fmtNum(n)+' juego(s)'})); } }
       if(d.dif<0){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'merma', cantidad:hojasEq, ...(esPz?{lado:'cortado', ...(d.pk?{piezasPz:[{k:d.pk, q:Math.abs(d.dif)}]}:{})}:(d.lado?{lado:d.lado}:{}))})); }
       else if(esPz){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'devolucion', motivo:'piezasEncontradas', cantidad:hojasEq, piezasDetalle:[fmtNum(d.dif)+' '+d.n], ...(d.pk?{piezasPz:[{k:d.pk, q:Math.abs(d.dif)}]}:{})})); }
-      else { await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'ajuste', cantidad:hojasEq, completasDelta:d.lado==='completas'?hojasEq:0, cortadoDelta:0})); }
+      else { await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'ajuste', cantidad:hojasEq, completasDelta:d.lado==='completas'?hojasEq:0, cortadoDelta:d.lado==='cortado'?hojasEq:0})); }
       if(acc==='deuda') await db.collection('deudasAuditoria').doc(cryptoId()).set({modulo:h.modulo, hojaDiaId:hid, fechaAuditoria:h.fecha, auditor:h.tipo==='audVerif'?'Auditoría (verificación)':'Hoja del día', itemId:d.itemId, itemNombre:(it.nombre||'')+(esPz?' · '+d.n:''), unidad:esPz?'hojas':(it.unidad||''), lado:esPz?'cortado':(d.lado||null), cantidad:hojasEq, piezas:esPz?Math.abs(d.dif):null, estado:'pendiente', creadoPor:quien, creado:ahora});
     }
     let fresco = {}; try{ const g = await db.collection('piezasPrueba').doc(hid).get(); if(g && g.exists) fresco = (g.data().resol)||{}; }catch(e){}
@@ -10248,6 +10253,7 @@ function tuDiaCoordHtml(){
     ${momento('🌙','EN LA TARDE')}
     ${paso(3, e3, 'Reporte de cierre', t3, jsRI)}
     ${paso(4, e4, 'Cierre del turno y hoja de corte', t4, js4)}
+    ${cierre ? `<button class="btn" style="width:100%;margin-top:6px;min-height:48px;background:#0e7490" onclick="repDiaSel=fechaHoyLocal();repAbrir('dia')">📄 PDF del cierre de hoy (para el grupo)</button>` : ''}
     ${ayudaBotonHtml()}
   </div>`;
 }
@@ -10276,7 +10282,7 @@ function renderHomeCoordNuevo(o){
 // solo una vez»). Explica su Inicio nuevo y la pregunta de las piezas. Sale una sola vez por celular y usuario (`am_nov341_<correo>`)
 // y solo se cierra con «Entendido» (no tocando afuera), para que lo lean.
 let _novVisto = false;
-function novedadesClave(){ return 'am_nov341_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
+function novedadesClave(){ return 'am_nov345_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
 function novedadesCoord(){
   if(_novVisto || !coordNuevoUI() || document.getElementById('nov-ov')) return;
   try{ if(localStorage.getItem(novedadesClave())==='1'){ _novVisto = true; return; } }catch(e){}
@@ -10288,6 +10294,11 @@ function novedadesCoord(){
   ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
   ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0">
     <div style="font-size:24px;font-weight:900;line-height:1.2">📱 Tu app cambió</div>
+    <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.08);border:2px solid #16a34a;font-size:15px;line-height:1.45"><b>✂️ Nuevo en la hoja de corte:</b><br>
+      ♻️ En «Hoja 2», <b>toca el retazo que usaron</b> (ya no escribes la medida).<br>
+      🗑️ Si se tira mucho, <b>anota el retazo o escribe por qué</b> se tiró.<br>
+      🔁 Si algo salió de otra pieza (ej. un maletero), la app te pregunta <b>cuál</b>.<br>
+      📄 Al terminar tu cierre sale el botón <b>«PDF del cierre»</b> para el grupo.</div>
     <p style="margin:6px 0 0;font-size:16px">Hola${nombre?' '+herrEsc(nombre):''}. Ahora <b>todo tu día está en el Inicio</b>, en 3 partes:</p>
     ${m('☀️ EN LA MAÑANA')}
     ${fila(1,'#ea580c','Hoja del día','Fírmala primero')}
@@ -10348,7 +10359,7 @@ const AYUDA_DIR = [
   ['🧩','Piezas sin explicar', ['En ✅ Por decidir toca «🧩 Piezas sin explicar».','Lee lo que contestó el coordinador de cada pieza.','💰 Cobrar = deuda del coordinador (no vuelve a descontar material) · No cobrar = queda anotado.'], 'pzSxDirAbrir()'],
   ['✏️','Corregir un número mal capturado', ['Inicio → 4 ✏️ Hacer un movimiento.','Elige el módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
   ['✂️','Corregir la hoja de corte', ['4 ✏️ Hacer un movimiento → módulo → «✂️ Hoja de corte».','Cambia la fecha al día que quieres corregir.','Una pieza anotada con otro nombre: «🔁 Corregir pieza mal anotada», abajo en esa pantalla.'], 'dirMovAbrir()'],
-  ['📋','Hacer la auditoría y sacar su PDF', ['4 ✏️ Hacer un movimiento → módulo → «🔍 Auditoría».','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','Luego, en el Inicio del módulo: «💰 Diferencias por decidir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'dirMovAbrir()'],
+  ['📋','Hacer la auditoría y sacar su PDF', ['4 ✏️ Hacer un movimiento → módulo → «🔍 Auditoría».','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','En cada color mide los ♻️ retazos (ancho × alto × cuántos), también lo apartado para puertas. Al aplicar, el renglón «Cortado: cuadre» deja el cortado igual a lo contado (no es deuda).','Luego, en el Inicio del módulo: «💰 Diferencias por decidir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'dirMovAbrir()'],
   ['📱','Un celular no tiene la versión nueva', ['En 3 🚦 ¿Todo fluye? sale qué celular está atrasado.','Pídele al coordinador que cierre la app por completo y la vuelva a abrir.','Si le sale «Hay una versión nueva», que toque «Actualizar».'], "_dirPasoAbierto[3]=true;setView('home');window.scrollTo(0,0)"],
   ['💾','Descargar el respaldo para la revisión', ['⚙️ Configuración → 💾 Respaldo → «Descargar respaldo».','Mándalo después de los cierres (alrededor de las 10 pm).'], "irA('conf')"]
 ];
@@ -10449,7 +10460,7 @@ async function apartGuardar(){
 // ===== v298 · Auditoría de verificación (pedido por el usuario) =====
 // Dirección ve TODO lo que el módulo debe tener (teórico) y solo verifica: ✅ sí lo tiene / ❌ no.
 // Si no, cuenta (puede ir sumando de a poco, como la auditoría) y la app guarda físico vs teórico.
-let audV = null;
+let audV = null, _audVSnap = null; // v345: retazo y piezas en negativo que la app tenía al tomar lo que debe haber
 async function audVGrupos(mod){
   const G = [];
   const hojas = [], otros = [];
@@ -10458,7 +10469,7 @@ async function audVGrupos(mod){
     else { const d = fmtNum(f.final); if(Math.abs(d)<0.005 && !(i.nombre==='Juego de corredera' || i.nombre==='Correderas de extensión' || /^Corredera (ext\. )?(hembra|macho) \(sin pareja\)$/.test(i.nombre))) return; otros.push({k:'o_'+i.id, itemId:i.id, n:i.nombre, d, u:i.unidad||''}); } });
   if(hojas.length) G.push({t:'Hojas completas', rows:hojas});
   try{ await pzpCargar(mod); const R = pzpCalcular(pzpD);
-    if(R){ const ids = [...new Set(Object.values(R.N).map(n=>n.itemId))].sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b)));
+    if(R){ _audVSnap = {ret:Object.assign({}, R.ret||{}), pend:Object.assign({}, R.pend||{}), neg:{}}; Object.keys(R.N||{}).forEach(k=>{ const t = R.T[k]||0; if(t < -0.0005) _audVSnap.neg[k] = {itemId:R.N[k].itemId, dim:R.N[k].dim, n:R.N[k].n, q:-t}; }); const ids = [...new Set(Object.values(R.N).map(n=>n.itemId))].sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b)));
       ids.forEach(id=>{ const rows = [];
         Object.keys(R.N).filter(k=>R.N[k].itemId===id).sort((a,b)=>R.N[b].area-R.N[a].area).forEach(k=>{ const N = R.N[k], d = fmtNum(R.T[k]||0);
           // v299: el teórico es TODO lo que debe haber de esa pieza, suelta o armada (el stock armado no se captura).
@@ -10466,8 +10477,13 @@ async function audVGrupos(mod){
           // (la instalación ya descontó sus hojas): se toma como 0 para no sumar hojas que no existen.
           if(d<0.005) return; const P = PIEZAS_AUDIT.find(x=>x.tipo==='mel' && pzpNorm(x.dim)===pzpNormPz(N.dim));
           rows.push({k:'p_'+k, itemId:id, pk:P?P.key:null, n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), d, u:'pzas', area:pzpArea(N.dim), ...(P && AUD_SOLO_ARM.includes(P.key)?{soloArm:true}:{})}); });
-        const rt = (R.ret||{})[id]||0; if(rt > 0.005*PZP_A) rows.push({k:'r_'+id, itemId:id, n:'♻️ Retazo (total)', d:fmtNum(rt/PZP_A), u:'hoja equiv.', ret:true, nota:true});
-        if(rows.length) G.push({t:'Piezas · '+pzpColor(id), rows}); }); } }catch(e){}
+        // v345 (pedido por Dirección): los retazos se cuentan con su medida (ancho × alto × cuántos) en cada color. No sale como
+        // diferencia (el retazo de la app no es confiable todavía); se guarda para arrancar la lista de retazos (`retMed`).
+        const rt = (R.ret||{})[id]||0; rows.push({k:'r_'+id, itemId:id, n:'♻️ Retazos (con medida)', d:fmtNum(Math.max(0, rt)/PZP_A), u:'hoja según la app', ret:true, nota:true, retMed:true});
+        if(rows.length) G.push({t:'Piezas · '+pzpColor(id), rows}); });
+      // Colores con cortado pero sin piezas en la app: también se cuentan sus retazos.
+      CATALOGO.filter(i=>esHoja(i) && !ids.includes(i.id)).forEach(i=>{ let c = 0; try{ c = calcFormulaHasta(i.id, null).cortado; }catch(e){} if(!(c > 0.05)) return;
+        G.push({t:'Piezas · '+pzpColor(i.id), rows:[{k:'r_'+i.id, itemId:i.id, n:'♻️ Retazos (con medida)', d:fmtNum(Math.max(0, (R.ret||{})[i.id]||0)/PZP_A), u:'hoja según la app', ret:true, nota:true, retMed:true}]}); }); } }catch(e){}
   const corr = otros.filter(r=>/corredera/i.test(r.n)), resto = otros.filter(r=>!/corredera/i.test(r.n));
   if(corr.length) G.push({t:'Correderas', rows:corr});
   if(resto.length) G.push({t:'Herrajes y otros', rows:resto});
@@ -10492,7 +10508,7 @@ async function audVGrupos(mod){
 // v320: la auditoría se guarda en el teléfono mientras cuentas (si se cierra o se recarga la app, no se pierde).
 const audVKey = mod => 'audV_'+mod;
 let _audVJ = '';
-function audVBorrador(){ try{ const V = audV; if(!V || V._act) return; const j = JSON.stringify({mod:V.mod, G:V.G, est:V.est, fis:V.fis, nota:V.nota, fecha:V.fecha, tomado:V.tomado||V.fecha, arm:V.arm, af:V.af, armOn:V.armOn, vista:V.vista, open:V.open, paso:V.paso||null, ex:null, dia:V.dia||fechaHoyLocal()});
+function audVBorrador(){ try{ const V = audV; if(!V || V._act) return; const j = JSON.stringify({mod:V.mod, G:V.G, est:V.est, fis:V.fis, nota:V.nota, retMed:V.retMed||{}, snap:V.snap||null, fecha:V.fecha, tomado:V.tomado||V.fecha, arm:V.arm, af:V.af, armOn:V.armOn, vista:V.vista, open:V.open, paso:V.paso||null, ex:null, dia:V.dia||fechaHoyLocal()});
   if(j!==_audVJ){ _audVJ = j; localStorage.setItem(audVKey(V.mod), j); } }catch(e){} }
 setInterval(()=>{ if(audV) audVBorrador(); }, 4000);
 async function audVAbrir(){
@@ -10557,7 +10573,7 @@ async function audVActualizar(){
       let gN = G.find(x=>x.t===gde[r.k]); if(!gN){ gN = {t:gde[r.k], rows:[]}; G.push(gN); }
       gN.rows.push(Object.assign({}, r, {d:0})); est[r.k] = 'no'; fis[r.k] = String(fmtNum(sv)); }));
     const cambio = G.reduce((t,g)=>t+g.rows.filter(r=>{ const o = audVRow(r.k); return !o || Math.abs(Number(o.d)-Number(r.d))>0.0005; }).length,0);
-    Object.assign(V, {G, est, fis, nota, tomado:new Date().toISOString()}); audVSoloArmEst(V); V._act = false; audVArmCalc(V); audVPintar();
+    Object.assign(V, {G, est, fis, nota, tomado:new Date().toISOString(), snap:_audVSnap}); audVSoloArmEst(V); V._act = false; audVArmCalc(V); audVPintar();
     audPreRevisar(V.mod).then(x=>{ if(audV===V){ V.pre = x; audVPintar(); } }).catch(()=>{});
     toast('✅ Actualizado · '+cambio+' renglón(es) cambiaron'+(cambio?'<br><small>Lo que ya contaste se quedó; revisa los que salgan sin marcar.</small>':''));
   }catch(e){ V._act = false; alert('Error: '+e.message); }
@@ -10566,7 +10582,7 @@ async function audVEmpezar(){
   const V = audVP; if(!V || !V.pre) return; const mod = V.mod, pre = V.pre, nP = pre.filter(x=>AUD_PRE_IR[x.ic] || AUD_PRE_ROJO.includes(x.ic) || x.t.includes('no cuadran')).length;
   if(nP && !confirm(`Todavía quedan ${nP} cosa(s) sin resolver.\n\nSi cuentas así, te pueden salir faltantes o sobrantes que no son.\n\n¿Empezar de todos modos?`)) return;
   audVP = null; audVPrePintar(); toast('Preparando la auditoría…');
-  try{ const G = await audVGrupos(mod); audV = {mod, G, est:{}, fis:{}, nota:{}, open:null, fecha:new Date().toISOString(), dia:fechaHoyLocal(), arm:[], af:{}, armOn:false, pre};
+  try{ const G = await audVGrupos(mod); audV = {mod, G, est:{}, fis:{}, nota:{}, open:null, fecha:new Date().toISOString(), dia:fechaHoyLocal(), arm:[], af:{}, armOn:false, pre, snap:_audVSnap};
     // v326 (pedido por el usuario): PRIMERO se revisa lo que NO se cuenta (separado, lo de hoy, sobrantes), para
     // apartarlo antes de contar; luego armados; luego lo suelto.
     audVSoloArmEst(audV); const gs = G.findIndex(audVEsSepG); if(gs>=0){ audV.paso = 'sep'; audV.open = gs; audVPintar(); const ov = document.getElementById('aud-v'); if(ov) ov.scrollTop = 0; } else audVArmAbrir(); }catch(e){ alert('Error: '+e.message); }
@@ -10688,6 +10704,40 @@ function audPreHtml(V){
     ${V.pre.map(x=>`<div style="margin-top:7px;font-size:13.5px;line-height:1.35"><b>${x.ic} ${x.t}</b>${x.d?`<div class="hint" style="margin:1px 0 0">${x.d}</div>`:''}</div>`).join('')}
     <div class="hint" style="margin:8px 0 0">Si cuentas sin resolverlo, te puede salir como faltante o sobrante que no es. Puedes cerrar, resolverlo y volver a abrir la auditoría.</div></details>`;
 }
+// v345: retazos con medida en la auditoría.
+const audVQ = k => String(k).replace(/'/g,"\\'"), audVIdk = k => String(k).replace(/[^a-zA-Z0-9]/g,'_');
+function audVRetHtml(r){ const V = audV, L = (V.retMed||{})[r.itemId]||[], e = V.est[r.k], k = audVIdk(r.k), aT = L.reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0);
+  return `<div id="avr_${k}" style="${V._flash===r.k?'box-shadow:0 0 0 4px #f59e0b;':''}padding:8px 10px;margin-top:4px;border-radius:10px;border:1.5px solid ${e?'#16a34a':'#86efac'};background:rgba(22,163,74,.05)">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="font-size:14px">${r.n}</strong>${e?`<span style="font-weight:900;color:#15803d">✅ ${L.length?L.reduce((t,x)=>t+(Number(x.q)||0),0)+' · '+pzpH(aT)+' hoja':'No hay'}</span>`:''}</div>
+    <div class="hint" style="margin:2px 0 4px;font-size:12px">Mide cada retazo que sirve (ancho × alto en cm), también lo apartado para puertas. Arranca la lista de retazos y cuadra el cortado.</div>
+    ${L.map((x,i)=>`<div style="display:flex;align-items:center;gap:6px;padding:2px 0"><span style="flex:1;font-weight:800">♻️ ${fmtNum(x.w)}×${fmtNum(x.h)} × ${x.q}</span><button class="btn small" style="margin:0;background:transparent;color:#dc2626;border:1px solid #fca5a5;box-shadow:none" onclick="audVRetQuitar('${r.itemId}',${i})">Quitar</button></div>`).join('')}
+    <div style="display:flex;gap:5px;align-items:center;margin-top:4px"><input id="avret-w-${k}" type="number" inputmode="decimal" placeholder="ancho" style="flex:1;min-width:0;margin:0"><b>×</b><input id="avret-h-${k}" type="number" inputmode="decimal" placeholder="alto" style="flex:1;min-width:0;margin:0"><b>×</b><input id="avret-q-${k}" type="number" inputmode="numeric" value="1" style="width:46px;min-width:46px;margin:0"><button class="btn small" style="margin:0;padding:0 12px;background:#16a34a" onclick="audVRetAdd('${audVQ(r.k)}')">＋</button></div>
+    ${L.length?'':`<button class="btn small" style="margin:6px 0 0;width:100%;background:${e==='si'?'#16a34a':'transparent'};color:${e==='si'?'#fff':'#15803d'};border:1.5px solid #16a34a;box-shadow:none" onclick="audVRetNo('${audVQ(r.k)}')">${e==='si'?'✅ No hay retazos de este color':'No hay retazos de este color'}</button>`}</div>`; }
+function audVRetAdd(rk){ const V = audV, r = audVRow(rk); if(!V || !r) return; const k = audVIdk(rk), w = Number(($('#avret-w-'+k)||{}).value), h = Number(($('#avret-h-'+k)||{}).value), qq = Math.max(1, Math.round(Number(($('#avret-q-'+k)||{}).value)||1));
+  if(!(w>0 && h>0)) return toast('Escribe ancho y alto del retazo'); if(Math.min(w,h)>122 || Math.max(w,h)>244) return toast('⛔ Una hoja mide 122×244. Revisa la medida.');
+  V.retMed = V.retMed||{}; (V.retMed[r.itemId] = V.retMed[r.itemId]||[]).push({w, h, q:qq}); V.est[rk] = 'si'; audVPintar(); }
+function audVRetQuitar(id, i){ const V = audV; if(!V || !(V.retMed||{})[id]) return; V.retMed[id].splice(i,1); if(!V.retMed[id].length) delete V.est['r_'+id]; audVPintar(); }
+function audVRetNo(rk){ const V = audV; if(!V) return; if(V.est[rk]==='si') delete V.est[rk]; else V.est[rk] = 'si'; audVPintar(); }
+// v345 (pedido por Dirección: la auditoría es el nuevo punto de partida): el retazo queda como se midió y las piezas que la app
+// tenía en negativo quedan en 0 (no estaban: ya salieron por su instalación). Solo mueve el inventario de piezas, no el oficial.
+// v345 (pedido por Dirección: piezas y cortado, una sola cuenta desde la auditoría): por color, lo que vale lo contado
+// (piezas que debe haber + diferencias, retazos medidos y lo apartado para puertas) contra el cortado oficial. Lo que no
+// cuadra sale como un renglón más en «Diferencias por decidir» y al aplicarse deja el cortado igual a las piezas.
+// No es deuda por sí solo (es lo que la app no traía bien: retazo sin anotar, etc.); Dirección decide.
+function audVCuadre(V){ const S = V.snap; if(!S) return []; const out = [], val = {}, colores = new Set();
+  V.G.forEach(g=>g.rows.forEach(r=>{ if(!r.itemId || !esHojaId(r.itemId) || r.lado) return; colores.add(r.itemId);
+    if(r.retMed){ if(V.est[r.k]) val[r.itemId] = (val[r.itemId]||0) + ((V.retMed||{})[r.itemId]||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0)/PZP_A; return; }
+    if(String(r.k).startsWith('p_')){ const dim = String(r.k).slice(2).split('|')[1]; val[r.itemId] = (val[r.itemId]||0) + Number(r.d)*pzValorMedida(dim); } }));
+  colores.forEach(id=>{ if(!V.G.some(g=>g.rows.some(r=>r.retMed && r.itemId===id && V.est[r.k]))) return; // sin retazos contados no se toca
+    let c = 0; try{ c = calcFormulaHasta(id, null).cortado; }catch(e){ return; }
+    const fis = fmtNum(val[id]||0), dif = fmtNum(fis - c); if(Math.abs(dif) < 0.05) return; // lo apartado para puertas se mide como retazo
+    out.push({grupo:'Piezas · '+pzpColor(id), k:'c_'+id, itemId:id, n:'Cortado: cuadre con las piezas y retazos contados', u:'hojas', lado:'cortado', teo:fmtNum(c), fis, dif, cuadre:true}); });
+  return out; }
+function audVAjustePz(V){ const S = V.snap; if(!S) return {}; const retAj = {};
+  V.G.forEach(g=>g.rows.forEach(r=>{ if(!r.retMed || !V.est[r.k]) return; const a = ((V.retMed||{})[r.itemId]||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0);
+    retAj[r.itemId] = Math.round(a - (Number(S.ret[r.itemId])||0)); }));
+  const pendAj = {}; Object.keys(retAj).forEach(id=>{ if(Number((S.pend||{})[id])>0) pendAj[id] = Math.round(Number(S.pend[id])); });
+  return {retAj, negAj:Object.values(S.neg||{}), pendAj}; }
 function audVSet(k, e){ const V = audV; if(V.est[k]===e) delete V.est[k]; else V.est[k] = e; if(e==='no' && V.fis[k]===undefined) V.fis[k] = ''; audVPintar(); }
 function audVSuma(k, d){ const V = audV; const r = audVRow(k); const cur = Number(V.fis[k])||0; V.fis[k] = String(fmtNum(Math.max(0, cur + d))); audVPintar(); }
 function audVAdd(k){ const el = document.getElementById('av-add-'+k.replace(/[^a-zA-Z0-9]/g,'_')); const v = Number(el && el.value); if(!(v>0)) return; audVSuma(k, v); }
@@ -10775,6 +10825,7 @@ function audVPintar(){
   const AQ = V.A || {};
   const fila = r => { const e = V.est[r.k], no = e==='no', f = V.fis[r.k], A = Number(AQ[r.k])||0, S = fmtNum(Math.max(0, Number(r.d) - A)), sobra = A > Number(r.d) + 0.0005,
       dif = no && !r.sep && !r.nota && f!=='' && f!==undefined ? fmtNum(Number(f) + A - Number(r.d)) : null;
+    if(r.retMed) return audVRetHtml(r); // v345
     if(r.soloArm){ const dd = fmtNum(A - Number(r.d)); return `<div style="padding:8px 10px;margin-top:4px;border-radius:10px;border:1.5px dashed #e0742a;background:rgba(224,116,42,.06)">
       <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:700">${r.n}</span><span style="font-weight:900">${fmtNum(r.d)} <span class="hint" style="margin:0">${r.u||''}</span></span></div>
       <div class="hint" style="margin:2px 0 0">🗄️ Se cuenta en <b>Armados</b> (🚪 Puertas y puertitas): llevas <b>${fmtNum(A)}</b>${Math.abs(dd)>0.0005?` · <b style="color:${dd<0?'#dc2626':'#0369a1'}">${dd>0?'+':''}${dd}</b>`:' · ✅ cuadra'}</div></div>`; }
@@ -10862,7 +10913,7 @@ async function audVGuardar(){
   const V = audV; if(!V) return; const tot = V.G.reduce((t,g)=>t+g.rows.length,0), hechos = V.G.reduce((t,g)=>t+g.rows.filter(r=>V.est[r.k]).length,0);
   if(hechos<tot) return audVIrFalta();
   const res = audVResultado(); { const sinN = res.filter(x=>!x.sep && x.fis===null); if(sinN.length) return alert('🔒 En estos renglones con ❌ falta escribir cuánto hay:\n\n'+sinN.slice(0,12).map(x=>'• '+String(x.grupo||'').replace(/^Piezas · /,'')+' · '+x.n).join('\n')); }
-  const difs = res.filter(x=>x.sep || Math.abs(x.dif)>0.0005);
+  const difs = res.filter(x=>x.sep || Math.abs(x.dif)>0.0005).concat(audVCuadre(V));
   // v341: las piezas sin explicar no se cuentan arriba (la app no las pone en la lista); van en su propia sección del reporte.
   let sx = []; try{ const Dm = await pzpLeer(V.mod), A = pzSxAntes(Dm);
     // las ya decididas solo salen en la primera auditoría después de decidirlas
@@ -10875,7 +10926,7 @@ async function audVGuardar(){
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), id = 'audv_'+V.mod+'_'+ahora.replace(/[^0-9]/g,'').slice(0,14);
   try{ const AQ = V.A || {}; V.G.forEach(g=>g.rows.forEach(r=>{ if(AQ[r.k]) r.aq = AQ[r.k]; else delete r.aq; }));
   const arm = (V.arm||[]).map(a=>Object.assign({}, a, {descripcion:pzpArmTxt(a)}));
-  await db.collection('piezasPrueba').doc(id).set({tipo:'audVerif', modulo:V.mod, fecha:ahora, por:quien, total:tot, grupos:V.G, est:V.est, difs:difs, resol:{}, arm, sx});
+  await db.collection('piezasPrueba').doc(id).set({tipo:'audVerif', modulo:V.mod, fecha:ahora, por:quien, total:tot, grupos:V.G, est:V.est, difs:difs, resol:{}, arm, sx, retMed:V.retMed||{}, tomado:V.tomado||V.fecha||ahora, ...audVAjustePz(V)});
     try{ localStorage.removeItem(audVKey(V.mod)); }catch(e){} audV = null; audVPintar(); _hdDifs.t = 0; renderHome();
     setTimeout(()=>alert(difs.length ? `✅ Auditoría guardada\n\nÚltimo paso: APLICARLA.\n\n1. Aquí en el Inicio del módulo baja a «💰 Diferencias por decidir» (${difs.length}).\n2. Si alguna la quieres distinta (merma sin cobrar o recontar), decídela primero con sus botones.\n3. Toca «⚡ Aplicar toda la auditoría»: faltantes = deuda del coordinador, sobrantes = se suman.\n\nEl PDF está en 📂 Actas firmadas → 🔍 Auditoría.` : '✅ Auditoría guardada\n\nNo hubo diferencias: todo cuadró. El PDF está en 📂 Actas firmadas → 🔍 Auditoría.'), 300); }
   catch(e){ alert('Error: '+e.message); }
@@ -11804,16 +11855,28 @@ async function confirmarGar(){
     // v306: qué piezas lleva (solo si TODO es pieza de lista, mueble armado o herraje; puertas y piezas a medida se
     // siguen decidiendo en la hoja de corte).
     let pzG = null;
-    try{ if(garLineas.length && garLineas.every(l=>['pieza','armado','item'].includes(l.tipo))){
+    // v345 (pedido por Dirección): cada renglón con sus piezas. Antes, si la garantía llevaba una puerta o una pieza a la medida,
+    // TODA salía del retazo (aunque llevara una cajonera). Ahora las piezas de lista, los armados y los zóclos de las puertas bajan
+    // como piezas, y solo lo que es a la medida sale de lo apartado para puertas o del retazo (`porCortarQ`).
+    const garMixta = garLineas.some(l=>l.tipo==='puertas' || l.tipo==='medida');
+    try{ if(garLineas.length && garLineas.every(l=>['pieza','armado','item','puertas','medida'].includes(l.tipo))){
       const arms = garLineas.filter(l=>l.tipo==='armado').map(l=>({tipo:l.armTipo, variante:l.armVar, color:l.color, colorCuadro:l.colorCuadro, colorFrente:l.colorFrente, ext:l.ext, cantidad:Number(l.cantidad)||0}));
       const R = pzpPiezasDeArmados(arms);
       if(!R.falta.length){ pzG = R.out;
         garLineas.filter(l=>l.tipo==='pieza').forEach(l=>{ const P = PIEZAS_AUDIT.find(x=>x.key===l.pieza); if(!P) return; const it = P.tipo==='mdf' ? null : itemByName('Melamina '+l.color);
           let id = it && it.id; if(P.tipo==='mdf'){ try{ id = ((piezasAConsumo([{nombre:P.nombre, cantidad:Number(l.cantidad)||0, dim:P.dim, colorDestino:'—', estado:'ok'}], '—')||[]).find(r=>esHojaId(r.itemId))||{}).itemId; }catch(e){} }
-          if(!id){ pzG = null; return; } if(!pzG) return; (pzG[id] = pzG[id]||[]); const r = pzG[id].find(x=>x.k===P.key); if(r) r.q += Number(l.cantidad)||0; else pzG[id].push({k:P.key, q:Number(l.cantidad)||0}); }); } } }catch(e){ pzG = null; }
+          if(!id){ pzG = null; return; } if(!pzG) return; (pzG[id] = pzG[id]||[]); const r = pzG[id].find(x=>x.k===P.key); if(r) r.q += Number(l.cantidad)||0; else pzG[id].push({k:P.key, q:Number(l.cantidad)||0}); });
+        // v345: los zóclos de las puertas completas son piezas de stock.
+        if(pzG) garLineas.filter(l=>l.tipo==='puertas' && l.pModo==='completas').forEach(l=>{ if(!pzG) return; let r = null; try{ r = calcularPuerta(l.pTipo, Number(l.pAlto), Number(l.pAncho), false); }catch(e){}
+          const n = (Number(l.cantidad)||0) * ((r && r.zoclos)||0), it = itemByName('Melamina '+l.color); if(!(n>0)) return; if(!it){ pzG = null; return; }
+          const L = (pzG[it.id] = pzG[it.id]||[]), x = L.find(z=>z.k==='zoclo'); if(x) x.q += n; else L.push({k:'zoclo', q:n}); }); } } }catch(e){ pzG = null; }
+    // v345: lo que vale la parte a la medida de cada color = lo que se descuenta menos lo que valen sus piezas de lista.
+    const garPorCortar = id => { if(!garMixta || !pzG) return 0; const c = garPreview.consumo.find(x=>x.itemId===id); if(!c) return 0;
+      const tp = String(id).startsWith('mdf_') ? 'mdf' : 'mel', v = (pzG[id]||[]).reduce((t,r)=>{ const P = PIEZAS_AUDIT.find(z=>z.key===r.k && z.tipo===tp); return t + (P ? r.q*pzValorMedida(P.dim) : 0); }, 0);
+      const q = Math.round((Number(c.cantidad) - v)*1000)/1000; return q > 0.005 ? q : 0; };
     for(const c of garPreview.consumo){
       const it = CATALOGO.find(i=>i.id===c.itemId);
-      await db.collection('movimientos').doc(cryptoId()).set(Object.assign({modulo:mod,itemId:c.itemId,itemNombre:it.nombre,tipo:'garantia',cantidad:c.cantidad,nota,fecha:new Date().toISOString(),estado,loteId:logId,creadoPor}, (pzG && esHojaId(c.itemId)) ? {piezasPz:pzG[c.itemId]||[]} : {}));
+      await db.collection('movimientos').doc(cryptoId()).set(Object.assign({modulo:mod,itemId:c.itemId,itemNombre:it.nombre,tipo:'garantia',cantidad:c.cantidad,nota,fecha:new Date().toISOString(),estado,loteId:logId,creadoPor}, (pzG && esHojaId(c.itemId)) ? Object.assign({piezasPz:pzG[c.itemId]||[]}, garPorCortar(c.itemId) ? {porCortarQ:garPorCortar(c.itemId)} : {}) : {}));
     }
     for(const x of (garPreview.sobrantes||[])){
       const it = CATALOGO.find(i=>i.id===x.itemId);
@@ -18930,7 +18993,7 @@ function pzpArmTxt(a){ try{ return describirArmado(a).replace(/ · corredera (no
 // Movimientos oficiales que mueven material CORTADO y que la prueba necesita en piezas (signo: +1 entra, -1 sale).
 function pzpEsOtro(m){
   if(!esHojaId(m.itemId) || !cuentaEnInventario(m)) return 0;
-  if(m.motivo==='ajusteValuacion') return 0; // v339: solo cambia lo que valen las mismas piezas; no entra ni sale ninguna
+  if(m.motivo==='ajusteValuacion' || m.motivo==='audCortado') return 0; // v345: el cuadre de la auditoría ya está en las piezas contadas // v339: solo cambia lo que valen las mismas piezas; no entra ni sale ninguna
   if(m.motivo==='hojaCorteDesperdicio' || m.motivo==='hojaCorteRetBasura' || m.motivo==='hojaCorteAjuste') return 0; // v273: el inventario de piezas ya resta ese desperdicio por su cuenta
   if(m.tipo==='garantia' || m.tipo==='sobrante') return -1;
   if(m.tipo==='devolucion') return 1;
@@ -18957,7 +19020,7 @@ async function pzpLeer(mod){
   const d = s => s.docs.map(x=>Object.assign({id:x.id}, x.data()));
   const pp = d(sP);
   return {mod, auds:d(sA), movs:d(sM), logs:d(sL), cfg:pp.find(x=>x.id==='cfg_'+mod)||null, dias:pp.filter(x=>x.tipo==='dia'), chks:pp.filter(x=>x.tipo==='chk'), reclas:pp.filter(x=>x.tipo==='reclas' && !x.anulado), cierres:d(sC),
-    antes:pp.find(x=>x.tipo==='pzAntes')||null, decs:pp.filter(x=>x.tipo==='pzDecide' && !x.anulado), actas:pp.filter(x=>x.tipo==='actaRegreso')};
+    antes:pp.find(x=>x.tipo==='pzAntes')||null, audv:pp.filter(x=>x.tipo==='audVerif' && x.retAj), decs:pp.filter(x=>x.tipo==='pzDecide' && !x.anulado), actas:pp.filter(x=>x.tipo==='actaRegreso')};
 }
 async function pzpCargar(mod){ pzpD = await pzpLeer(mod); return pzpD; }
 function pzpAudsBase(D){ return D.auds.filter(a=>(a.piezasContadas&&a.piezasContadas.length) || (a.armadosContados&&a.armadosContados.length)).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')); }
@@ -19034,6 +19097,7 @@ function pzpCalcular(D, hasta, borrador){
   const dIni = c => base.cierreConteo ? c.fecha > d0 : c.fecha >= d0;
   D.dias.forEach(c=>{ if(dIni(c) && (!hasta || c.fecha <= hasta)){ capt[c.fecha] = c; dias.add(c.fecha); } });
   const recl = (D.reclas||[]).filter(r=>dIni(r) && (!hasta || r.fecha <= hasta)); recl.forEach(r=>dias.add(r.fecha));
+  (D.audv||[]).forEach(a=>{ const d = diaLocal(a.tomado||a.fecha); if((a.tomado||a.fecha) > t0 && (!hasta || d <= hasta)) dias.add(d); }); // v345
   // v341: piezas sin explicar de ANTES que el coordinador ya contestó: dejan de estar en negativo el día de corte.
   const antesSx = (D.antes && D.antes.hasta && Array.isArray(D.antes.items) && dIni({fecha:D.antes.hasta}) && (!hasta || D.antes.hasta <= hasta)) ? D.antes : null; if(antesSx) dias.add(antesSx.hasta);
   if(borrador && borrador.fecha && dIni(borrador) && (!hasta || borrador.fecha <= hasta)){ capt[borrador.fecha] = borrador; dias.add(borrador.fecha); }
@@ -19134,7 +19198,9 @@ function pzpCalcular(D, hasta, borrador){
     info.otros.forEach(m=>{
       const s = pzpEsOtro(m), q = pzpOtroQ(m), o = (c && (c.otros||{})[m.id]) || pzpOtroAuto(D, m);
       if(!o){ addA(sinCap, m.itemId, s*q*PZP_A); return; }
-      if(o.modo==='puertaSob'){ let a = q*PZP_A; const dp = Math.min(a, Math.max(0, pend[m.itemId]||0)); if(dp>0){ pend[m.itemId] -= dp; a -= dp; pInfo(m.itemId).us.push({dia, a:dp, of:dp, calle:'Puerta (salida)'}); } if(a>0) addA(ret, m.itemId, -a); return; }
+      const sacaSob = qq => { let a = qq*PZP_A; const dp = Math.min(a, Math.max(0, pend[m.itemId]||0)); if(dp>0){ pend[m.itemId] -= dp; a -= dp; pInfo(m.itemId).us.push({dia, a:dp, of:dp, calle:'Puerta (salida)'}); } if(a>0) addA(ret, m.itemId, -a); };
+      if(o.modo==='puertaSob'){ sacaSob(q); return; }
+      if(s<0 && Number(o.sobQ)>0) sacaSob(Math.min(q, Number(o.sobQ))); // v345: garantía con piezas y algo a la medida
       if(o.extraRet) addA(ret, m.itemId, s*o.extraRet); // v250: piezas a la medida (puertas) que regresaron o se apartaron
       let aBase = 0;
       if(o.modo==='retazo'){ addA(ret, m.itemId, s*q*PZP_A); aBase = q*PZP_A; }
@@ -19154,7 +19220,11 @@ function pzpCalcular(D, hasta, borrador){
     recl.filter(r=>r.fecha===dia).forEach(r=>{ const De = PIEZAS_AUDIT.find(x=>x.key===r.de), A = PIEZAS_AUDIT.find(x=>x.key===r.a), q = Number(r.q)||0;
       if(!De || !A || !(q>0) || !r.itemId) return; add(r.itemId, De.dim, -q, De.nombre, 'correccion'); add(r.itemId, A.dim, q, A.nombre, 'correccion'); });
     // v341: lo que el coordinador contestó «No sé» (o de antes) deja la pieza en cero, no en negativo; Dirección decide si se cobra.
-    if(c && Array.isArray(c.sinExplicar)) c.sinExplicar.forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
+    // v345: auditoría con retazos medidos: el retazo queda como se contó y lo que estaba en negativo, en 0.
+    (D.audv||[]).filter(a=>diaLocal(a.tomado||a.fecha)===dia && (a.tomado||a.fecha) > t0).forEach(a=>{ Object.keys(a.retAj||{}).forEach(id=>addA(ret, id, Number(a.retAj[id])||0));
+      Object.keys(a.pendAj||{}).forEach(id=>{ pend[id] = Math.max(0, (pend[id]||0) - (Number(a.pendAj[id])||0)); if(pend[id] <= 0.005*PZP_A){ pend[id] = 0; delete pendInfo[id]; } }); // lo apartado se midió como retazo
+      (a.negAj||[]).forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'auditoria'); }); });
+    if(c && Array.isArray(c.sinExplicar)) c.sinExplicar.forEach(e=>{ const q = Number(e.q)||0; if(Number(e.medA)>0 && e.itemId){ addA(ret, e.itemId, Number(e.medA)); return; } if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
     if(antesSx && antesSx.hasta===dia) antesSx.items.forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
     if(!c && (Object.keys(cutH).length || info.otros.some(m=>!pzpOtroAuto(D, m)))) avisos.push({dia, falta:true, t:'Falta capturar la hoja de corte de este día.'});
     porDia[dia] = info;
@@ -19440,7 +19510,11 @@ function hcColorHtml(id){
       ${cc.sobroRet==='si' ? `${(cc.retazos||[]).map((r,i)=>`<div style="display:flex;align-items:center;gap:6px;padding:4px 0"><span style="flex:1;font-weight:800">♻️ ${fmtNum(r.w)}×${fmtNum(r.h)} × ${r.q}</span><button onclick="hcRetQuitar('${id}',${i})" style="all:unset;cursor:pointer;color:#b91c1c;font-weight:800">Quitar</button></div>`).join('')}
       <div style="display:flex;gap:6px;align-items:center;margin-top:4px"><input id="hcr-w" type="number" inputmode="decimal" placeholder="ancho" style="flex:1;min-width:0;margin:0"><b>×</b><input id="hcr-h" type="number" inputmode="decimal" placeholder="alto" style="flex:1;min-width:0;margin:0"><input id="hcr-q" type="number" inputmode="numeric" placeholder="cuántos" style="width:70px;margin:0"><button class="btn small" style="margin:0;background:#16a34a" onclick="hcRetAgregar('${id}')">+</button></div>` : ''}
       ${H>0&&resto>-1&&cc.sobroRet?(()=>{ const rW = Math.max(0, H*PZP_A - hcEquivA(id, cc, H)), aR = Math.min(rW, (cc.retazos||[]).reduce((t,x)=>t+x.w*x.h*x.q,0)); const d = rW-aR;
-        return `<div style="margin-top:8px;font-size:13px;line-height:1.45">${aR>0?`♻️ Retazo: <b>${pzpH(aR)}</b> hojas`:''}${d/(H*PZP_A)>0.10?`${aR>0?'<br>':''}<span style="color:#b45309;font-weight:800">⚠️ Revisa que no falten piezas o retazo por anotar.</span>`:''}</div>`; })():''}
+        // v345 (A3): si se tira mucho (más de 12 % y más de 0.75 hoja) hay que anotar el retazo o decir por qué se tiró.
+        const grande = d > HC_TIRO_H*PZP_A && d/(H*PZP_A) > HC_TIRO_PCT; cc._tiro = grande ? d : 0;
+        return `<div style="margin-top:8px;font-size:13px;line-height:1.45">${aR>0?`♻️ Retazo: <b>${pzpH(aR)}</b> hojas`:''}${d/(H*PZP_A)>0.10 && !grande?`${aR>0?'<br>':''}<span style="color:#b45309;font-weight:800">⚠️ Revisa que no falten piezas o retazo por anotar.</span>`:''}</div>
+          ${grande?`<div style="margin-top:6px;padding:10px;border-radius:12px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d"><b>⚠️ Se tiró ${pzpH(d)} hoja(s) (${Math.round(d/(H*PZP_A)*100)} %). Es mucho.</b><br>Anota el retazo que sobró (arriba, «Sí») o escribe por qué se tiró:
+            <input placeholder="¿Por qué se tiró? (obligatorio)" value="${herrEsc(cc.porqueTiro||'')}" onchange="hcSet('${id}','porqueTiro',this.value)" style="margin:6px 0 0"></div>`:''}`; })():''}
       ${!cc.sobroRet?'<div style="font-size:12.5px;color:#b45309;font-weight:700;margin-top:4px">Contesta No o Sí, como en el papel.</div>':''}</div>`;
 }
 // v290 (pedido por el usuario): lo apartado en «Hojas para PUERTAS» que no se usó. Al instalar las puertas, la hoja
@@ -19531,7 +19605,7 @@ function hcHoja2Html(){
   let h = `<div class="card">${titulo('PIEZAS SACADAS DE UN RETAZO')}<p class="hint" style="margin:4px 0 0">Solo retazo del taller que ya estaba (no hoja nueva, no sobrantes).</p>${difRetSobHtml('ret')}
     ${(hcCap.retFilas||[]).map((r,i)=>`<div class="movitem" style="padding-left:10px;box-shadow:inset 4px 0 0 #16a34a"><span style="min-width:0"><b>${pzpColor(r.itemId)} · retazo ${fmtNum(r.w)}×${fmtNum(r.h)}</b><span class="hint" style="display:block;margin:2px 0 0">Salió: ${salioTxt(r.salio)||'—'} · quedó: ${r.resto==='basura'?'🗑️ basura':'♻️ se guardó'}</span></span><button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="hcQuitar('retFilas',${i})">Quitar</button></div>`).join('')}
     ${hcRF ? `<div style="border:2px solid #16a34a;border-radius:12px;padding:10px;margin-top:8px"><label class="hint">Color</label><select style="margin-top:2px" onchange="hcRF.itemId=this.value;hcRF.salio=[];hcRender()">${optsColor(hcRF.itemId)}</select>
-        <label class="hint" style="display:block;margin-top:6px">Retazo (medida en cm)</label><div style="display:flex;gap:6px;align-items:center"><input type="number" inputmode="decimal" placeholder="ancho" value="${hcRF.w||''}" oninput="hcRF.w=this.value" style="flex:1;min-width:0;margin:0"><b>×</b><input type="number" inputmode="decimal" placeholder="alto" value="${hcRF.h||''}" oninput="hcRF.h=this.value" style="flex:1;min-width:0;margin:0"></div>
+        <label class="hint" style="display:block;margin-top:6px">Retazo (medida en cm)</label><div style="display:flex;gap:6px;align-items:center"><input type="number" inputmode="decimal" placeholder="ancho" value="${hcRF.w||''}" oninput="hcRF.w=this.value" style="flex:1;min-width:0;margin:0"><b>×</b><input type="number" inputmode="decimal" placeholder="alto" value="${hcRF.h||''}" oninput="hcRF.h=this.value" style="flex:1;min-width:0;margin:0"></div>${hcRetChips()}
         <label class="hint" style="display:block;margin-top:6px">Qué salió</label>${salioEditor(hcRF,'rf')}
         <label class="hint" style="display:block;margin-top:6px">Lo que quedó del retazo</label><div style="display:flex;gap:6px">${[['retazo','♻️ Se guardó'],['basura','🗑️ Basura']].map(([k,t])=>`<button class="btn small" style="flex:1;margin:0;${hcRF.resto===k?'':'background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none'}" onclick="hcRF.resto='${k}';hcRender()">${t}</button>`).join('')}</div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="btn" style="flex:1;margin:0;background:#16a34a" onclick="hcRFGuardar()">Agregar renglón</button><button class="btn small" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none" onclick="hcRF=null;hcRender()">Cancelar</button></div></div>`
@@ -19556,6 +19630,29 @@ function hcHoja2Html(){
         <div style="display:flex;gap:6px;margin-top:8px"><button class="btn" style="flex:1;margin:0;background:#dc2626" onclick="hcMRGuardar()">Agregar renglón</button><button class="btn small" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none" onclick="hcMR=null;hcRender()">Cancelar</button></div></div>`
       : `<div class="add" style="margin-top:8px;cursor:pointer" onclick="hcMR={itemId:'${(itemByName('Melamina Blanco')||{}).id}', k:'pared', q:'1', nota:'', dest:'tiro', salio:[]};hcRender()">➕ Agregar renglón</div>`}</div>`;
   return h;
+}
+// v345 (A3, pedido por Chino y Dirección): retazos anotados con medida, para escoger el que se usó en vez de escribirlo.
+// Entran: lo que sobró del corte (♻️ Sí, con medida) y lo que sobró de las hojas para puertas (♻️ Se guardó).
+// Salen: cada renglón «Piezas sacadas de un retazo» con esa medida (el más viejo primero) y «tirar retazo».
+const HC_TIRO_PCT = 0.12, HC_TIRO_H = 0.75;
+function pzpRetLista(D, antesDe){
+  const L = {}, norm = (w,h) => pzpNorm(fmtNum(w)+'×'+fmtNum(h)), push = (id, w, h, q, dia, o) => { for(let i=0;i<(Number(q)||0);i++) (L[id] = L[id]||[]).push({w:Number(w), h:Number(h), dia, o}); };
+  const au = (D && D.audv || []).filter(a=>a.retMed && (!antesDe || diaLocal(a.tomado||a.fecha) < antesDe)).sort((a,b)=>String(a.tomado||a.fecha).localeCompare(String(b.tomado||b.fecha))).pop(), dA = au ? diaLocal(au.tomado||au.fecha) : '';
+  if(au) Object.keys(au.retMed).forEach(id=>(au.retMed[id]||[]).forEach(r=>push(id, r.w, r.h, r.q, dA, 'auditoría')));
+  (D && D.dias || []).filter(c=>c.fecha && (!antesDe || c.fecha < antesDe) && (!dA || c.fecha >= dA)).sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(c=>{
+    (c.retFilas||[]).forEach(rf=>{ const a = L[rf.itemId]||[], i = a.findIndex(x=>norm(x.w,x.h)===norm(rf.w,rf.h)); if(i>=0) a.splice(i,1); });
+    (c.retTirar||[]).forEach(id=>{ L[id] = []; });
+    Object.keys(c.corte||{}).forEach(id=>{ const cc = c.corte[id]||{}; if(cc.sobroRet==='si') (cc.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'corte')); });
+    Object.keys(c.puertasSobra||{}).forEach(id=>{ const ps = c.puertasSobra[id]||{}; if(ps.dest==='retazo') (ps.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'puertas')); });
+  });
+  return L;
+}
+function hcRetChips(){
+  if(!hcRF || !pzpD || pzpD.mod!==modulo()) return '';
+  const a = (pzpRetLista(pzpD, hcFecha)[hcRF.itemId]||[]).slice().reverse(); if(!a.length) return '<div class="hint" style="margin:4px 0 0;font-size:12px">No hay retazos anotados de este color. Escribe la medida.</div>';
+  const g = {}; a.forEach(x=>{ const k = fmtNum(x.w)+'×'+fmtNum(x.h)+'|'+x.dia; g[k] = g[k] ? Object.assign(g[k], {n:g[k].n+1}) : Object.assign({}, x, {n:1}); });
+  return `<div class="hint" style="margin:6px 0 2px;font-size:12.5px;font-weight:700">♻️ Retazos anotados: toca el que usaron</div><div style="display:flex;flex-wrap:wrap;gap:6px">${Object.values(g).slice(0,12).map(x=>{ const on = Number(hcRF.w)===x.w && Number(hcRF.h)===x.h;
+    return `<button type="button" class="btn small" style="margin:0;${on?'background:#16a34a':'background:#fff;color:#1f2937;border:1.5px solid #86efac;box-shadow:none'}" onclick="hcRF.w=${x.w};hcRF.h=${x.h};hcRender()">${fmtNum(x.w)}×${fmtNum(x.h)} · ${pzpFmtDia(x.dia)}${x.n>1?' ('+x.n+')':''}${x.o==='puertas'?' · de puertas':''}</button>`; }).join('')}</div>`;
 }
 function hcObjDe(pre){ return pre==='rf' ? hcRF : pre==='rc' ? hcRC : hcMR; }
 function hcSalioAdd(pre){ const o = hcObjDe(pre); if(!o) return; const k = (document.getElementById(pre+'-k')||{}).value, q = Math.round(Number((document.getElementById(pre+'-q')||{}).value)||0); if(!k || !(q>0)) return alert('Elige la pieza y cuántas.'); o.salio = o.salio||[]; const r = o.salio.find(x=>x.k===k); if(r) r.q += q; else o.salio.push({k, q}); hcRender(); }
@@ -19744,6 +19841,10 @@ async function hcGuardar(){
   const corte = {}; Object.keys(c.corte||{}).forEach(id=>{ const x = c.corte[id]; const piezas = (x.piezas||[]).filter(r=>r.q>0), otras = (x.otras||[]).filter(r=>r.q>0);
     if(!piezas.length && !otras.length && !(Number(x.hojasPapel)>0) && !(Number(x.puertasOtroDia)>0)) return;
     corte[id] = {piezas, otras, hojasPapel:Number(x.hojasPapel)||0, puertasOtroDia:Number(x.puertasOtroDia)||0, puertasDir:x.puertasDir||'', sobrante:(x.retazos||[]).length?'retazo':'desperdicio', sobroRet:x.sobroRet||'', retazos:x.sobroRet==='si'?(x.retazos||[]).filter(r=>r.w>0&&r.h>0&&r.q>0):[]}; });
+  // v345 (A3): lo que se tiró de más necesita su porqué.
+  Object.keys(corte).forEach(id=>{ const t = String((c.corte[id]||{}).porqueTiro||'').trim(); if(t) corte[id].porqueTiro = t; });
+  const tiroSin = Object.keys(corte).filter(id=>Number((c.corte[id]||{})._tiro)>0 && !corte[id].porqueTiro);
+  if(tiroSin.length) return alert('Se tiró mucho en: '+tiroSin.map(pzpColor).join(', ')+'.\n\nAnota el retazo que sobró o escribe por qué se tiró.');
   const sinResp = Object.keys(corte).filter(id=>!corte[id].sobroRet || (corte[id].sobroRet==='si' && !corte[id].retazos.length));
   if(sinResp.length) return alert('Falta contestar «¿Sobró retazo útil?» en: '+sinResp.map(pzpColor).join(', ')+'\n\nPon No, o Sí con su medida.');
   // v290: lo que sobró de las hojas para puertas
@@ -19802,6 +19903,15 @@ function pzSxNuevas(D, f, doc){
   const a = pzSxFalta(R1), b = pzSxFalta(R0), cortes = ((R1.porDia||{})[f]||{}).cortes || {}, out = [];
   Object.keys(a).forEach(k=>{ const q = a[k] - (b[k]||0); if(!(q>0)) return; const N = R1.N[k], ls = pzSxInstsDe(R1, k, [f]);
     out.push({k, itemId:N.itemId, dim:N.dim, n:N.n, pk:pzpKeyDeDim(N.itemId, N.dim), q, calles:pzSxCalles(ls), logIds:ls.map(l=>l.id).slice(0,4), H:Number(cortes[N.itemId])||0, retA:Math.max(0, (R1.ret||{})[N.itemId]||0)}); });
+  // v345 (A2, pedido por Dirección): puertas, fijos, marcos y garantías a la medida que usaron retazo que NO estaba anotado
+  // (el retazo quedó en negativo ese día). Antes se quedaba así sin preguntar; ahora se pregunta de dónde salió.
+  const rN = R => { const o = {}; Object.keys(R.ret||{}).forEach(id=>{ if((R.ret[id]||0) < 0) o[id] = -R.ret[id]; }); return o; };
+  const ra = rN(R1), rb = rN(R0), dd = (R1.porDia||{})[f]||{};
+  Object.keys(ra).forEach(id=>{ const a = ra[id] - (rb[id]||0); if(!(a > PZP_A*0.02)) return;
+    const ls = (dd.insts||[]).filter(l=>(pzpInstPiezas(l)||[]).some(p=>p.itemId===id && PZP_A_LA_MEDIDA.includes(p.n)));
+    const gar = (dd.otros||[]).some(m=>m.itemId===id && m.tipo==='garantia');
+    out.push({k:'ret|'+id, itemId:id, dim:'122×244', n:'A la medida (puertas, fijos, marcos)', medida:true, medA:Math.round(a), q:Math.round(a/PZP_A*100)/100,
+      calles:pzSxCalles(ls).concat(gar?['Garantía']:[]), logIds:ls.map(l=>l.id).slice(0,4), H:Number(cortes[id])||0, retA:0}); });
   return out.sort(pzSxOrden);
 }
 // Último día con hoja de corte guardada SIN la pregunta (antes de esta versión). Las piezas que faltaban hasta ese día
@@ -19830,7 +19940,7 @@ function pzSxPend(D){
   if(D.antes) (D.antes.items||[]).forEach(e=>{ const ref = 'a|'+D.antes.hasta+'|'+e.k; out.push(Object.assign({}, e, {ref, dia:D.antes.hasta, origen:'antes', dec:dec[ref]||null, decEn:decEn[ref]||null})); });
   return out;
 }
-const PZSX_RESP = {corte:'✂️ Se cortaron y no se anotaron', retazo:'♻️ De un retazo', nose:'❓ No sé'};
+const PZSX_RESP = {corte:'✂️ Se cortaron y no se anotaron', retazo:'♻️ De un retazo', nose:'❓ No sé', retSinAnotar:'♻️ De un retazo que no se anotó', otra:'🔁 De otra pieza'};
 
 // ---- Al guardar la hoja de corte ----
 // Devuelve true si se puede guardar (y deja en doc las respuestas); false si abrió el panel para preguntar.
@@ -19852,8 +19962,10 @@ function pzSxPreparar(mod, f, doc){
       if(p.pk){ cc.piezas = (cc.piezas||[]).map(x=>Object.assign({}, x)); const row = cc.piezas.find(x=>x.k===p.pk); if(row) row.q = (Number(row.q)||0) + p.q; else cc.piezas.push({k:p.pk, q:p.q}); }
       else { const dd = pzpDims(p.dim)||[0,0]; cc.otras = (cc.otras||[]).concat([{n:p.n, w:dd[0], h:dd[1], q:p.q}]); }
       cc.sxAnotadas = (cc.sxAnotadas||[]).concat([{k:p.k, q:p.q, en:ahora}]); }
-    else if(r==='retazo'){ doc.retazo = Object.assign({}, doc.retazo||{}); doc.retazo[p.itemId] = (doc.retazo[p.itemId]||[]).concat([{k:p.pk, q:p.q, sx:true}]); }
-    else queda.push({k:p.k, itemId:p.itemId, pk:p.pk||null, dim:p.dim, n:p.n, q:p.q, calles:p.calles||[], logIds:p.logIds||[], resp:'nose', por:quien, en:ahora}); });
+    else if(r==='otra'){ const o = S.otra[p.k]; // v345: salió de otra pieza (se corta esa pieza; lo que sobra queda de retazo)
+      doc.recortes = (doc.recortes||[]).concat([{itemId:p.itemId, k:o.pk, q:o.q, resto:'retazo', salio:(!p.medida && p.pk) ? [{k:p.pk, q:p.q}] : [], sx:true}]); }
+    else if(r==='retazo' && !p.medida){ doc.retazo = Object.assign({}, doc.retazo||{}); doc.retazo[p.itemId] = (doc.retazo[p.itemId]||[]).concat([{k:p.pk, q:p.q, sx:true}]); }
+    else queda.push(Object.assign({k:p.k, itemId:p.itemId, pk:p.pk||null, dim:p.dim, n:p.n, q:p.q, calles:p.calles||[], logIds:p.logIds||[], resp:p.medida && r==='retazo' ? 'retSinAnotar' : 'nose', por:quien, en:ahora}, p.medida ? {medA:p.medA} : {})); });
   doc.sinExplicar = queda; doc.sxV = true; if(S && S.nota) doc.sxNota = S.nota;
   const nN = queda.filter(e=>!prev.some(x=>x.en===e.en && x.k===e.k)).reduce((t,e)=>t+(Number(e.q)||0),0);
   hcSxAviso = nN ? {f, n:nN} : null; hcSx = null;
@@ -19878,8 +19990,17 @@ function pzSxRet(i){ const S = hcSx, x = S.filas[i];
   return x.q*pzpArea(x.dim) + u <= x.retA + 1 ? {ok:true} : {ok:false, t:'Tu retazo anotado de '+pzpColor(x.itemId)+' no alcanza ('+pzpH(x.retA)+' hoja)'}; }
 function pzSxResp(i, r){ const S = hcSx; if(!S) return; const x = S.filas[i]; if(!x) return;
   if(r==='corte'){ const c = pzSxLibre(i); if(!c.ok) return toast('⛔ '+c.t); }
-  if(r==='retazo'){ const c = pzSxRet(i); if(!c.ok) return toast('⛔ '+c.t); }
+  if(r==='retazo' && !x.medida){ const c = pzSxRet(i); if(!c.ok) return toast('⛔ '+c.t); }
+  if(r==='otra'){ if(!x.medida && !x.pk) return toast('⛔ Esta pieza no se puede anotar así'); S.otra = S.otra||{}; if(!S.otra[x.k]) S.otra[x.k] = {pk:'', q:1}; }
   S.resp[x.k] = r; pzSxPintar(); }
+// v345: «🔁 De otra pieza»: qué pieza se cortó para sacarla (debe alcanzar; lo que sobra queda de retazo).
+function pzSxOtraOps(x){ const tp = String(x.itemId).startsWith('mdf_') ? 'mdf' : 'mel', need = x.medida ? x.medA : x.q*pzpArea(x.dim);
+  return PIEZAS_AUDIT.filter(P=>P.tipo===tp && P.key!==x.pk && pzpArea(P.dim) > 0).map(P=>({P, n:Math.max(1, Math.ceil((need-1)/pzpArea(P.dim)))})).sort((a,b)=>pzpArea(b.P.dim)-pzpArea(a.P.dim)); }
+function pzSxOtraOk(x){ const o = (hcSx.otra||{})[x.k]; if(!o || !o.pk) return false; const P = PIEZAS_AUDIT.find(z=>z.key===o.pk); const need = x.medida ? x.medA : x.q*pzpArea(x.dim); return !!P && o.q*pzpArea(P.dim) >= need - 1; }
+function pzSxOtraSet(i, pk, d){ const S = hcSx, x = S.filas[i]; S.otra = S.otra||{}; const o = S.otra[x.k] = S.otra[x.k]||{pk:'', q:1};
+  if(pk){ o.pk = pk; const op = pzSxOtraOps(x).find(z=>z.P.key===pk); o.q = op ? op.n : 1; } else if(pk==='' && !d) o.pk = ''; if(d) o.q = Math.max(1, (Number(o.q)||1) + d); pzSxPintar(); }
+function pzSxBtnN(ops, sel){ return ops.map(o=>{ const on = sel===o.r;
+  return `<button type="button" onclick="${o.js}" style="all:unset;box-sizing:border-box;cursor:pointer;text-align:center;border-radius:12px;padding:8px 4px;font-weight:900;font-size:13px;line-height:1.25;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid ${on?o.c:(o.dis?'#e2e8f0':'#cbd5e1')};background:${on?o.c:'#fff'};color:${on?'#fff':(o.dis?'#94a3b8':'#1f2937')}">${o.t}</button>`; }).join(''); }
 function pzSxBtn3(js3, sel, dis, antes){ return ['corte','retazo','nose'].map((r,j)=>{ const on = sel===r, d = dis[j], c = ['#2563eb','#16a34a','#64748b'][j];
   const t = [antes?'<span>✂️ Se cortaron</span><span style="font-size:11.5px;font-weight:700">y no se anotaron</span>':'<span>✂️ Se cortaron</span><span style="font-size:11.5px;font-weight:700">(anotarlas)</span>','<span>♻️ De un</span><span>retazo</span>','<span>❓ No sé</span>'][j];
   return `<button type="button" onclick="${js3[j]}" style="all:unset;box-sizing:border-box;cursor:pointer;text-align:center;border-radius:12px;padding:8px 4px;font-weight:900;font-size:13px;line-height:1.25;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid ${on?c:'var(--line)'};background:${on?c:'var(--card)'};color:${on?'#fff':'var(--ink)'};${d&&!on?'opacity:.42;':''}">${t}</button>`; }).join(''); }
@@ -19892,10 +20013,20 @@ function pzSxPintar(){
     const motivo = [!lb.ok?'✂️ '+lb.t:'', !rt.ok?'♻️ '+rt.t:''].filter(Boolean);
     return `<div style="border-top:1px solid var(--line);padding:10px 0 6px">
       <div style="font-weight:900;font-size:15px">${pzpColor(x.itemId)} · ${herrEsc(pzSxNomP(x))}</div>
-      <div style="font-size:13.5px;margin-top:1px">${herrEsc(String(x.dim||''))} · <b style="color:#b91c1c">${x.q} sin anotar</b>${x.calles.length?' · '+x.calles.map(escCalle).join(', '):''}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px">${pzSxBtn3([`pzSxResp(${i},'corte')`,`pzSxResp(${i},'retazo')`,`pzSxResp(${i},'nose')`], r, [!lb.ok, !rt.ok, false])}</div>
-      ${motivo.length && !r?`<div class="hint" style="margin:4px 0 0;font-size:12px">${motivo.map(herrEsc).join(' · ')}</div>`:''}</div>`; }).join('');
-  const nose = S.filas.filter(x=>S.resp[x.k]==='nose').reduce((t,x)=>t+x.q,0), faltan = S.filas.filter(x=>!S.resp[x.k]).length;
+      <div style="font-size:13.5px;margin-top:1px">${x.medida ? `<b style="color:#b91c1c">≈ ${fmtNum(x.q)} hoja de retazo que no estaba anotado</b>` : `${herrEsc(String(x.dim||''))} · <b style="color:#b91c1c">${x.q} sin anotar</b>`}${x.calles.length?' · '+x.calles.map(escCalle).join(', '):''}</div>
+      ${x.medida ? `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px">${pzSxBtnN([
+          {r:'otra', c:'#7c3aed', js:`pzSxResp(${i},'otra')`, t:'<span>🔁 De otra</span><span>pieza</span>'},
+          {r:'retazo', c:'#16a34a', js:`pzSxResp(${i},'retazo')`, t:'<span>♻️ De un retazo</span><span style="font-size:11.5px;font-weight:700">que no se anotó</span>'},
+          {r:'nose', c:'#64748b', js:`pzSxResp(${i},'nose')`, t:'<span>❓ No sé</span>'}], r)}</div>`
+        : `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px">${pzSxBtn3([`pzSxResp(${i},'corte')`,`pzSxResp(${i},'retazo')`,`pzSxResp(${i},'nose')`], r, [!lb.ok, !rt.ok, false])}</div>
+          ${x.pk?`<div style="display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px">${pzSxBtnN([{r:'otra', c:'#7c3aed', js:`pzSxResp(${i},'otra')`, t:'<span>🔁 Se cortaron de otra pieza</span>'}], r)}</div>`:''}`}
+      ${r==='otra' ? (()=>{ const o = (hcSx.otra||{})[x.k]||{}, P = PIEZAS_AUDIT.find(z=>z.key===o.pk), ok = pzSxOtraOk(x);
+        return `<div style="margin-top:7px;padding:8px 10px;border-radius:12px;border:2px solid #c4b5fd;background:#f5f3ff">
+          <div style="font-weight:800;font-size:13.5px">¿Qué pieza cortaron para sacarla?</div>
+          <select style="margin-top:5px" onchange="pzSxOtraSet(${i},this.value)"><option value="">Escoge la pieza…</option>${pzSxOtraOps(x).map(z=>`<option value="${z.P.key}" ${z.P.key===o.pk?'selected':''}>${herrEsc(z.P.label)} · ${herrEsc(z.P.dim)}</option>`).join('')}</select>
+          ${P?`<div style="display:flex;align-items:center;gap:10px;margin-top:6px"><button class="btn small" style="margin:0;min-width:44px" onclick="pzSxOtraSet(${i},'',-1)">−</button><b style="font-size:17px">${o.q}</b><button class="btn small" style="margin:0;min-width:44px" onclick="pzSxOtraSet(${i},'',1)">+</button><span style="font-size:13px">${herrEsc(P.label)} ${ok?'· lo que sobre queda de retazo':'<b style="color:#b91c1c">· no alcanza</b>'}</span></div>`:''}</div>`; })() : ''}
+      ${motivo.length && !r && !x.medida?`<div class="hint" style="margin:4px 0 0;font-size:12px">${motivo.map(herrEsc).join(' · ')}</div>`:''}</div>`; }).join('');
+  const nose = S.filas.filter(x=>S.resp[x.k]==='nose').reduce((t,x)=>t+(x.medida?1:x.q),0), faltan = S.filas.filter(x=>!S.resp[x.k]).length;
   ov.innerHTML = `<div style="width:100%;max-width:520px;background:var(--card);color:var(--ink);border:3px solid #dc2626;border-radius:18px;padding:14px;margin-top:8px">
     <div style="font-size:19px;font-weight:900">🧩 Antes de guardar</div>
     <div style="font-size:14.5px;margin-top:3px">Estas piezas <b>se instalaron</b> y <b>no están en tu hoja de corte</b> ni en tu inventario de piezas. ¿De dónde salieron?</div>
@@ -19908,6 +20039,8 @@ function pzSxPintar(){
 }
 function pzSxConfirmar(){ const S = hcSx; if(!S) return; const f = S.filas.find(x=>!S.resp[x.k]);
   if(f) return toast('Falta contestar: '+pzpColor(f.itemId)+' · '+pzSxNomP(f)+' (si no sabes, toca «❓ No sé»)');
+  const fo = S.filas.find(x=>S.resp[x.k]==='otra' && !pzSxOtraOk(x)); // v345
+  if(fo) return toast('🔁 '+pzpColor(fo.itemId)+': escoge la pieza que cortaron y cuántas (deben alcanzar)');
   S.listo = true; const ov = document.getElementById('pzsx-ov'); if(ov) ov.remove(); hcGuardar(); }
 function pzSxAvisoRojo(n){
   let ov = document.getElementById('pzsx-av'); if(!ov){ ov = document.createElement('div'); ov.id = 'pzsx-av'; ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(ov); }
@@ -20130,7 +20263,7 @@ function pzpOtroAuto(D, m){
   // v291: piezas que salieron de un sobrante registrado (al transformarlo): suben como piezas; lo hecho a medida, al retazo.
   if(m && m.tipo==='devolucion' && m.motivo==='deSobrante' && (Array.isArray(m.piezasPz) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true, deSobrante:true};
   // v306: garantía que trae qué piezas lleva (piezas de lista y muebles armados): bajan solas.
-  if(m && m.tipo==='garantia' && Array.isArray(m.piezasPz)) return {modo:'piezas', piezas:m.piezasPz.map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:0, auto:true};
+  if(m && m.tipo==='garantia' && Array.isArray(m.piezasPz)) return {modo:'piezas', piezas:m.piezasPz.map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:0, auto:true, sobQ:Number(m.porCortarQ)||0}; // v345: sobQ = la parte a la medida
   // v306: merma de un mueble armado: sus piezas se saben por la receta del armado.
   if(m && m.tipo==='merma' && m.motivo==='mermaArmado' && m.armado){ const R = pzpPiezasDeArmados([m.armado]); if(!R.falta.length) return {modo:'piezas', piezas:(R.out[m.itemId]||[]).map(r=>({k:r.k, q:r.q})), extraRet:0, auto:true}; }
   // v298: piezas que sobraron en la Hoja del día y Dirección aceptó: suben al inventario de piezas.
