@@ -170,7 +170,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     (`audVCuadre`, motivo `audCortado`, excluido del inventario de piezas) deja el cortado oficial igual. El cuadre no es deuda automática.
 - **Hoja de corte** (sección «v273»):
   - El coordinador copia la hoja del cortador.
-  - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso.
+  - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso. Desde v348 se calcula una a la vez por módulo y día (`_hcSyncCola`) y las copias repetidas se anulan solas (`hcMermaDobleLimpiar`).
   - **Piezas sin explicar** (v341, sección «v341 · Piezas sin explicar»): al guardar, `pzSxPreparar` busca lo que falta de nuevo ese día
     (`pzSxNuevas`: total de cada pieza, sin capturas «de más» ni «No se instaló», `pzSxD`) y pregunta ✂️ se cortaron (se anotan; deben
     caber, `pzSxLibre`) · ♻️ retazo (debe alcanzar el retazo anotado, `pzSxRet`) · ❓ no sé (`sinExplicar` en la hoja; deja la pieza en 0).
