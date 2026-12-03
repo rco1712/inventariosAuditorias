@@ -171,14 +171,15 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Piezas sin explicar** (v341, sección «v341 · Piezas sin explicar»): al guardar, `pzSxPreparar` busca lo que falta de nuevo ese día
     (`pzSxNuevas`: total de cada pieza, sin capturas «de más» ni «No se instaló», `pzSxD`) y pregunta ✂️ se cortaron (se anotan; deben
     caber, `pzSxLibre`) · ♻️ retazo (debe alcanzar el retazo anotado, `pzSxRet`) · ❓ no sé (`sinExplicar` en la hoja; deja la pieza en 0).
-    Con «no sé», la merma del corte de ese color no se aprueba sola. Las de antes (hasta `pzSxCorte`) se contestan una vez (`pzantes_<mod>`).
+    Con «no sé», la merma del corte de ese color no se aprueba sola.
+    Desde v345 también pregunta lo «A la medida» que usó retazo sin anotar (renglón `ret|<color>`, `medA`) y existe «🔁 De otra pieza» (recorte `sx`). Las de antes (hasta `pzSxCorte`) se contestan una vez (`pzantes_<mod>`).
     Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
     guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Nada de esto mueve el inventario oficial.
   - «🔁 Corregir pieza mal anotada» (reclas) es solo para Dirección.
 - **Piezas y cortado (etapa 1, v344):** en módulos del sistema nuevo el cortado se corrige solo con piezas («Piezas encontradas» /
   «Merma de piezas»); «Corregir un artículo» solo cambia completas. Todo movimiento que mueve el cortado debe decir qué piezas son
   (`piezasPz`, o un modo en `pzpOtroAuto`); si no, queda «sin acomodar» y sale en ¿Todo fluye? («movimientos del cortado sin piezas»,
-  `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra`. Corregir o borrar un corte
+  `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; desde v345 una garantía mixta baja sus piezas y solo lo de medida va a `puertaSob` (`porCortarQ`); lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra`. Corregir o borrar un corte
   vuelve a calcular la merma de su hoja (`hcDesperdicioSync`). Si agregas un movimiento nuevo que toque el cortado, dale sus piezas.
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
   (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.

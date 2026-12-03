@@ -4,6 +4,16 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v345 — (en preparación)
+- **Flujo correcto de piezas, A1 · garantías por renglón** (pedido por Dirección): una garantía que junta piezas o muebles armados con
+  una puerta o pieza a la medida ya no manda todo al retazo. Las piezas de lista, los armados y los zóclos de las puertas bajan como
+  piezas; solo la parte a la medida sale de lo apartado para puertas o del retazo (`porCortarQ`, `sobQ` en `pzpOtroAuto`).
+- **A2 · lo que se usó de retazo sin anotar se pregunta** al guardar la hoja de corte (panel «Antes de guardar», `pzSxNuevas`):
+  puertas, fijos, marcos y garantías a la medida que dejaron el retazo en negativo ese día salen como renglón «A la medida» con
+  🔁 De otra pieza (se anota como recorte; lo que sobra queda de retazo) · ♻️ De un retazo que no se anotó · ❓ No sé (las dos
+  últimas dejan el retazo en cero y van a Dirección como «sin explicar», `medA`). Las piezas de lista también tienen «🔁 Se cortaron
+  de otra pieza». Lo que se cortó ese día ya se usaba primero para las puertas; solo se pregunta lo que no alcanzó.
+
 ## v344 — 2026-12-02
 - **Zóclos de la entrepañera** (confirmado por Dirección): la entrepañera lleva 1 zóclo del color del frente y 1 del color de la
   estructura; antes los 2 salían del frente. Ej.: Doble 3 Cajones Durango = 2 Durango de la cajonera + 1 Durango y 1 Blanco de la
