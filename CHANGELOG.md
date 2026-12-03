@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v349 — (en preparación)
+## v349 — 2026-12-03
 - **Garantías: 🗄️ Mueble** (pedido por Dirección: faltaban zapateras, entrepañeras y muebles completos). Zapatera (con o sin puerta),
   zapatera grande, entrepañera, entrepañera Max o un mueble completo de cualquier modelo, con su color y el de la cajonera. Usa la misma
   receta que la instalación (`garMueblePiezas`: `buildAdicionalPiezas` / `buildDespiece`), baja sus piezas en el inventario de piezas
