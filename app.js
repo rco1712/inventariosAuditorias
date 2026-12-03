@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v346';
+const APP_VERSION = 'v347';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -19178,6 +19178,7 @@ function pzpCalcular(D, hasta, borrador){
         (rf.salio||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); if(P && r.q>0){ add(id, P.dim, r.q, P.nombre, 'ret'); aS += r.q*pzpArea(P.dim); } });
         (rf.otras||[]).forEach(r=>{ const w = Number(r.w)||0, hh = Number(r.h)||0, q = Number(r.q)||0; if(w>0 && hh>0 && q>0){ add(id, fmtNum(w)+'×'+fmtNum(hh), q, r.n||'Otra pieza', 'ret'); aS += q*w*hh; } });
         addA(ret, id, -aS); addA(usoRet, id, aS);
+        aS += (rf.med||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0); // v347: ya lo descontó su instalación o garantía
         const aR = (Number(rf.w)||0)*(Number(rf.h)||0);
         if(aR>0 && aS > aR+1) avisos.push({dia, id, t:pzpColor(id)+': del retazo '+fmtNum(rf.w)+'×'+fmtNum(rf.h)+' no caben las piezas anotadas.'});
         if(rf.resto==='basura' && aR>aS){ addA(ret, id, -(aR-aS)); addA(des, id, aR-aS); } });
@@ -19591,7 +19592,7 @@ async function hcPDF(){
   const sal = xs => pdfS((xs||[]).filter(x=>Number(x.q)>0).map(x=>fmtNum(x.q)+' '+lbl(x.k)+' '+dimT(x.k)).join(', ')||'-');
   if((hcCap.retFilas||[]).length || (hcCap.recortes||[]).length){
     S.seccion(pdfS('Hoja 2 · retazo y recortada'), '', C);
-    if((hcCap.retFilas||[]).length) S.tabla([{t:'Color',w:30},{t:'Retazo',w:28},{t:'Salio',w:96},{t:'Lo que quedo',w:28}], hcCap.retFilas.map(r=>[pdfS(pzpColor(r.itemId)), pdfS(fmtNum(r.w)+'x'+fmtNum(r.h)), sal(r.salio), pdfS(r.resto||'')]), C);
+    if((hcCap.retFilas||[]).length) S.tabla([{t:'Color',w:30},{t:'Retazo',w:28},{t:'Salio',w:96},{t:'Lo que quedo',w:28}], hcCap.retFilas.map(r=>[pdfS(pzpColor(r.itemId)), pdfS(fmtNum(r.w)+'x'+fmtNum(r.h)), (r.med||[]).length ? pdfS([(r.salio||[]).length ? sal(r.salio) : '', r.med.map(x=>x.q+' '+x.n+' '+fmtNum(x.w)+'x'+fmtNum(x.h)).join(', ')].filter(Boolean).join(' - ')) : sal(r.salio), pdfS(r.resto||'')]), C);
     if((hcCap.recortes||[]).length) S.tabla([{t:'Color',w:30},{t:'Se recorto',w:42},{t:'Salio',w:82},{t:'Lo que quedo',w:28}], hcCap.recortes.map(r=>[pdfS(pzpColor(r.itemId)), pdfS(fmtNum(r.q)+' '+lbl(r.k)), sal(r.salio), pdfS(r.resto||'')]), C); }
   if((hcCap.mermas||[]).length) S.tabla([{t:'Merma',w:182}], hcCap.mermas.map(m=>[pdfS(typeof m==='string'?m:[m.itemId?pzpColor(m.itemId):'', m.k?lbl(m.k):'', m.q!=null?'x'+fmtNum(m.q):'', m.nota||''].filter(Boolean).join(' · '))]), ROJ);
   await S.fin(`Hoja_de_corte_${modulo()}_${hcFecha}.pdf`, 'Closets Vera · Hoja de corte');
@@ -19604,10 +19605,11 @@ function hcHoja2Html(){
   const titulo = t => `<div style="background:#111;color:#fff;display:inline-block;padding:4px 10px;border-radius:5px;font-weight:900;font-size:13.5px">${t}</div>`;
   const salioEditor = (obj, fnPre) => `<div style="margin-top:6px"><div style="display:flex;gap:6px"><select id="${fnPre}-k" style="flex:1;min-width:0;margin:0">${optsPieza(obj.itemId)}</select><input id="${fnPre}-q" type="number" inputmode="numeric" placeholder="cuántas" style="width:80px;margin:0"><button class="btn small" style="margin:0" onclick="hcSalioAdd('${fnPre}')">+</button></div>${(obj.salio||[]).length?`<div class="hint" style="margin:4px 0 0">Salió: ${salioTxt(obj.salio)} <button onclick="hcSalioLimpiar('${fnPre}')" style="all:unset;cursor:pointer;color:var(--bad);font-weight:700;margin-left:6px">borrar</button></div>`:''}</div>`;
   let h = `<div class="card">${titulo('PIEZAS SACADAS DE UN RETAZO')}<p class="hint" style="margin:4px 0 0">Solo retazo del taller que ya estaba (no hoja nueva, no sobrantes).</p>${difRetSobHtml('ret')}
-    ${(hcCap.retFilas||[]).map((r,i)=>`<div class="movitem" style="padding-left:10px;box-shadow:inset 4px 0 0 #16a34a"><span style="min-width:0"><b>${pzpColor(r.itemId)} · retazo ${fmtNum(r.w)}×${fmtNum(r.h)}</b><span class="hint" style="display:block;margin:2px 0 0">Salió: ${salioTxt(r.salio)||'—'} · quedó: ${r.resto==='basura'?'🗑️ basura':'♻️ se guardó'}</span></span><button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="hcQuitar('retFilas',${i})">Quitar</button></div>`).join('')}
+    ${(hcCap.retFilas||[]).map((r,i)=>`<div class="movitem" style="padding-left:10px;box-shadow:inset 4px 0 0 #16a34a"><span style="min-width:0"><b>${pzpColor(r.itemId)} · retazo ${fmtNum(r.w)}×${fmtNum(r.h)}</b><span class="hint" style="display:block;margin:2px 0 0">Salió: ${[salioTxt(r.salio), (r.med||[]).map(x=>x.q+' '+x.n+' '+fmtNum(x.w)+'×'+fmtNum(x.h)).join(', ')].filter(Boolean).join(' · ')||'—'} · quedó: ${r.resto==='basura'?'🗑️ basura':'♻️ se guardó'}</span></span><button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="hcQuitar('retFilas',${i})">Quitar</button></div>`).join('')}
     ${hcRF ? `<div style="border:2px solid #16a34a;border-radius:12px;padding:10px;margin-top:8px"><label class="hint">Color</label><select style="margin-top:2px" onchange="hcRF.itemId=this.value;hcRF.salio=[];hcRender()">${optsColor(hcRF.itemId)}</select>
         <label class="hint" style="display:block;margin-top:6px">Retazo (medida en cm)</label><div style="display:flex;gap:6px;align-items:center"><input type="number" inputmode="decimal" placeholder="ancho" value="${hcRF.w||''}" oninput="hcRF.w=this.value" style="flex:1;min-width:0;margin:0"><b>×</b><input type="number" inputmode="decimal" placeholder="alto" value="${hcRF.h||''}" oninput="hcRF.h=this.value" style="flex:1;min-width:0;margin:0"></div>${hcRetChips()}
         <label class="hint" style="display:block;margin-top:6px">Qué salió</label>${salioEditor(hcRF,'rf')}
+        ${hcRFMedHtml()}
         <label class="hint" style="display:block;margin-top:6px">Lo que quedó del retazo</label><div style="display:flex;gap:6px">${[['retazo','♻️ Se guardó'],['basura','🗑️ Basura']].map(([k,t])=>`<button class="btn small" style="flex:1;margin:0;${hcRF.resto===k?'':'background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none'}" onclick="hcRF.resto='${k}';hcRender()">${t}</button>`).join('')}</div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="btn" style="flex:1;margin:0;background:#16a34a" onclick="hcRFGuardar()">Agregar renglón</button><button class="btn small" style="margin:0;background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none" onclick="hcRF=null;hcRender()">Cancelar</button></div></div>`
       : `<div class="add" style="margin-top:8px;cursor:pointer" onclick="hcRF={itemId:'${(itemByName('Melamina Blanco')||{}).id}', w:'', h:'', salio:[], resto:'retazo'};hcRender()">➕ Agregar renglón</div>`}</div>`;
@@ -19675,9 +19677,22 @@ function noCabeTxt(W, H, salio){
   else { const aP = ps.reduce((t,x)=>t+x.q*(x.a+KERF)*(x.b+KERF),0), aR = (W+KERF)*(H+KERF); if(aP > aR + 1) return `Esas piezas ocupan ${Math.round(aP/aR*100)}% de ${fmtNum(W)}×${fmtNum(H)} (contando el corte de la sierra): no caben.`; }
   return ''; }
 function hcAreaSalio(l){ return (l||[]).reduce((t,r)=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); return t + (P ? r.q*pzpArea(P.dim) : 0); }, 0); }
-function hcRFGuardar(){ const o = hcRF, w = Number(o.w), h = Number(o.h); if(!(w>0 && h>0)) return alert('Escribe la medida del retazo.'); if(Math.min(w,h)>122 || Math.max(w,h)>244) return alert('Una hoja mide 122×244. Revisa la medida.'); if(!(o.salio||[]).length) return alert('Anota qué piezas salieron (pieza, cuántas y +).');
-  { const nc = noCabeTxt(w, h, o.salio); if(nc) return alert('⛔ No cabe.\n\n'+nc+'\n\nRevisa: ¿salieron de otro retazo u hoja? ¿Es otra medida?'); }
-  hcCap.retFilas.push({itemId:o.itemId, w, h, salio:o.salio, resto:o.resto}); hcRF = null; hcBorrGuardar(); toast('✔ Renglón agregado'); hcRender(); }
+// v347 (pedido por Dirección): un fijo, marco o puerta (de garantía o instalación) que salió de un retazo se anota aquí con su
+// medida. No suma piezas ni vuelve a restar el retazo (la instalación o la garantía ya lo descontó): solo dice qué retazo se usó
+// (sale de la lista) y, si lo que quedó fue basura, el resto se tira.
+const HC_MED_NOM = ['Fijo','Marco','Puerta','Pared falsa','Extensión de fijo','Otra pieza'];
+function hcRFMedHtml(){ const o = hcRF; if(!o) return ''; o.mf = o.mf || {n:'Fijo', w:'', h:'', q:1};
+  return `<div style="margin-top:6px;padding:7px 8px;border-radius:10px;border:1.5px dashed #7c3aed;background:rgba(124,58,237,.05)"><div style="font-weight:800;font-size:13px">📐 ¿Salió una pieza a la medida? (fijo, marco, puerta, garantía)</div>
+    <div style="display:flex;gap:5px;align-items:center;margin-top:5px;flex-wrap:wrap"><select style="flex:1;min-width:110px;margin:0" onchange="hcRF.mf.n=this.value">${HC_MED_NOM.map(n=>`<option ${n===o.mf.n?'selected':''}>${n}</option>`).join('')}</select>
+      <input id="rfm-w" type="number" inputmode="decimal" placeholder="ancho" value="${o.mf.w}" oninput="hcRF.mf.w=this.value" style="width:62px;min-width:62px;margin:0"><b>×</b><input id="rfm-h" type="number" inputmode="decimal" placeholder="alto" value="${o.mf.h}" oninput="hcRF.mf.h=this.value" style="width:62px;min-width:62px;margin:0">
+      <input type="number" inputmode="numeric" value="${o.mf.q}" oninput="hcRF.mf.q=this.value" style="width:44px;min-width:44px;margin:0"><button class="btn small" style="margin:0;background:#7c3aed" onclick="hcRFMedAdd()">+</button></div>
+    ${(o.med||[]).length?`<div class="hint" style="margin:4px 0 0">A la medida: ${o.med.map((x,i)=>`${x.q} ${herrEsc(x.n)} ${fmtNum(x.w)}×${fmtNum(x.h)} <a href="#" onclick="hcRF.med.splice(${i},1);hcRender();return false">quitar</a>`).join(' · ')}</div>`:''}</div>`; }
+function hcRFMedAdd(){ const o = hcRF; if(!o || !o.mf) return; const w = Number(o.mf.w), h = Number(o.mf.h), q = Math.max(1, Math.round(Number(o.mf.q)||1));
+  if(!(w>0 && h>0)) return toast('Escribe ancho y alto de la pieza'); (o.med = o.med||[]).push({n:o.mf.n||'Otra pieza', w, h, q}); o.mf = {n:o.mf.n, w:'', h:'', q:1}; hcRender(); }
+function hcRFGuardar(){ const o = hcRF, w = Number(o.w), h = Number(o.h); if(!(w>0 && h>0)) return alert('Escribe la medida del retazo.'); if(Math.min(w,h)>122 || Math.max(w,h)>244) return alert('Una hoja mide 122×244. Revisa la medida.'); if(!(o.salio||[]).length && !(o.med||[]).length) return alert('Anota qué salió: una pieza de la lista (pieza, cuántas y +) o una pieza a la medida (📐).');
+  { const aM = (o.med||[]).reduce((t,x)=>t+x.w*x.h*x.q,0), aP = (o.salio||[]).reduce((t,r)=>{ const P = PIEZAS_AUDIT.find(z=>z.key===r.k); return t + (P ? r.q*pzpArea(P.dim) : 0); },0); if(aM + aP > w*h + 1) return alert('⛔ Lo que salió es más grande que el retazo de '+fmtNum(w)+'×'+fmtNum(h)+'. Revisa las medidas.'); }
+  { const nc = (o.salio||[]).length ? noCabeTxt(w, h, o.salio) : ''; if(nc) return alert('⛔ No cabe.\n\n'+nc+'\n\nRevisa: ¿salieron de otro retazo u hoja? ¿Es otra medida?'); }
+  hcCap.retFilas.push(Object.assign({itemId:o.itemId, w, h, salio:o.salio||[], resto:o.resto}, (o.med||[]).length ? {med:o.med} : {})); hcRF = null; hcBorrGuardar(); toast('✔ Renglón agregado'); hcRender(); }
 function hcRCGuardar(){ const o = hcRC, q = Math.round(Number(o.q)||0), P = PIEZAS_AUDIT.find(x=>x.key===o.k); if(!P || !(q>0)) return alert('Elige la pieza y cuántas.'); if(!(o.salio||[]).length) return alert('Anota qué piezas salieron.');
   if(hcAreaSalio(o.salio) > q*pzpArea(P.dim) + 1) return alert(`Esas piezas no caben en ${q} ${P.label}. Revisa.`);
   { const d = pzpDims(P.dim); if(d){ const per = (o.salio||[]).map(r=>({k:r.k, q:Math.ceil((Number(r.q)||0)/q)})); const nc = noCabeTxt(d[0], d[1], per); if(nc) return alert('⛔ No cabe.\n\n'+nc); } }

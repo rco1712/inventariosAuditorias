@@ -181,7 +181,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - Lo que sobró de las hojas para puertas (v346): ya no se pregunta al coordinador; sale del retazo anotado que no cabe en las demás
     hojas y lo demás se tiró (`puertasSobra.auto`). La tarjeta solo la ve Dirección.
   - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
-    0.75 hoja, pide `porqueTiro`.
+    0.75 hoja, pide `porqueTiro`. Desde v347, en «Piezas sacadas de un retazo» se puede anotar una pieza a la medida (`retFilas[].med`): solo dice
+    qué retazo se usó y qué se tiró; no vuelve a descontar.
   - «🔁 Corregir pieza mal anotada» (reclas) es solo para Dirección.
 - **Piezas y cortado (etapa 1, v344):** en módulos del sistema nuevo el cortado se corrige solo con piezas («Piezas encontradas» /
   «Merma de piezas»); «Corregir un artículo» solo cambia completas. Todo movimiento que mueve el cortado debe decir qué piezas son
