@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v350';
+const APP_VERSION = 'v351';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10053,14 +10053,16 @@ async function hdResolver(hid, k, acc, silencio){
       ya = sm.docs.map(x=>x.data()).some(m=>m.hojaDiaId===hid && m.estado!=='rechazado' && (m.difK ? m.difK===k : (m.itemId===d.itemId && String(m.nota||'').includes(' · '+d.n+' · ') && ((d.dif<0)===(m.tipo==='merma'))))); }catch(e){} }
     if(ya && !silencio) toast('Ya estaba aplicada: solo se marca como decidida');
     if(!ya && (acc==='ok' || acc==='deuda') && !d.sep && Math.abs(d.dif)>0.0005 && d.itemId){
-      const esPz = String(k).startsWith('p_'), hojasEq = esPz ? Math.round(Math.abs(d.dif)*(d.area||0)/HD_HOJA*10000)/10000 : Math.abs(d.dif);
+      const esPz = String(k).startsWith('p_'), dimK = esPz ? String(k).slice(2).split('|')[1] : '', pk = d.pk || (esPz ? pzpKeyDeDim(d.itemId, dimK) : null);
+      // v351: los fondos de MDF (y el fijo y su extensión) no traían clave de pieza: se busca por medida para que bajen también en piezas.
+      const pzL = q => pk ? [{k:pk, q}] : (dimK ? [{k:null, dim:dimK, n:String(d.n||'Pieza').replace(/\s*\d+(\.\d+)?×\d+(\.\d+)?.*$/,''), q}] : null), hojasEq = esPz ? Math.round(Math.abs(d.dif)*(d.area||0)/HD_HOJA*10000)/10000 : Math.abs(d.dif);
       const base = {modulo:h.modulo, itemId:d.itemId, itemNombre:it.nombre||d.n, fecha:ahora, estado:'aprobado', creadoPor:quien, hojaDiaId:hid, difK:k, motivo:String(k).startsWith('c_')?'audCortado':'hojaDia', nota:`${h.tipo==='audVerif'?'Auditoría':'Hoja del día'} ${fCorta(h.dia||diaLocal(h.fecha))} · ${d.n} · ${d.motivo||''}`};
       // v331: media que faltó de juegos completos → primero se separan esos juegos (su pareja queda suelta).
       if(d.dif<0 && Number(d.rompe)>0 && d.rompeIds){ const n = Number(d.rompe), R = d.rompeIds;
         for(const [iid, q] of [[R.juego,-n],[R.hembra,n],[R.macho,n]]){ const I = CATALOGO.find(i=>i.id===iid)||{};
           await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {itemId:iid, itemNombre:I.nombre||iid, tipo:'ajuste', motivo:'separarJuegos', cantidad:q, completasDelta:q, cortadoDelta:0, difK:k+'#separa', nota:base.nota+' · se separaron '+fmtNum(n)+' juego(s)'})); } }
-      if(d.dif<0){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'merma', cantidad:hojasEq, ...(esPz?{lado:'cortado', ...(d.pk?{piezasPz:[{k:d.pk, q:Math.abs(d.dif)}]}:{})}:(d.lado?{lado:d.lado}:{}))})); }
-      else if(esPz){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'devolucion', motivo:'piezasEncontradas', cantidad:hojasEq, piezasDetalle:[fmtNum(d.dif)+' '+d.n], ...(d.pk?{piezasPz:[{k:d.pk, q:Math.abs(d.dif)}]}:{})})); }
+      if(d.dif<0){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'merma', cantidad:hojasEq, ...(esPz?{lado:'cortado', ...(pzL(Math.abs(d.dif))?{piezasPz:pzL(Math.abs(d.dif))}:{})}:(d.lado?{lado:d.lado}:{}))})); }
+      else if(esPz){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'devolucion', motivo:'piezasEncontradas', cantidad:hojasEq, piezasDetalle:[fmtNum(d.dif)+' '+d.n], ...(pzL(Math.abs(d.dif))?{piezasPz:pzL(Math.abs(d.dif))}:{})})); }
       else { await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'ajuste', cantidad:hojasEq, completasDelta:d.lado==='completas'?hojasEq:0, cortadoDelta:d.lado==='cortado'?hojasEq:0})); }
       if(acc==='deuda') await db.collection('deudasAuditoria').doc(cryptoId()).set({modulo:h.modulo, hojaDiaId:hid, fechaAuditoria:h.fecha, auditor:h.tipo==='audVerif'?'Auditoría (verificación)':'Hoja del día', itemId:d.itemId, itemNombre:(it.nombre||'')+(esPz?' · '+d.n:''), unidad:esPz?'hojas':(it.unidad||''), lado:esPz?'cortado':(d.lado||null), cantidad:hojasEq, piezas:esPz?Math.abs(d.dif):null, estado:'pendiente', creadoPor:quien, creado:ahora});
     }
@@ -10478,7 +10480,7 @@ async function audVGrupos(mod){
           // v320: si la app dice que faltan piezas (teórico negativo), eso es del inventario de piezas, no del oficial
           // (la instalación ya descontó sus hojas): se toma como 0 para no sumar hojas que no existen.
           if(d<0.005) return; const P = PIEZAS_AUDIT.find(x=>x.tipo==='mel' && pzpNorm(x.dim)===pzpNormPz(N.dim));
-          rows.push({k:'p_'+k, itemId:id, pk:P?P.key:null, n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), d, u:'pzas', area:pzpArea(N.dim), ...(P && AUD_SOLO_ARM.includes(P.key)?{soloArm:true}:{})}); });
+          rows.push({k:'p_'+k, itemId:id, pk:P?P.key:pzpKeyDeDim(id, N.dim), n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), d, u:'pzas', area:pzpArea(N.dim), ...(P && AUD_SOLO_ARM.includes(P.key)?{soloArm:true}:{})}); });
         // v345 (pedido por Dirección): los retazos se cuentan con su medida (ancho × alto × cuántos) en cada color. No sale como
         // diferencia (el retazo de la app no es confiable todavía); se guarda para arrancar la lista de retazos (`retMed`).
         const ya = new Set(rows.map(r=>r.k)), esMdf = /^mdf/i.test(id), es5 = /5mm/i.test(id);
@@ -19258,7 +19260,8 @@ function pzpCalcular(D, hasta, borrador){
       if(o.extraRet) addA(ret, m.itemId, s*o.extraRet); // v250: piezas a la medida (puertas) que regresaron o se apartaron
       let aBase = 0;
       if(o.modo==='retazo'){ addA(ret, m.itemId, s*q*PZP_A); aBase = q*PZP_A; }
-      else (o.piezas||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); if(P && r.q>0){ add(m.itemId, P.dim, s*r.q, P.nombre, s>0?'regreso':'salida'); aBase += r.q*pzpArea(P.dim); } });
+      else (o.piezas||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); if(P && r.q>0){ add(m.itemId, P.dim, s*r.q, P.nombre, s>0?'regreso':'salida'); aBase += r.q*pzpArea(P.dim); }
+        else if(!P && r.dim && r.q>0){ add(m.itemId, r.dim, s*r.q, r.n||'Pieza', s>0?'regreso':'salida'); aBase += r.q*pzpArea(r.dim); } }); // v351: pieza sin clave (fijo, extensión) por su medida
       // Merma (pedido por el usuario): "Se tiró completa" = sale y ya; "Se aprovechó lo bueno" = de esa merma
       // salieron piezas nuevas (suben) y lo que sobra es retazo o desperdicio.
       if(s<0 && m.tipo==='merma' && o.dest==='aprov'){
@@ -20359,7 +20362,7 @@ function pzpOtroModo(mid, modo){ pzpOtro(mid).modo = modo; pzpRender(); }
 // instalación COMPLETA de ese color (si fue parcial o una parte se fue a merma, se pregunta).
 function pzpOtroAuto(D, m){
   // v276: merma capturada contando piezas («Contar las piezas dañadas»): ya dice qué piezas eran.
-  if(m && m.tipo==='merma' && Array.isArray(m.piezasPz) && m.piezasPz.length) return {modo:'piezas', piezas:m.piezasPz.map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
+  if(m && m.tipo==='merma' && Array.isArray(m.piezasPz) && m.piezasPz.length) return {modo:'piezas', piezas:m.piezasPz.map(r=>({k:r.k, q:Number(r.q)||0, ...(r.dim?{dim:r.dim, n:r.n}:{})})), extraRet:Number(m.extraRetA)||0, auto:true};
   // v291: piezas que salieron de un sobrante registrado (al transformarlo): suben como piezas; lo hecho a medida, al retazo.
   if(m && m.tipo==='devolucion' && m.motivo==='deSobrante' && (Array.isArray(m.piezasPz) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true, deSobrante:true};
   // v306: garantía que trae qué piezas lleva (piezas de lista y muebles armados): bajan solas.
@@ -20376,7 +20379,7 @@ function pzpOtroAuto(D, m){
       if(P && q>0) pz.push({k:P.key, q}); });
     if(pz.length) return {modo:'piezas', piezas:pz, extraRet:0, auto:true};
   }
-  if(m && m.tipo==='devolucion' && m.motivo==='piezasEncontradas' && ((Array.isArray(m.piezasPz) && m.piezasPz.length) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
+  if(m && m.tipo==='devolucion' && m.motivo==='piezasEncontradas' && ((Array.isArray(m.piezasPz) && m.piezasPz.length) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0, ...(r.dim?{dim:r.dim, n:r.n}:{})})), extraRet:Number(m.extraRetA)||0, auto:true};
   // v344 (etapa 1): lo que regresa de una garantía trae sus piezas (`garRetPiezas`).
   if(m && m.tipo==='devolucion' && m.garantiaId && ((Array.isArray(m.piezasPz) && m.piezasPz.length) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
   // v344 (etapa 1, pedido por Dirección): la garantía de puertas, fijos o piezas a la medida no trae lista de piezas: sale de lo

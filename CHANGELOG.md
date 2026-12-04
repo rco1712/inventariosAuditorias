@@ -4,6 +4,12 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v351 — 2026-12-03
+- **Aplicar la auditoría baja también los fondos de MDF y los fijos en piezas.** Esos renglones no traían clave de pieza (`pk`) y su
+  merma o sobrante movía el cortado pero no el inventario de piezas (quedaba «sin acomodar»). `hdResolver` busca la clave por medida
+  (`pzpKeyDeDim`); lo que no tiene clave (fijo 244×60, extensión) va por su medida (`piezasPz` con `dim`, el motor lo acepta).
+  `audVGrupos` ya pone la clave a las piezas de MDF. Probado con la auditoría de Apodaca del 3-dic: piezas = contado, 0 deudas.
+
 ## v350 — 2026-12-03
 - **Auditoría: salen todas las piezas de todos los colores** (pedido por Dirección tras la auditoría de Apodaca: los frentes Gris no
   salían porque la app decía 0). Las que la app dice 0 van en gris con «＋ Hay» dentro de su sección (`cero:true`); solo cuentan en
