@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v352 — 2026-12-03
+- **«✅ Aplicar toda SIN COBRAR»** en «💰 Diferencias por decidir» (pedido por Dirección en la auditoría de Apodaca: aceptar 27 faltantes uno
+  por uno era confuso). Igual que «⚡ Aplicar toda», pero los faltantes se dan de baja sin deuda (`hdAplicarAud(id, true)`). Lo ya decidido
+  no se repite.
+
 ## v351 — 2026-12-03
 - **Aplicar la auditoría baja también los fondos de MDF y los fijos en piezas.** Esos renglones no traían clave de pieza (`pk`) y su
   merma o sobrante movía el cortado pero no el inventario de piezas (quedaba «sin acomodar»). `hdResolver` busca la clave por medida

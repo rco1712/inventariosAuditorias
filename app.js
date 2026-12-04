@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v351';
+const APP_VERSION = 'v352';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10014,7 +10014,8 @@ function hdDifsHtml(mod){
   return `<div class="card" id="hd-difs" style="padding:12px;border:2px solid #ca8a04"><div style="font-size:16px;font-weight:900">💰 Diferencias por decidir (${xs.length})</div><p class="hint" style="margin:2px 0 0">Tú decides cada una. Nada se cobra solo.</p>
     ${(()=>{ const au = [...new Set(xs.filter(x=>x.h.tipo==='audVerif').map(x=>x.h.id))]; return au.map(id=>{ const ys = xs.filter(x=>x.h.id===id), nF = ys.filter(x=>!x.d.sep && x.d.dif<0).length, nS = ys.filter(x=>!x.d.sep && x.d.dif>0).length;
       return `<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:linear-gradient(135deg,#0e7490,#155e75)" onclick="hdAplicarAud('${id}')">⚡ Aplicar toda la auditoría<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → 💰 deuda · ${nS} sobrante(s) → ✅ se suman</span></button>
-        <div class="hint" style="margin:4px 0 0">Si alguna la quieres distinta (merma sin cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
+        <button class="btn" style="width:100%;min-height:50px;margin-top:6px;background:#16a34a" onclick="hdAplicarAud('${id}', true)">✅ Aplicar toda SIN COBRAR<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → se dan de baja sin deuda · ${nS} sobrante(s) → se suman</span></button>
+        <div class="hint" style="margin:4px 0 0">Los dos dejan el inventario y las piezas como contaste. Si alguna la quieres distinta (cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
     ${xs.map(({h,d})=>`<div style="margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--line)"><strong>${d.grupo.replace(/^Piezas[^·]*· /,'')} · ${d.n}</strong>
       ${h.tipo==='audVerif'?'<div class="hint" style="margin:0;font-weight:800">🔍 Auditoría</div>':''}<div style="font-size:14px">${d.sep?(d.nota?'“'+d.nota+'”':'No está completo'):`Debía tener <strong>${fmtNum(d.d!=null?d.d:d.teo)}</strong> · tiene <strong>${fmtNum(d.tengo!=null?d.tengo:d.fis)}</strong> · <strong style="color:${d.dif<0?'#dc2626':'#16a34a'}">${d.dif>0?'+':''}${fmtNum(d.dif)}</strong>`}</div>
       <div class="hint" style="margin:2px 0 0">${d.motivo?'“'+d.motivo+'” · ':''}${fCorta(h.dia||diaLocal(h.fecha))}</div>
@@ -10026,14 +10027,14 @@ function hdDifsHtml(mod){
 // v324 (pedido por el usuario, como la auditoría de antes): aplica de un jalón lo que quede por decidir de una
 // auditoría: faltantes → deuda del coordinador, sobrantes → se suman, material separado incompleto → recontar.
 let _hdAplicando = false;
-async function hdAplicarAud(hid){
+async function hdAplicarAud(hid, sinCobro){ // v352: sinCobro = los faltantes se aceptan (baja sin deuda)
   if(_hdAplicando) return toast('⏳ Ya se está aplicando, espera…');
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const ys = (h.difs||[]).filter(d=>!(h.resol||{})[d.k]); if(!ys.length) return;
   const F = ys.filter(d=>!d.sep && d.dif<0 && !d.cuadre), S = ys.filter(d=>!d.sep && (d.dif>0 || (d.cuadre && d.dif<0))), P = ys.filter(d=>d.sep || Math.abs(d.dif||0)<0.0005);
-  if(!confirm(`⚡ Aplicar toda la auditoría de ${h.modulo}\n\n💰 ${F.length} faltante(s): se dan de baja y quedan como DEUDA del coordinador\n✅ ${S.length} sobrante(s) o cuadre del cortado: se suman o ajustan, sin deuda${P.length?'\n🔁 '+P.length+' de material separado: quedan para recontar':''}\n\n¿Aplicar?`)) return;
+  if(!confirm(`⚡ Aplicar toda la auditoría de ${h.modulo}\n\n${sinCobro?'✅ '+F.length+' faltante(s): se dan de baja SIN deuda':'💰 '+F.length+' faltante(s): se dan de baja y quedan como DEUDA del coordinador'}\n✅ ${S.length} sobrante(s) o cuadre del cortado: se suman o ajustan, sin deuda${P.length?'\n🔁 '+P.length+' de material separado: quedan para recontar':''}\n\n¿Aplicar?`)) return;
   _hdAplicando = true; toast('Aplicando… no cierres la app'); let n = 0;
   try{
-    for(const d of F){ await hdResolver(hid, d.k, 'deuda', true); n++; }
+    for(const d of F){ await hdResolver(hid, d.k, sinCobro?'ok':'deuda', true); n++; }
     for(const d of S){ await hdResolver(hid, d.k, 'ok', true); n++; }
     for(const d of P){ await hdResolver(hid, d.k, 'recontar', true); n++; }
   } finally { _hdAplicando = false; }
