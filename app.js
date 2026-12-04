@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v349';
+const APP_VERSION = 'v350';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -9630,21 +9630,21 @@ async function actaPDF(id){
     if((d.piezas||[]).length) S.tabla([{t:'Pieza de melamina / MDF',w:110},{t:'Cant.',w:20},{t:'Va a',w:52}], d.piezas.map(r=>[pdfS(r.n==='Melamina (toda)'?nom(r.itemId):r.n+' '+(r.dim||'')+' · '+nom(r.itemId).replace('Melamina ','')), String(fmtNum(r.q)), {t:DST[r.d]||r.d, col:r.d==='falta'||r.d==='merma'?ROJ:undefined, b:r.d==='falta'}]), C);
     S.vacio(pdfS('Lo que firmo que si tengo entra a mi inventario. Lo que no, lo decide Direccion.'));
   } else if(d.tipo==='audVerif'){
-    S.vacio(pdfS(d.total+' renglones revisados por Direccion. Teorico = lo que dice la app. Fisico = lo contado (sueltas + lo que traen los muebles armados).'));
+    S.vacio(pdfS(d.total+' renglones revisados por Direccion. Debe haber = lo que dice la app. Hay = lo contado (sueltas + lo que traen los muebles armados).'));
     // v309 (pedido por el usuario): al principio, lo que FALTA (diferencia negativa); luego lo que sobra.
     const nombreDif = x => pdfS(String(x.grupo||'').replace(/^Piezas[^·]*· /,'')+' · '+x.n);
     const neg = (d.difs||[]).filter(x=>!x.sep && x.dif<0).sort((a,b)=>a.dif-b.dif), pos = (d.difs||[]).filter(x=>!x.sep && x.dif>0), sepx = (d.difs||[]).filter(x=>x.sep);
     S.seccion(pdfS('Lo que falta (diferencia negativa)'), pdfS(neg.length?neg.length+' renglon(es) con menos de lo que dice la app':'No falta nada'), ROJ);
     // v324: columna con lo que Dirección decidió (Aceptada / Deuda / Recontar / pendiente).
     const decid = x => { const r = (d.resol||{})[x.k]; return r ? {t:pdfS({ok:'Aceptada', deuda:'Deuda', recontar:'Recontar'}[r.acc]||r.acc), b:true, col:r.acc==='deuda'?ROJ:r.acc==='recontar'?[180,83,9]:VER} : {t:'Por decidir', col:[120,120,120]}; };
-    if(neg.length) S.tabla([{t:'Articulo',w:84},{t:'Teorico',w:22},{t:'Fisico',w:22},{t:'Falta',w:22},{t:'Decision',w:32}], neg.map(x=>[{t:nombreDif(x), b:true}, String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:String(fmtNum(x.dif)), col:ROJ, b:true}, decid(x)]), ROJ);
+    if(neg.length) S.tabla([{t:'Articulo',w:104},{t:'Debe haber',w:26},{t:'Hay',w:26},{t:'Falta',w:26}], neg.map(x=>[{t:nombreDif(x), b:true}, String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:String(fmtNum(x.dif)), col:ROJ, b:true}]), ROJ);
     if(sepx.length) S.tabla([{t:'Material separado / sobrantes que no estan completos',w:182}], sepx.map(x=>[pdfS(x.n+(x.nota?' - '+x.nota:''))]), ROJ);
     // v341: piezas que se instalaron y nadie anotó en la hoja de corte: no salen arriba; aquí con lo que contestó el coordinador y tu decisión.
     if((d.sx||[]).length){ const NAR = [194,65,12], RSX = {corte:'Se cortaron', retazo:'De un retazo', nose:'No se', retSinAnotar:'Retazo sin anotar', otra:'De otra pieza'};
-      S.seccion(pdfS('Piezas sin explicar'), pdfS('Se instalaron y no estaban en la hoja de corte. No se cuentan arriba: tu decides si se cobran (sin volver a descontar material).'), NAR);
-      S.tabla([{t:'Pieza',w:66},{t:'Cant.',w:14},{t:'Donde',w:46},{t:'Contesto',w:26},{t:'Decision',w:30}], d.sx.map(x=>[pdfS(x.color+' · '+x.n), String(x.q), pdfS(((x.calles||[]).slice(0,2).join(', ')||'-')+(x.dia?' · '+x.dia:'')), pdfS(RSX[x.resp]||'Sin contestar'), x.dec ? {t:pdfS(x.dec==='cobrar'?'Deuda':'No se cobra'), b:true, col:x.dec==='cobrar'?ROJ:VER} : {t:'Por decidir', col:[120,120,120]}]), NAR); }
+      S.seccion(pdfS('Piezas sin explicar'), pdfS('Se instalaron y no estaban en la hoja de corte. No se cuentan arriba.'), NAR);
+      S.tabla([{t:'Pieza',w:76},{t:'Cant.',w:16},{t:'Donde',w:58},{t:'Contesto',w:32}], d.sx.map(x=>[pdfS(x.color+' · '+x.n), String(x.q), pdfS(((x.calles||[]).slice(0,2).join(', ')||'-')+(x.dia?' · '+x.dia:'')), pdfS(RSX[x.resp]||'Sin contestar')]), NAR); }
     if(pos.length){ S.seccion(pdfS('Lo que sobra (diferencia positiva)'), pdfS(pos.length+' renglon(es) con mas de lo que dice la app'), [3,105,161]);
-      S.tabla([{t:'Articulo',w:84},{t:'Teorico',w:22},{t:'Fisico',w:22},{t:'Sobra',w:22},{t:'Decision',w:32}], pos.map(x=>[nombreDif(x), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:'+'+fmtNum(x.dif), col:[3,105,161], b:true}, decid(x)]), [3,105,161]); }
+      S.tabla([{t:'Articulo',w:104},{t:'Debe haber',w:26},{t:'Hay',w:26},{t:'Sobra',w:26}], pos.map(x=>[nombreDif(x), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:'+'+fmtNum(x.dif), col:[3,105,161], b:true}]), [3,105,161]); }
     // v345: retazos medidos en la auditoría (con ellos arranca la lista de retazos y se cuadra el cortado).
     { const RM = d.retMed||{}, ids = Object.keys(RM).filter(id=>(RM[id]||[]).length);
       if(ids.length){ const VRD = [21,128,61]; S.seccion(pdfS('Retazos medidos'), pdfS('Ancho x alto x cuantos, por color. Con esto arranca la lista de retazos.'), VRD);
@@ -9653,7 +9653,7 @@ async function actaPDF(id){
     // v322 (pedido por el usuario): después de las diferencias, hojas completas (un color), herrajes (otro color)
     // y al final todo el conteo de piezas (armados + piezas por color + separado).
     const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; });
-    const tablaG = (g, col) => S.tabla([{t:pdfS(g.t),w:96},{t:'Teorico',w:24},{t:'Fisico',w:24},{t:'Dif.',w:38}], g.rows.map(r=>{ const x = df[r.k]; return [pdfS(r.n+(r.aq?' (incluye '+fmtNum(r.aq)+' en armados)':'')), r.sep?'':String(fmtNum(r.d)), x?(x.sep?{t:'NO', col:ROJ, b:true}:{t:String(fmtNum(x.fis)), b:true}):{t:'OK', col:VER}, x?{t:pdfS(x.sep?(x.nota||'revisar'):((x.dif>0?'+':'')+fmtNum(x.dif))), col:x.dif>0?[3,105,161]:ROJ, b:true}:'']; }), col);
+    const tablaG = (g, col) => S.tabla([{t:pdfS(g.t),w:96},{t:'Debe haber',w:24},{t:'Hay',w:24},{t:'Dif.',w:38}], g.rows.map(r=>{ const x = df[r.k]; return [pdfS(r.n+(r.aq?' (incluye '+fmtNum(r.aq)+' en armados)':'')), r.sep?'':String(fmtNum(r.d)), x?(x.sep?{t:'NO', col:ROJ, b:true}:{t:String(fmtNum(x.fis)), b:true}):{t:'OK', col:VER}, x?{t:pdfS(x.sep?(x.nota||'revisar'):((x.dif>0?'+':'')+fmtNum(x.dif))), col:x.dif>0?[3,105,161]:ROJ, b:true}:'']; }), col);
     const GS = d.grupos||[], esH = g => /^Hojas completas/.test(g.t), esHe = g => /^(Correderas|Herrajes)/.test(g.t);
     const VERD = [21,128,61], AMB = [180,83,9];
     if(GS.some(esH)){ S.seccion(pdfS('Hojas completas'), pdfS('Melamina y MDF en hojas completas'), VERD); GS.filter(esH).forEach(g=>tablaG(g, VERD)); }
@@ -10471,7 +10471,8 @@ async function audVGrupos(mod){
   if(hojas.length) G.push({t:'Hojas completas', rows:hojas});
   try{ await pzpCargar(mod); const R = pzpCalcular(pzpD);
     if(R){ _audVSnap = {ret:Object.assign({}, R.ret||{}), pend:Object.assign({}, R.pend||{}), neg:{}}; Object.keys(R.N||{}).forEach(k=>{ const t = R.T[k]||0; if(t < -0.0005) _audVSnap.neg[k] = {itemId:R.N[k].itemId, dim:R.N[k].dim, n:R.N[k].n, q:-t}; }); const ids = [...new Set(Object.values(R.N).map(n=>n.itemId))].sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b)));
-      ids.forEach(id=>{ const rows = [];
+      const todos = [...new Set(ids.concat(CATALOGO.filter(i=>esHoja(i)).map(i=>i.id)))].sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b)));
+      todos.forEach(id=>{ const rows = [];
         Object.keys(R.N).filter(k=>R.N[k].itemId===id).sort((a,b)=>R.N[b].area-R.N[a].area).forEach(k=>{ const N = R.N[k], d = fmtNum(R.T[k]||0);
           // v299: el teórico es TODO lo que debe haber de esa pieza, suelta o armada (el stock armado no se captura).
           // v320: si la app dice que faltan piezas (teórico negativo), eso es del inventario de piezas, no del oficial
@@ -10480,11 +10481,16 @@ async function audVGrupos(mod){
           rows.push({k:'p_'+k, itemId:id, pk:P?P.key:null, n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), d, u:'pzas', area:pzpArea(N.dim), ...(P && AUD_SOLO_ARM.includes(P.key)?{soloArm:true}:{})}); });
         // v345 (pedido por Dirección): los retazos se cuentan con su medida (ancho × alto × cuántos) en cada color. No sale como
         // diferencia (el retazo de la app no es confiable todavía); se guarda para arrancar la lista de retazos (`retMed`).
+        const ya = new Set(rows.map(r=>r.k)), esMdf = /^mdf/i.test(id), es5 = /5mm/i.test(id);
+        // v350 (pedido por Dirección): salen TODAS las piezas de TODOS los colores; las que la app dice 0 van en gris y
+        // solo cuentan en «revisados» si encuentras alguna (así nada se queda fuera de su sección).
+        PIEZAS_AUDIT.filter(P=>(esMdf ? (P.tipo==='mdf' && /5mm/i.test(P.label)===es5) : P.tipo==='mel') && !AUD_SOLO_ARM.includes(P.key)).forEach(P=>{ const k = 'p_'+pzpKey(id, P.dim); if(ya.has(k)) return; ya.add(k);
+          rows.push({k, itemId:id, pk:P.key, n:/\d×\d/.test(P.label)?P.label:P.label+' '+pzpNorm(P.dim), d:0, u:'pzas', area:pzpArea(P.dim), cero:true}); });
+        let cc0 = 0; try{ cc0 = calcFormulaHasta(id, null).cortado; }catch(e){}
+        if(ids.includes(id) || cc0 > 0.05){
         const rt = (R.ret||{})[id]||0; rows.push({k:'r_'+id, itemId:id, n:'♻️ Retazos (con medida)', d:fmtNum(Math.max(0, rt)/PZP_A), u:'hoja según la app', ret:true, nota:true, retMed:true});
-        if(rows.length) G.push({t:'Piezas · '+pzpColor(id), rows}); });
-      // Colores con cortado pero sin piezas en la app: también se cuentan sus retazos.
-      CATALOGO.filter(i=>esHoja(i) && !ids.includes(i.id)).forEach(i=>{ let c = 0; try{ c = calcFormulaHasta(i.id, null).cortado; }catch(e){} if(!(c > 0.05)) return;
-        G.push({t:'Piezas · '+pzpColor(i.id), rows:[{k:'r_'+i.id, itemId:i.id, n:'♻️ Retazos (con medida)', d:fmtNum(Math.max(0, (R.ret||{})[i.id]||0)/PZP_A), u:'hoja según la app', ret:true, nota:true, retMed:true}]}); }); } }catch(e){}
+        }
+        if(rows.length) G.push({t:'Piezas · '+pzpColor(id), rows}); }); } }catch(e){}
   const corr = otros.filter(r=>/corredera/i.test(r.n)), resto = otros.filter(r=>!/corredera/i.test(r.n));
   if(corr.length) G.push({t:'Correderas', rows:corr});
   if(resto.length) G.push({t:'Herrajes y otros', rows:resto});
@@ -10638,6 +10644,10 @@ function audVIrA(k){ const V = audV; const VG = audVVista(V); const gi = VG.find
   V.paso = null; V.open = gi; V._flash = k; audVPintar();
   setTimeout(()=>{ const el = document.getElementById('avr_'+String(k).replace(/[^a-zA-Z0-9]/g,'_')); if(el) el.scrollIntoView({behavior:'smooth', block:'center'}); }, 120);
   setTimeout(()=>{ if(audV && audV._flash===k){ audV._flash = null; audVPintar(); } }, 4000); }
+// v350: los renglones en 0 (la app no tiene) solo cuentan si encontraste algo (11/12 → encuentras otra → 12/13).
+// v350: la medida de la pieza resalta (para distinguir 27×40 de 30×40 de un vistazo).
+function audVNomHtml(n){ return String(n).replace(/(\d+(?:\.\d+)?(?: o \d+(?:\.\d+)?)?×\d+(?:\.\d+)?)/, '<span style="display:inline-block;padding:0 6px;border-radius:6px;background:#fef3c7;color:#92400e;font-weight:900">$1</span>'); }
+function audVCta(V, r){ return !r.cero || !!V.est[r.k] || (Number((V.A||{})[r.k])||0) > 0; }
 function audVEsSepG(g){ return g.rows.length && g.rows.every(r=>r.sep); }
 function audVSepListo(){ const V = audV; if(!V) return;
   const falt = V.G.filter(audVEsSepG).reduce((t,g)=>t+g.rows.filter(r=>!V.est[r.k]).length,0);
@@ -10774,7 +10784,7 @@ function audVArmCalc(V){
 function audVArmAbrir(){ const V = audV; if(!V) return; armS.i = null; armS.n = ''; if(!(V.arm||[]).length){ armS.cM = 'Blanco'; armS.cF = 'Blanco'; } V.armOn = true; audVPintar(); const ov = document.getElementById('aud-v'); if(ov) ov.scrollTop = 0; }
 function audVArmCerrar(){ const V = audV; if(!V) return; V.armOn = false; audVArmCalc(V); audVPintar(); }
 function audVRow(k){ for(const g of audV.G) for(const r of g.rows) if(r.k===k) return r; return null; }
-function audVTodoSi(gi){ ((audV._VG||audV.G)[gi]).rows.forEach(r=>{ if(!audV.est[r.k]) audV.est[r.k] = 'si'; }); audVPintar(); }
+function audVTodoSi(gi){ ((audV._VG||audV.G)[gi]).rows.forEach(r=>{ if(!audV.est[r.k] && audVCta(audV,r)) audV.est[r.k] = 'si'; }); audVPintar(); }
 // v309 (pedido por el usuario: cuenta por secciones): las piezas se pueden ver por COLOR o por PIEZA (cada pieza con
 // todos sus colores juntos). Es la misma lista; solo cambia cómo se agrupa.
 // v326 (pedido por el usuario: «se me hace revuelto»): dentro de cada grupo, sub-secciones con título.
@@ -10795,7 +10805,7 @@ function audVVista(V){
   if(V.vista!=='pieza') return audVSubs(V.G);
   const out = [], fam = {}, otras = [], ret = []; let pos = -1;
   V.G.forEach(g=>{ if(!/^Piezas · /.test(g.t)){ out.push(g); return; } if(pos<0) pos = out.length; const col = g.t.replace(/^Piezas · /,'');
-    g.rows.forEach(r=>{ const w = Object.assign({}, r, {_sub:r.n, n:`<span style="display:inline-flex;align-items:center;gap:4px"><span style="width:13px;height:13px;border-radius:50%;border:1px solid #9ca3af;background:${SWATCH_COLOR[col]||'#ccc'}"></span>${col}</span> · ${r.n}`, _col:col});
+    g.rows.forEach(r=>{ const w = Object.assign({}, r, {_sub:r.n, n:`<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:16px;height:16px;border-radius:50%;border:1px solid #9ca3af;background:${SWATCH_COLOR[col]||'#ccc'}"></span>${col}</span>`, _col:col});
       if(r.ret){ ret.push(w); return; } const F = r.pk ? familiaDePieza(r.pk) : null; if(!F || !F.k){ otras.push(w); return; }
       (fam[F.k] = fam[F.k] || {F, rows:[]}).rows.push(w); }); });
   const gs = FAMILIAS_PIEZA.filter(f=>fam[f.k]).map(f=>({t:`${f.ic} ${f.t} · todos los colores`, rows:fam[f.k].rows.sort((a,b)=>(f.keys.indexOf(a.pk)-f.keys.indexOf(b.pk)) || (b.area-a.area) || a._col.localeCompare(b._col))}));
@@ -10809,7 +10819,7 @@ function audVPintar(){
   const top = ov ? ov.scrollTop : 0;
   if(!ov){ ov = document.createElement('div'); ov.id = 'aud-v'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto'; document.body.appendChild(ov); }
   const q = k => String(k).replace(/'/g,"\\'"), idk = k => String(k).replace(/[^a-zA-Z0-9]/g,'_');
-  const tot = V.G.reduce((t,g)=>t+g.rows.length,0), hechos = V.G.reduce((t,g)=>t+g.rows.filter(r=>V.est[r.k]).length,0);
+  const tot = V.G.reduce((t,g)=>t+g.rows.filter(r=>audVCta(V,r)).length,0), hechos = V.G.reduce((t,g)=>t+g.rows.filter(r=>audVCta(V,r) && V.est[r.k]).length,0);
   if(V.armOn){
     ov.innerHTML = `<div style="width:100%;max-width:520px;background:var(--bg);color:var(--ink);border:2px solid #0e7490;border-radius:18px;padding:12px;margin-top:8px">
       <div style="font-size:18px;font-weight:900">🗄️ Muebles armados · ${V.mod}</div>
@@ -10827,11 +10837,14 @@ function audVPintar(){
   const fila = r => { const e = V.est[r.k], no = e==='no', f = V.fis[r.k], A = Number(AQ[r.k])||0, S = fmtNum(Math.max(0, Number(r.d) - A)), sobra = A > Number(r.d) + 0.0005,
       dif = no && !r.sep && !r.nota && f!=='' && f!==undefined ? fmtNum(Number(f) + A - Number(r.d)) : null;
     if(r.retMed) return audVRetHtml(r); // v345
+    if(r.cero && !e && !(A>0)) return `<div id="avr_${idk(r.k)}" style="display:flex;align-items:center;gap:8px;padding:5px 8px;margin-top:3px;border-radius:9px;border:1.5px dashed var(--line);opacity:.75">
+      <div style="flex:1;min-width:0;font-size:14px;font-weight:600">${audVNomHtml(r.n)}</div><span class="hint" style="margin:0;font-weight:800">0</span>
+      <button class="btn small" style="margin:0;min-height:34px;padding:0 10px;background:transparent;color:#0369a1;border:1.5px solid #0369a1;box-shadow:none;white-space:nowrap" onclick="audVSet('${q(r.k)}','no')">＋ Hay</button></div>`;
     if(r.soloArm){ const dd = fmtNum(A - Number(r.d)); return `<div style="padding:8px 10px;margin-top:4px;border-radius:10px;border:1.5px dashed #e0742a;background:rgba(224,116,42,.06)">
       <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:700">${r.n}</span><span style="font-weight:900">${fmtNum(r.d)} <span class="hint" style="margin:0">${r.u||''}</span></span></div>
       <div class="hint" style="margin:2px 0 0">🗄️ Se cuenta en <b>Armados</b> (🚪 Puertas y puertitas): llevas <b>${fmtNum(A)}</b>${Math.abs(dd)>0.0005?` · <b style="color:${dd<0?'#dc2626':'#0369a1'}">${dd>0?'+':''}${dd}</b>`:' · ✅ cuadra'}</div></div>`; }
     return `<div id="avr_${idk(r.k)}" style="${V._flash===r.k?'box-shadow:0 0 0 4px #f59e0b;':''}padding:7px 8px;margin-top:4px;border-radius:10px;border:1.5px solid ${e==='si'?'#16a34a':(no?'#dc2626':'var(--line)')};background:${e==='si'?'rgba(22,163,74,.06)':(no?'rgba(220,38,38,.06)':'transparent')}">
-      <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><strong style="font-weight:700;font-size:14px">${r.n}</strong>${audVCorrHint(r)}${r.det?`<div class="hint" style="margin:2px 0 0;font-size:12.5px;line-height:1.4">${r.hoy?'':'Debe estar aparte:<br>'}${r.det}</div>`:''}${A>0?`<div class="hint" style="margin:0;${sobra?'color:#0369a1;font-weight:800':''}">${sobra?`🗄️ En armados hay ${fmtNum(A)} y debe haber ${fmtNum(r.d)} (sobran ${fmtNum(A-Number(r.d))})`:`Debe haber ${fmtNum(r.d)} = 🗄️ ${fmtNum(A)} armadas + ${S} sueltas`}</div>`:''}</div>
+      <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><strong style="font-weight:800;font-size:15.5px">${audVNomHtml(r.n)}</strong>${audVCorrHint(r)}${r.det?`<div class="hint" style="margin:2px 0 0;font-size:12.5px;line-height:1.4">${r.hoy?'':'Debe estar aparte:<br>'}${r.det}</div>`:''}${A>0?`<div class="hint" style="margin:0;${sobra?'color:#0369a1;font-weight:800':''}">${sobra?`🗄️ En armados hay ${fmtNum(A)} y debe haber ${fmtNum(r.d)} (sobran ${fmtNum(A-Number(r.d))})`:`Debe haber ${fmtNum(r.d)} = 🗄️ ${fmtNum(A)} armadas + ${S} sueltas`}</div>`:''}</div>
         ${r.sep?'':`<div style="text-align:right"><div style="font-size:18px;font-weight:900;line-height:1">${A>0?S:fmtNum(r.d)}</div><div class="hint" style="margin:0;font-size:11px">${A>0?'sueltas':r.u}</div></div>`}
         <button class="btn small" style="margin:0;min-width:40px;min-height:36px;padding:0;background:${e==='si'?'#16a34a':'transparent'};color:${e==='si'?'#fff':'#16a34a'};border:1.5px solid #16a34a;box-shadow:none" onclick="audVSet('${q(r.k)}','si')">✅</button>
         <button class="btn small" style="margin:0;min-width:40px;min-height:36px;padding:0;background:${no?'#dc2626':'transparent'};color:${no?'#fff':'#dc2626'};border:1.5px solid #dc2626;box-shadow:none" onclick="audVSet('${q(r.k)}','no')">❌</button></div>
@@ -10853,11 +10866,11 @@ function audVPintar(){
         <button class="btn small" style="margin:0;background:#0e7490;white-space:nowrap" onclick="audVArmAbrir()">${(V.arm||[]).length?'✏️ Cambiar':'＋ Contar'}</button></div></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><div style="font-weight:900">3. Verifica lo suelto</div>
       <div style="display:flex;gap:4px">${[['color','🎨 Por color'],['pieza','🧩 Por pieza']].map(([k,t])=>{ const on = (V.vista||'color')===k; return `<button type="button" onclick="audV.vista='${k}';audV.open=null;audVPintar()" style="all:unset;cursor:pointer;padding:6px 10px;border-radius:9px;font-size:12.5px;font-weight:800;border:2px solid #0f172a;${on?'background:#0f172a;color:#fff':''}">${t}</button>`; }).join('')}</div></div>`}
-    ${(V._VG = audVVista(V)).map((g,gi)=>{ if(V.paso==='sep' && !audVEsSepG(g)) return ''; const nNo = g.rows.filter(r=>V.est[r.k]==='no' && !r.soloArm).length, nOk = g.rows.filter(r=>V.est[r.k]).length; return `<details ${V.open===gi?'open':''} ontoggle="if(!audV||!this.isConnected)return;if(this.open){if(audV.open!==${gi}){audV.open=${gi};audVPintar();}}else if(audV.open===${gi}){audV.open=null;}" style="margin-top:8px;border:2px solid ${nNo?'#dc2626':(nOk===g.rows.length?'#16a34a':'var(--line)')};border-radius:12px;padding:8px 10px">
-      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="font-weight:900;font-size:14px">${g.t}</span><span style="white-space:nowrap;font-weight:800;color:${nNo?'#dc2626':(nOk===g.rows.length?'#16a34a':'var(--sub)')}">${nNo?'❌ '+nNo+' · ':''}${nOk}/${g.rows.length}</span></summary>
+    ${(V._VG = audVVista(V)).map((g,gi)=>{ if(V.paso==='sep' && !audVEsSepG(g)) return ''; const gC = g.rows.filter(r=>audVCta(V,r)), nNo = gC.filter(r=>V.est[r.k]==='no' && !r.soloArm).length, nOk = gC.filter(r=>V.est[r.k]).length, nT = gC.length; return `<details ${V.open===gi?'open':''} ontoggle="if(!audV||!this.isConnected)return;if(this.open){if(audV.open!==${gi}){audV.open=${gi};audVPintar();}}else if(audV.open===${gi}){audV.open=null;}" style="margin-top:8px;border:2px solid ${nNo?'#dc2626':(nOk===nT?'#16a34a':'var(--line)')};border-radius:12px;padding:8px 10px">
+      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="font-weight:900;font-size:16px">${g.t}</span><span style="white-space:nowrap;font-weight:900;font-size:15px;color:${nNo?'#dc2626':(nOk===nT?'#16a34a':'var(--sub)')}">${nNo?'❌ '+nNo+' · ':''}${nOk}/${nT}</span></summary>
       <button class="btn small" style="margin:6px 0 0;background:transparent;color:#16a34a;border:1px solid #16a34a;box-shadow:none" onclick="audVTodoSi(${gi})">✅ Lo demás de este grupo sí está</button>
       ${g.t==='Correderas'?`<div class="hint" style="margin:6px 0 0;padding:7px 9px;border-radius:9px;background:rgba(14,116,144,.1);font-weight:600">🔩 Aquí cuentas solo las que están <strong>en caja o sueltas</strong>. Las que traen las cajoneras y cajones armados ya las sumó la app en el paso 2 (🗄️). Un juego = hembra + macho.</div>`:''}
-      ${g.rows.map((r,i)=>(r._sub && (i===0 || g.rows[i-1]._sub!==r._sub) ? `<div style="margin:12px 0 2px;padding:5px 10px;border-radius:8px;background:rgba(14,116,144,.12);font-weight:900;font-size:13.5px;color:var(--ink)">${r._sub}</div>` : '')+fila(r)).join('')}</details>`; }).join('')}
+      ${g.rows.map((r,i)=>(r._sub && (i===0 || g.rows[i-1]._sub!==r._sub) ? `<div style="margin:14px 0 4px;padding:8px 12px;border-radius:9px;background:#0e7490;color:#fff;font-weight:900;font-size:16px;letter-spacing:.2px">${r._sub}</div>` : '')+fila(r)).join('')}</details>`; }).join('')}
     ${V.paso==='sep'?'':audVExtraHtml(V)}
     ${V.paso==='sep'?`<button class="btn" style="width:100%;min-height:54px;margin-top:14px;background:#7c3aed" onclick="audVSepListo()">➡️ Ya revisé lo que va aparte · seguir a 🗄️ armados</button>`:`<button class="btn" style="width:100%;min-height:54px;margin-top:14px;background:${hechos===tot?'linear-gradient(135deg,#0f172a,#334155)':'#94a3b8'}" onclick="audVGuardar()">${hechos===tot?'📊 Ver teórico vs físico y guardar':`🔎 Faltan ${tot-hechos} por revisar · toca para ir`}</button>`}</div>`;
   ov.scrollTop = top;
@@ -10901,17 +10914,17 @@ function audVResultado(){
 // v326 (pedido por el usuario): «Faltan N» te lleva directo al renglón que falta, sin buscarlo.
 function audVIrFalta(){
   const V = audV; if(!V) return; const VG = audVVista(V);
-  const gi = VG.findIndex(g=>g.rows.some(r=>!V.est[r.k])); if(gi<0) return;
+  const gi = VG.findIndex(g=>g.rows.some(r=>!V.est[r.k] && audVCta(V,r))); if(gi<0) return;
   if(V.paso==='sep' && !audVEsSepG(VG[gi])) V.paso = null;
-  const r = VG[gi].rows.find(x=>!V.est[x.k]); V.open = gi; audVPintar();
-  const falt = VG.map(g=>g.rows.filter(x=>!V.est[x.k]).length).reduce((a,b)=>a+b,0);
+  const r = VG[gi].rows.find(x=>!V.est[x.k] && audVCta(V,x)); V.open = gi; audVPintar();
+  const falt = VG.map(g=>g.rows.filter(x=>!V.est[x.k] && audVCta(V,x)).length).reduce((a,b)=>a+b,0);
   toast(`🔎 ${VG[gi].t}: falta revisar este${falt>1?' (en total faltan '+falt+')':''}`);
   V._flash = r.k; audVPintar();
   setTimeout(()=>{ const el = document.getElementById('avr_'+String(r.k).replace(/[^a-zA-Z0-9]/g,'_')); if(el) el.scrollIntoView({behavior:'smooth', block:'center'}); }, 120);
   setTimeout(()=>{ if(audV && audV._flash===r.k){ audV._flash = null; audVPintar(); } }, 4000);
 }
 async function audVGuardar(){
-  const V = audV; if(!V) return; const tot = V.G.reduce((t,g)=>t+g.rows.length,0), hechos = V.G.reduce((t,g)=>t+g.rows.filter(r=>V.est[r.k]).length,0);
+  const V = audV; if(!V) return; const tot = V.G.reduce((t,g)=>t+g.rows.filter(r=>audVCta(V,r)).length,0), hechos = V.G.reduce((t,g)=>t+g.rows.filter(r=>audVCta(V,r) && V.est[r.k]).length,0);
   if(hechos<tot) return audVIrFalta();
   const res = audVResultado(); { const sinN = res.filter(x=>!x.sep && x.fis===null); if(sinN.length) return alert('🔒 En estos renglones con ❌ falta escribir cuánto hay:\n\n'+sinN.slice(0,12).map(x=>'• '+String(x.grupo||'').replace(/^Piezas · /,'')+' · '+x.n).join('\n')); }
   const difs = res.filter(x=>x.sep || Math.abs(x.dif)>0.0005).concat(audVCuadre(V));
@@ -10927,7 +10940,7 @@ async function audVGuardar(){
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), id = 'audv_'+V.mod+'_'+ahora.replace(/[^0-9]/g,'').slice(0,14);
   try{ const AQ = V.A || {}; V.G.forEach(g=>g.rows.forEach(r=>{ if(AQ[r.k]) r.aq = AQ[r.k]; else delete r.aq; }));
   const arm = (V.arm||[]).map(a=>Object.assign({}, a, {descripcion:pzpArmTxt(a)}));
-  await db.collection('piezasPrueba').doc(id).set({tipo:'audVerif', modulo:V.mod, fecha:ahora, por:quien, total:tot, grupos:V.G, est:V.est, difs:difs, resol:{}, arm, sx, retMed:V.retMed||{}, tomado:V.tomado||V.fecha||ahora, ...audVAjustePz(V)});
+  await db.collection('piezasPrueba').doc(id).set({tipo:'audVerif', modulo:V.mod, fecha:ahora, por:quien, total:tot, grupos:V.G.map(g=>Object.assign({}, g, {rows:g.rows.filter(r=>audVCta(V,r))})).filter(g=>g.rows.length), est:V.est, difs:difs, resol:{}, arm, sx, retMed:V.retMed||{}, tomado:V.tomado||V.fecha||ahora, ...audVAjustePz(V)});
     try{ localStorage.removeItem(audVKey(V.mod)); }catch(e){} audV = null; audVPintar(); _hdDifs.t = 0; renderHome();
     setTimeout(()=>alert(difs.length ? `✅ Auditoría guardada\n\nÚltimo paso: APLICARLA.\n\n1. Aquí en el Inicio del módulo baja a «💰 Diferencias por decidir» (${difs.length}).\n2. Si alguna la quieres distinta (merma sin cobrar o recontar), decídela primero con sus botones.\n3. Toca «⚡ Aplicar toda la auditoría»: faltantes = deuda del coordinador, sobrantes = se suman.\n\nEl PDF está en 📂 Actas firmadas → 🔍 Auditoría.` : '✅ Auditoría guardada\n\nNo hubo diferencias: todo cuadró. El PDF está en 📂 Actas firmadas → 🔍 Auditoría.'), 300); }
   catch(e){ alert('Error: '+e.message); }

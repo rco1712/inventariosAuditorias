@@ -164,7 +164,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - El borrador se guarda en el celular 3 días (`audV_<mod>`).
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
     Si falta una media de juegos completos, al aplicar se separan esos juegos (`rompe`).
-  - PDF: diferencias con su decisión, hojas completas, herrajes y conteo de piezas.
+  - PDF: Debe haber · Hay · Falta/Sobra (sin la decisión, v350), hojas completas, herrajes y conteo de piezas.
+  - Desde v350 salen todas las piezas de todos los colores; las que la app dice 0 (`cero`) solo cuentan si encuentras alguna (`audVCta`).
   - **Desde v345 la auditoría es el punto de partida de piezas y cortado:** se miden los retazos por color (`retMed`, también lo
     apartado para puertas); al guardar, el inventario de piezas queda como se contó (`audVAjustePz`) y el renglón de cuadre por color
     (`audVCuadre`, motivo `audCortado`, excluido del inventario de piezas) deja el cortado oficial igual. El cuadre no es deuda automática.
