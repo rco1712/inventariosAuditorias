@@ -159,7 +159,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - 1 «Lo que no se cuenta» (sep: apartado, se instala hoy, garantías, envíos, sobrantes).
     - 2 Armados (`audVArmAbrir`; las puertas de zapatera y puertitas solo se cuentan aquí, `AUD_SOLO_ARM`).
     - 3 Lo suelto, por secciones.
-    - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = deuda, sobrante = se suma, recontar = nada).
+    - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = deuda, sobrante = se suma, recontar = nada). Desde v352,
+      «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): los faltantes se dan de baja sin deuda.
   - Lo que debe haber se toma al empezar; **🔄 Actualizar** lo recalcula sin borrar lo contado.
   - El borrador se guarda en el celular 3 días (`audV_<mod>`).
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
