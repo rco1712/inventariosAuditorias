@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v350 — (en preparación)
+## v350 — 2026-12-03
 - **Auditoría: salen todas las piezas de todos los colores** (pedido por Dirección tras la auditoría de Apodaca: los frentes Gris no
   salían porque la app decía 0). Las que la app dice 0 van en gris con «＋ Hay» dentro de su sección (`cero:true`); solo cuentan en
   «revisados» si encuentras alguna (`audVCta`: 11/12 → encuentras otra → 12/13). Se guardan solo los renglones revisados.
