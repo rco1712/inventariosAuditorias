@@ -4,6 +4,15 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v350 — 2026-12-03
+- **Auditoría: salen todas las piezas de todos los colores** (pedido por Dirección tras la auditoría de Apodaca: los frentes Gris no
+  salían porque la app decía 0). Las que la app dice 0 van en gris con «＋ Hay» dentro de su sección (`cero:true`); solo cuentan en
+  «revisados» si encuentras alguna (`audVCta`: 11/12 → encuentras otra → 12/13). Se guardan solo los renglones revisados.
+- Letras más grandes: títulos de sección en banda de color, la medida de cada pieza resaltada (`audVNomHtml`) y, en «Por pieza», cada
+  renglón dice solo el color.
+- **PDF de la auditoría sin «Decisión» ni «Por decidir»** (para los dueños): Artículo · Debe haber · Hay · Falta/Sobra. Lo mismo en
+  «Piezas sin explicar».
+
 ## v349 — 2026-12-03
 - **Garantías: 🗄️ Mueble** (pedido por Dirección: faltaban zapateras, entrepañeras y muebles completos). Zapatera (con o sin puerta),
   zapatera grande, entrepañera, entrepañera Max o un mueble completo de cualquier modelo, con su color y el de la cajonera. Usa la misma
