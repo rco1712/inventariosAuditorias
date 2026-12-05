@@ -4,6 +4,14 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v353 — (en preparación)
+- **Puertas separadas en el conteo inicial** (Clavel 639, Saltillo, 5-dic): las piezas a la medida del conteo (puertas, fijos, marcos y
+  paredes falsas ya cortadas) entraban como piezas sueltas que nada usaba; al instalar esas puertas la app pedía 5.76 hojas de «retazo sin
+  anotar». Ahora son lo apartado del conteo (`pendIni` en `pzpCalcular`): la instalación de puertas lo usa después de lo apartado en la
+  hoja de corte y antes del retazo; la auditoría lo pone en 0 en los colores medidos. Solo Saltillo tiene piezas a la medida en su conteo.
+- «No sé» en lo «a la medida» solo regresa a 0 el retazo que quedó en negativo; ya no suma de más.
+- Aviso al guardar la auditoría: menciona «✅ Aplicar toda SIN COBRAR» y que la merma del corte de ese día se rechaza.
+
 ## v352 — 2026-12-03
 - **«✅ Aplicar toda SIN COBRAR»** en «💰 Diferencias por decidir» (pedido por Dirección en la auditoría de Apodaca: aceptar 27 faltantes uno
   por uno era confuso). Igual que «⚡ Aplicar toda», pero los faltantes se dan de baja sin deuda (`hdAplicarAud(id, true)`). Lo ya decidido
