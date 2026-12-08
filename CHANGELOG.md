@@ -18,7 +18,8 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
   - Por pieza, la receta y cuántas caben de verdad en una hoja (`hcRendTxt`). **Por qué el MDF siempre sale alto:** la receta supone que se
     usa toda la hoja; el fondo de cajón 49.4×33 cuenta 17.8 por hoja y caben 14 (Apodaca 4-dic: receta 33.99, se necesitan 40, se cortaron 40).
   - «✂️ Abrir la hoja de corte» para corregirla.
-- Acta de regreso (sistema nuevo): «↩️ Se aprovecha» ahora dice **«📦 Regresa al inventario»** (Escobedo no encontraba la opción).
+- Acta de regreso (sistema nuevo): «↩️ Se aprovecha» ahora dice **«📦 Regresa al inventario»** (Escobedo no encontraba la opción) y, en
+  puertas, fijos y marcos, **«🧩 A retazos (sobrante)»** (pedido por Dirección: «se van a confundir»). Hacen lo mismo que en v356.
 
 ## v358 — 8-dic-2026
 - **Dirección, más limpia: 4 pestañas — 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más** (pedido por Dirección: «está muy revuelto…
