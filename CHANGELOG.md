@@ -4,6 +4,27 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v358 — 8-dic-2026
+- **Dirección, más limpia: 4 pestañas — 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más** (pedido por Dirección: «está muy revuelto…
+  ocupo que me dejes todo lo que ocupo para auditoría y lo diario»). No se quitó nada: lo que casi no se usa queda cerrado en
+  «🗄️ Casi no se usa». Inventario, Aprobaciones y Configuración ya no son pestañas: se abren desde el módulo, el paso 2 y ☰ Más.
+  - 🏠 Hoy: el semáforo de los 3 módulos ahora **entra al módulo**; sale «Notificaciones» con lo por aprobar (ya está en «2 ✅ Por
+    decidir»; los demás avisos siguen, `avisosCardHtml(true)`); salen «Entrar a un módulo» y el «☰ Más» de abajo; nuevo «🌙 Revisión de
+    la noche · 💾 Descargar respaldo».
+  - Dentro de un módulo del sistema nuevo (`renderHomeModDir`): «📍 Módulo hoy» (lo mismo que ¿Todo fluye? de ese módulo, `_dirChk`,
+    y lo que te toca decidir, `_dirMS`), «💰 Diferencias por decidir» cerrada (se abre sola desde «Decidir», `irDifs`), «Ver»
+    (Inventario, Piezas, Hoja de corte, Historial, Actas, Herramienta, Vehículos, Auditoría) y, cerrado, «✍️ Capturar como coordinador».
+    Ya no salen ahí Gasolina, Por llegar, Sobrantes, Conteo inicial, Paso 0 ni el cuadro de conteo de piezas.
+  - 📋 Auditoría (`audDirAbrir`): escoges el módulo → 🔍 Auditoría (▶ Empezar/Seguir), 💰 Diferencias, 📄 Auditorías pasadas, 💸 Faltantes,
+    🧩 Conteos de piezas y, cerrado, «🧮 Arrancar desde cero»: 📌 Paso 0 y luego el conteo inicial. **El Paso 0 va solo con el conteo
+    inicial**; la auditoría trae su «0 · Antes de contar».
+  - ☰ Más (`renderMasDir`): Revisar (Aprobaciones, Los 5 módulos, Traspasos y deudas, Resumen semanal), Taller (Herramienta, Almacén,
+    Vehículos), Configuración (Configuración, Respaldo, ¿Cómo hago…?) y «Casi no se usa» (Gasolina 0 usos, Pedidos 0 usos, Multas,
+    Maquinaria, Abrir conteo, todas las notificaciones, Guadalajara y Tlaquepaque). En ⚙️ Configuración, Modo automático, Revisar
+    duplicados, Material apartado y Simulador pasan a «Casi no se usa».
+  - «❓ ¿Cómo hago…?» y «Qué quiere decir cada palabra» (nueva: Paso 0) con los caminos nuevos.
+  - Probado con el respaldo del 8-dic: inventario, piezas, Verificar y las pantallas del coordinador quedan igual; sin errores.
+
 ## v357 — 8-dic-2026
 - **Un celular que sube tarde ya no borra lo que otro hizo mientras** (Escobedo, 5-dic: Dirección verificó las instalaciones del
   viernes y se «des-verificaron»). Chino marcó «sí salió» sin señal a las 12 am; al subirlo, su celular mandaba la instalación completa

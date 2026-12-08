@@ -102,6 +102,10 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 
 ## 5. Flujos importantes y sus reglas
 
+- **Pestañas de Dirección (v358): 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más.** Hoy = `renderHomeDir` (Tu día + 🌙 respaldo); el semáforo
+  entra al módulo. Dentro de un módulo del sistema nuevo, `renderHomeModDir`: «📍 Módulo hoy» (`_dirChk`/`_dirMS`), diferencias cerradas
+  (`irDifs`), «Ver» y «✍️ Capturar como coordinador» cerrado. 📋 Auditoría = `audDirAbrir(mod)` (la pestaña; `irA('aud')` sigue abriendo
+  la auditoría directo). ☰ Más = `renderMasDir` con «🗄️ Casi no se usa». Lo que no es del día va a ☰ Más; nada se quita, se cierra.
 - **🧭 Tu día** (Inicio de Dirección, `pendDirHtml` / `cargarPendDir`, v341): sus 4 pasos — 1 🔍 Verificar · 2 ✅ Por decidir (`D`: todo lo que
   solo ella decide, una lista) · 3 🚦 ¿Todo fluye? (`chk` por módulo + avisos generales `A`; piezas contra cortado con `dirPzcCalc` en `dirHcCargar`)
   · 4 ✏️ Hacer un movimiento (`dirMovAbrir`, `DIR_MOV_ACC`). Semáforo por módulo (`MS`). Solo lleva a las pantallas de siempre; no mueve nada.
@@ -269,7 +273,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Etapas (las 6 subidas juntas en v341, 2-dic): 1 Verificar + bandeja 🚦 · 2 Inicio de Dirección «🧭 Tu día» ·
   3 piezas sin explicar · 3b Inicio del coordinador · 4 limpieza (repetidos, reportes 36→12, zona peligrosa, historial único) · 5 palabras y
   «¿Cómo hago…?». Cada etapa: ejemplo → «hazlo» → prueba con respaldo → «súbelo».
-  Decidido (2-dic): las pestañas de Dirección se quedan en 6 (el dibujo del 1-dic tenía 4: Inicio, Módulos, Reportes y Más). Escobedo no manda
+  Decidido (2-dic): las pestañas de Dirección se quedan en 6. Cambiado el 8-dic (v358): 4 pestañas, Hoy · Auditoría · Reportes · Más. Escobedo no manda
   el reporte de instalaciones desde el 16-nov: en su «Tu día» le sigue saliendo en rojo hasta que lo mande y a Dirección le avisa «¿Todo fluye?».
 
 - **Piezas y cortado, etapas 2 y 3 (propuestas 2-dic, pendientes):** 2 · conteo diario de 3 piezas al azar en la hoja del día y lista de
