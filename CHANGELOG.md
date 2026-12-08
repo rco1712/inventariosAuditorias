@@ -4,6 +4,27 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v356 — (en preparación)
+- **Ya no hay Sobrantes nuevos en el sistema nuevo: lo que regresa se aprovecha como piezas o como retazo con su medida** (pedido por
+  Dirección: «que el sobrante quede donde debe ir igual que el retazo»). Antes había dos caminos (Inventario o 🧩 Sobrantes) y las puertas
+  que regresaban entraban al retazo sin medida: el cortador no las veía y Sobrantes no se contaba en la auditoría.
+  - Acta de regreso: ↩️ Se aprovecha · 🗑️ Merma · ❌ No la tengo (sin «Sobrantes»). El regreso guarda sus piezas (`pzV356`, `piezasPz`,
+    `extraRetA`; las de zapatera de 30×40 ya cuentan como pieza, `pzStdKey`/`pzpKeyDeDim`) y lo hecho a la medida con su medida (`retMed`,
+    `calleRet`). La merma del acta también lleva sus piezas.
+  - Garantía que regresa, cambio de modelo y regresos viejos del Historial: sin «Sobrantes» en módulos del sistema nuevo. «Regresó un modelo
+    que no está en la app» ya trae sus piezas (antes «sin acomodar»).
+  - Lista de retazos (`pzpRetLista`): además de auditoría, corte y puertas, lo que regresó (con su calle). Sale sola cuando esa misma puerta
+    se vuelve a instalar (mismo color y medida) o cuando el cortador la toca en «Hoja 2»; lo de antes de una auditoría ya no sale.
+  - Si la puerta que se captura tiene las mismas hojas que una que regresó, la app pregunta «¿Son las mismas?» (`puertaDeRegreso`): si sí,
+    se descuenta solo lo que vale lo que regresó (no otra vez las tiras de los lados; `deRegreso` en la instalación); si no, normal y lo
+    que regresó sigue en la lista (`noDeRegreso`).
+  - Sobrantes de antes: Dirección los pasa a retazos si siguen en el taller (`sobARetazo`: devolución `deSobrante` con `aRetazo`, piezas y
+    medidas) o los cierra. Aviso en «Tu día» (`_dirSobAnt`). La auditoría enseña en cada color los retazos que la app tiene anotados.
+  - Novedades del coordinador (`am_nov356_`), ayudas y palabras actualizadas; «Sobrantes» sale del menú ➕ Otro.
+  - Probado con el respaldo del 8-dic: el motor de piezas y el inventario quedan iguales en los 3 módulos; puerta que regresa (+1.78 hoja Gris,
+    lista con su calle), se vuelve a instalar (cortado igual que antes, lista vacía, sin piezas sin explicar), se corta en frentes (−1 puerta de
+    la lista, +12 frentes) y los 3 sobrantes de antes pasan a retazos.
+
 ## v355 — 2026-12-08
 - **Piezas sin explicar de antes de una auditoría se cierran solas** (`pzSxPend`, `dec:'auditoria'`): la auditoría ya dejó las piezas como se
   contaron y las lista en su PDF. Dejan de salirle al coordinador («Tienes N piezas sin explicar») y a Dirección. Las de después siguen.
