@@ -4,6 +4,26 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v359 — 8-dic-2026
+- **«🔍 ¿Qué salió de las hojas?» en cada merma del corte** (pedido por Dirección: «quiero poder verificar si están tirando de más»).
+  En ✅ Aprobaciones, cada merma de la hoja del cortador trae un botón que enseña (`hcMermaVer`, solo consulta, no mueve nada):
+  - cuántas hojas se cortaron (cierre del turno) y qué salió: cada pieza con sus hojas según la receta y cuántas salen por hoja, lo
+    hecho a la medida, las hojas para puertas (con su calle) y el retazo guardado; el total que salió y la merma (en hojas, % y tamaño);
+  - lo demás de ese día: sobrante de las puertas que se tiró, retazos usados y recortes;
+  - **lo que se instaló ese día de ese color y no está en la hoja** (sin puertas, marcos ni fijos, que salen de las hojas de puertas);
+  - **¿La merma es correcta?** Las piezas anotadas se acomodan como en el taller (`hojasParaCortesCombinado`, sierra de 5 mm) para saber
+    cuántas hojas de verdad necesitan: ✅ «La merma es correcta» si se cortaron esas · 🔴 «NO es correcta» si sobran ≈ 1 hoja o más
+    (Apodaca Blanco 5-dic: caben en 26 y se cortaron 31) · 🟠 si quedó un pedazo útil (10×27 o más) sin guardar (Escobedo Nogal 5-dic).
+    Con puertas que comparten hoja, se usa el porcentaje. Comparado con lo normal del módulo (MDF con MDF) en 30 días.
+  - Por pieza, la receta y cuántas caben de verdad en una hoja (`hcRendTxt`). **Por qué el MDF siempre sale alto:** la receta supone que se
+    usa toda la hoja; el fondo de cajón 49.4×33 cuenta 17.8 por hoja y caben 14 (Apodaca 4-dic: receta 33.99, se necesitan 40, se cortaron 40).
+  - «✂️ Abrir la hoja de corte» para corregirla.
+- Acta de regreso (sistema nuevo): «↩️ Se aprovecha» ahora dice **«📦 Regresa al inventario»** (Escobedo no encontraba la opción) y, en
+  puertas, fijos y marcos, **«🧩 A retazos (sobrante)»** (pedido por Dirección: «se van a confundir»). Hacen lo mismo que en v356.
+- Acta de regreso: si el coordinador dice que tiene **menos** de lo que regresa (herrajes o «❌ No la tengo»), tiene que escribir **por qué**
+  (`porque`; sin eso no guarda). Le llega a Dirección en la merma pendiente con «Aprobar = entra solo lo que tiene · Rechazar = entra todo lo de
+  la instalación y, si no aparece, queda como faltante». También queda en el acta firmada y en la ficha de la instalación.
+
 ## v358 — 8-dic-2026
 - **Dirección, más limpia: 4 pestañas — 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más** (pedido por Dirección: «está muy revuelto…
   ocupo que me dejes todo lo que ocupo para auditoría y lo diario»). No se quitó nada: lo que casi no se usa queda cerrado en

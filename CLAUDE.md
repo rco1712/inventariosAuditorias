@@ -137,10 +137,10 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     y «🗂️ Se capturó de más» (panel `acc 'dup'`: enseña las otras capturas de esa calle y si sobró ese material en una hoja del día;
     `verifRepetida(id,true)` anula sus descuentos y el material regresa, `verifRepetida(id)` lo quita sin regresar material). Puertas: además «⏳ Se instala otro día».
   - **📄 Ficha de la instalación** (`instFicha(id)`, v341): todo lo que le pasó y cada movimiento con su estado. Solo consulta.
-  - **Acta de regreso** (`verifDestGuardar`): lo que regresa se aplica directo. Desde v356, en el sistema nuevo no hay «Sobrantes»: ↩️ Se
-    aprovecha (piezas de la lista a piezas; puertas, fijos y marcos a la lista de retazos con su medida, `retMed`) · 🗑️ Merma · ❌ No la tengo. Desde v341 la **merma** y lo que el
+  - **Acta de regreso** (`verifDestGuardar`): lo que regresa se aplica directo. Desde v356, en el sistema nuevo no hay «Sobrantes»: 📦 Regresa
+    al inventario / en puertas, fijos y marcos «🧩 A retazos (sobrante)» (se llamó «↩️ Se aprovecha» hasta v359; piezas de la lista a piezas; puertas, fijos y marcos a la lista de retazos con su medida, `retMed`) · 🗑️ Merma · ❌ No la tengo. Desde v341 la **merma** y lo que el
     coordinador dice que **no tiene** van como merma pendiente (lote propio, `cuentaPendiente`) a Aprobaciones: descuenta igual que antes;
-    si Dirección la rechaza, ese material cuenta como que sí está.
+    si Dirección la rechaza, ese material cuenta como que sí está. Desde v359, si dice que tiene menos, escribe **por qué** (`porque`, obligatorio para el coordinador) y le llega a Dirección en esa merma.
   - `verifGuardar` ya no sobrescribe quién verificó (`verif.por/fecha`) cuando el coordinador decide (v341).
   - **Modo automático** (v294, temporal): el coordinador confirmaba sus instalaciones. Desde v341 no se puede prender en módulos con sistema nuevo (`modoAutoMod`).
   - **Cambio de modelo** (`guardarCambioModelo`):
@@ -179,7 +179,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     (`audVCuadre`, motivo `audCortado`, excluido del inventario de piezas) deja el cortado oficial igual. El cuadre no es deuda automática.
 - **Hoja de corte** (sección «v273»):
   - El coordinador copia la hoja del cortador.
-  - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso. Desde v348 se calcula una a la vez por módulo y día (`_hcSyncCola`) y las copias repetidas se anulan solas (`hcMermaDobleLimpiar`).
+  - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso. Desde v359, en Aprobaciones «🔍 ¿Qué salió de las hojas?» (`hcMermaVer`) enseña hojas cortadas, piezas con su receta, retazo,
+    lo que se tiró, lo instalado ese día que no está en la hoja y un veredicto (🔴 ≥ 1 hoja sin piezas · 🟠 > 10 % · ✅). Solo consulta. Desde v348 se calcula una a la vez por módulo y día (`_hcSyncCola`) y las copias repetidas se anulan solas (`hcMermaDobleLimpiar`).
   - **Piezas sin explicar** (v341, sección «v341 · Piezas sin explicar»): al guardar, `pzSxPreparar` busca lo que falta de nuevo ese día
     (`pzSxNuevas`: total de cada pieza, sin capturas «de más» ni «No se instaló», `pzSxD`) y pregunta ✂️ se cortaron (se anotan; deben
     caber, `pzSxLibre`) · ♻️ retazo (debe alcanzar el retazo anotado, `pzSxRet`) · ❓ no sé (`sinExplicar` en la hoja; deja la pieza en 0).
