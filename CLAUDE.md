@@ -161,6 +161,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - 3 Lo suelto, por secciones.
     - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = deuda, sobrante = se suma, recontar = nada). Desde v352,
       «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): los faltantes se dan de baja sin deuda.
+  - Desde v353, antes de aplicar se puede corregir lo contado de un renglón: «✏️ Me equivoqué al contar» (`hdCorregirConteo`).
   - Lo que debe haber se toma al empezar; **🔄 Actualizar** lo recalcula sin borrar lo contado.
   - El borrador se guarda en el celular 3 días (`audV_<mod>`).
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.

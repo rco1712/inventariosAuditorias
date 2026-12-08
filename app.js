@@ -10022,11 +10022,27 @@ function hdDifsHtml(mod){
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
         <button class="btn small" style="margin:0;padding:2px;background:#16a34a" onclick="hdResolver('${h.id}','${q(d.k)}','ok')">✅ Aceptar</button>
         <button class="btn small" style="margin:0;padding:2px;background:#ca8a04" ${d.dif>0||d.sep?'disabled':''} onclick="hdResolver('${h.id}','${q(d.k)}','deuda')">💰 Deuda</button>
-        <button class="btn small" style="margin:0;padding:2px;background:#3E5CDE" onclick="hdResolver('${h.id}','${q(d.k)}','recontar')">🔁 Recontar</button></div></div>`).join('')}</div>`;
+        <button class="btn small" style="margin:0;padding:2px;background:#3E5CDE" onclick="hdResolver('${h.id}','${q(d.k)}','recontar')">🔁 Recontar</button></div>
+      ${h.tipo==='audVerif' && esAdmin() && !d.sep && !d.cuadre && !String(d.k).startsWith('corr') ? `<button class="btn small" style="width:100%;margin:6px 0 0;background:transparent;color:#0369a1;border:1.5px solid #0369a1;box-shadow:none" onclick="hdCorregirConteo('${h.id}','${q(d.k)}')">✏️ Me equivoqué al contar: corregir lo que hay</button>` : ''}</div>`).join('')}</div>`;
 }
 // v324 (pedido por el usuario, como la auditoría de antes): aplica de un jalón lo que quede por decidir de una
 // auditoría: faltantes → deuda del coordinador, sobrantes → se suman, material separado incompleto → recontar.
 let _hdAplicando = false;
+// v353: corregir lo contado en una auditoría guardada y sin aplicar ese renglón (se te olvidó contar algo). Cambia el «Hay»
+// en la auditoría (y en su PDF); si queda igual a lo que debe haber, el renglón desaparece. No mueve inventario: eso lo hace aplicar.
+async function hdCorregirConteo(hid, k){
+  if(!esAdmin()) return; const ref = db.collection('piezasPrueba').doc(hid), sn = await ref.get(); if(!sn.exists) return; const h = sn.data();
+  if((h.resol||{})[k]) return alert('Ese renglón ya está decidido; ya no se puede corregir.');
+  const d = (h.difs||[]).find(x=>x.k===k); if(!d) return;
+  const v = prompt(`✏️ ${d.n}\n\nDebe haber: ${fmtNum(d.teo)}\nContaste: ${fmtNum(d.fis)}${Number(d.arm)>0?` (incluye ${fmtNum(d.arm)} en armados)`:''}\n\n¿Cuántos hay EN TOTAL (sueltos + los de armados)?`, String(fmtNum(d.fis)));
+  if(v===null) return; const n = Number(String(v).replace(',','.')); if(!(n>=0)) return alert('Escribe un número.');
+  const dif = Math.round((n - Number(d.teo))*1000)/1000;
+  if(!confirm(`${d.n}\n\nDebe haber ${fmtNum(d.teo)} · hay ${fmtNum(n)} → ${Math.abs(dif)<0.001?'✅ cuadra (el renglón se quita)':(dif>0?'sobran '+fmtNum(dif):'faltan '+fmtNum(-dif))}\n\n¿Lo corrijo en la auditoría?`)) return;
+  const difs = (h.difs||[]).map(x=>x.k===k ? Object.assign({}, x, {fis:n, dif, corregido:{antes:d.fis, por:(getCurrentUserEmail?getCurrentUserEmail():''), fecha:new Date().toISOString()}}) : x).filter(x=>!(x.k===k && Math.abs(dif)<0.001));
+  await ref.update({difs, actualizadoEn:new Date().toISOString()});
+  if(_hdDifs && Array.isArray(_hdDifs.docs)) _hdDifs.docs = _hdDifs.docs.map(x=>x.id===hid ? Object.assign({}, x, {difs}) : x);
+  toast('✅ Corregido en la auditoría'); renderHome();
+}
 async function hdAplicarAud(hid, sinCobro){ // v352: sinCobro = los faltantes se aceptan (baja sin deuda)
   if(_hdAplicando) return toast('⏳ Ya se está aplicando, espera…');
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const ys = (h.difs||[]).filter(d=>!(h.resol||{})[d.k]); if(!ys.length) return;

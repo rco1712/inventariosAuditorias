@@ -10,6 +10,8 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
   anotar». Ahora son lo apartado del conteo (`pendIni` en `pzpCalcular`): la instalación de puertas lo usa después de lo apartado en la
   hoja de corte y antes del retazo; la auditoría lo pone en 0 en los colores medidos. Solo Saltillo tiene piezas a la medida en su conteo.
 - «No sé» en lo «a la medida» solo regresa a 0 el retazo que quedó en negativo; ya no suma de más.
+- **«✏️ Me equivoqué al contar: corregir lo que hay»** en cada diferencia de una auditoría guardada y sin aplicar (`hdCorregirConteo`):
+  cambia el «Hay» en la auditoría y en su PDF; si cuadra, el renglón se quita. Pedido por Dirección (Saltillo, 7-dic: faltaron 64 entrepaños sueltos).
 - Aviso al guardar la auditoría: menciona «✅ Aplicar toda SIN COBRAR» y que la merma del corte de ese día se rechaza.
 
 ## v352 — 2026-12-03
