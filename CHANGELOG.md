@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v357 — (en preparación)
+## v357 — 8-dic-2026
 - **Un celular que sube tarde ya no borra lo que otro hizo mientras** (Escobedo, 5-dic: Dirección verificó las instalaciones del
   viernes y se «des-verificaron»). Chino marcó «sí salió» sin señal a las 12 am; al subirlo, su celular mandaba la instalación completa
   como él la tenía (sin el ✅) y la nube se quedaba con lo último que llegó.
