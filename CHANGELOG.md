@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v356 — (en preparación)
+## v356 — 8-dic-2026
 - **Ya no hay Sobrantes nuevos en el sistema nuevo: lo que regresa se aprovecha como piezas o como retazo con su medida** (pedido por
   Dirección: «que el sobrante quede donde debe ir igual que el retazo»). Antes había dos caminos (Inventario o 🧩 Sobrantes) y las puertas
   que regresaban entraban al retazo sin medida: el cortador no las veía y Sobrantes no se contaba en la auditoría.
