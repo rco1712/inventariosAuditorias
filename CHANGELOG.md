@@ -20,6 +20,9 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
   - «✂️ Abrir la hoja de corte» para corregirla.
 - Acta de regreso (sistema nuevo): «↩️ Se aprovecha» ahora dice **«📦 Regresa al inventario»** (Escobedo no encontraba la opción) y, en
   puertas, fijos y marcos, **«🧩 A retazos (sobrante)»** (pedido por Dirección: «se van a confundir»). Hacen lo mismo que en v356.
+- Acta de regreso: si el coordinador dice que tiene **menos** de lo que regresa (herrajes o «❌ No la tengo»), tiene que escribir **por qué**
+  (`porque`; sin eso no guarda). Le llega a Dirección en la merma pendiente con «Aprobar = entra solo lo que tiene · Rechazar = entra todo lo de
+  la instalación y, si no aparece, queda como faltante». También queda en el acta firmada y en la ficha de la instalación.
 
 ## v358 — 8-dic-2026
 - **Dirección, más limpia: 4 pestañas — 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más** (pedido por Dirección: «está muy revuelto…

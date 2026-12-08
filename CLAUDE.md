@@ -140,7 +140,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Acta de regreso** (`verifDestGuardar`): lo que regresa se aplica directo. Desde v356, en el sistema nuevo no hay «Sobrantes»: 📦 Regresa
     al inventario / en puertas, fijos y marcos «🧩 A retazos (sobrante)» (se llamó «↩️ Se aprovecha» hasta v359; piezas de la lista a piezas; puertas, fijos y marcos a la lista de retazos con su medida, `retMed`) · 🗑️ Merma · ❌ No la tengo. Desde v341 la **merma** y lo que el
     coordinador dice que **no tiene** van como merma pendiente (lote propio, `cuentaPendiente`) a Aprobaciones: descuenta igual que antes;
-    si Dirección la rechaza, ese material cuenta como que sí está.
+    si Dirección la rechaza, ese material cuenta como que sí está. Desde v359, si dice que tiene menos, escribe **por qué** (`porque`, obligatorio para el coordinador) y le llega a Dirección en esa merma.
   - `verifGuardar` ya no sobrescribe quién verificó (`verif.por/fecha`) cuando el coordinador decide (v341).
   - **Modo automático** (v294, temporal): el coordinador confirmaba sus instalaciones. Desde v341 no se puede prender en módulos con sistema nuevo (`modoAutoMod`).
   - **Cambio de modelo** (`guardarCambioModelo`):
