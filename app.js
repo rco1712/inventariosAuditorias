@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v353';
+const APP_VERSION = 'v354';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -9633,7 +9633,8 @@ async function actaPDF(id){
     S.vacio(pdfS(d.total+' renglones revisados por Direccion. Debe haber = lo que dice la app. Hay = lo contado (sueltas + lo que traen los muebles armados).'));
     // v309 (pedido por el usuario): al principio, lo que FALTA (diferencia negativa); luego lo que sobra.
     const nombreDif = x => pdfS(String(x.grupo||'').replace(/^Piezas[^·]*· /,'')+' · '+x.n);
-    const neg = (d.difs||[]).filter(x=>!x.sep && x.dif<0).sort((a,b)=>a.dif-b.dif), pos = (d.difs||[]).filter(x=>!x.sep && x.dif>0), sepx = (d.difs||[]).filter(x=>x.sep);
+    // v354: el ajuste del cortado (cuadre) va en su propia sección: no es faltante ni sobrante.
+    const neg = (d.difs||[]).filter(x=>!x.sep && !x.cuadre && x.dif<0).sort((a,b)=>a.dif-b.dif), pos = (d.difs||[]).filter(x=>!x.sep && !x.cuadre && x.dif>0), sepx = (d.difs||[]).filter(x=>x.sep), cua = (d.difs||[]).filter(x=>x.cuadre);
     S.seccion(pdfS('Lo que falta (diferencia negativa)'), pdfS(neg.length?neg.length+' renglon(es) con menos de lo que dice la app':'No falta nada'), ROJ);
     // v324: columna con lo que Dirección decidió (Aceptada / Deuda / Recontar / pendiente).
     const decid = x => { const r = (d.resol||{})[x.k]; return r ? {t:pdfS({ok:'Aceptada', deuda:'Deuda', recontar:'Recontar'}[r.acc]||r.acc), b:true, col:r.acc==='deuda'?ROJ:r.acc==='recontar'?[180,83,9]:VER} : {t:'Por decidir', col:[120,120,120]}; };
@@ -9645,6 +9646,8 @@ async function actaPDF(id){
       S.tabla([{t:'Pieza',w:76},{t:'Cant.',w:16},{t:'Donde',w:58},{t:'Contesto',w:32}], d.sx.map(x=>[pdfS(x.color+' · '+x.n), String(x.q), pdfS(((x.calles||[]).slice(0,2).join(', ')||'-')+(x.dia?' · '+x.dia:'')), pdfS(RSX[x.resp]||'Sin contestar')]), NAR); }
     if(pos.length){ S.seccion(pdfS('Lo que sobra (diferencia positiva)'), pdfS(pos.length+' renglon(es) con mas de lo que dice la app'), [3,105,161]);
       S.tabla([{t:'Articulo',w:104},{t:'Debe haber',w:26},{t:'Hay',w:26},{t:'Sobra',w:26}], pos.map(x=>[nombreDif(x), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:'+'+fmtNum(x.dif), col:[3,105,161], b:true}]), [3,105,161]); }
+    if(cua.length){ const GRI = [71,85,105]; S.seccion(pdfS('Ajuste del cortado (no es faltante ni sobrante)'), pdfS('Deja el cortado igual a las piezas y retazos que se contaron. No se cobra.'), GRI);
+      S.tabla([{t:'Color',w:68},{t:'Cortado en la app',w:38},{t:'Piezas + retazos',w:38},{t:'Ajuste (hojas)',w:38}], cua.map(x=>[pdfS(pzpColor(x.itemId)), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:(x.dif>0?'+':'')+fmtNum(x.dif), b:true, col:GRI}]), GRI); }
     // v345: retazos medidos en la auditoría (con ellos arranca la lista de retazos y se cuadra el cortado).
     { const RM = d.retMed||{}, ids = Object.keys(RM).filter(id=>(RM[id]||[]).length);
       if(ids.length){ const VRD = [21,128,61]; S.seccion(pdfS('Retazos medidos'), pdfS('Ancho x alto x cuantos, por color. Con esto arranca la lista de retazos.'), VRD);
