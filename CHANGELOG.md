@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v359 — (en preparación)
+## v359 — 8-dic-2026
 - **«🔍 ¿Qué salió de las hojas?» en cada merma del corte** (pedido por Dirección: «quiero poder verificar si están tirando de más»).
   En ✅ Aprobaciones, cada merma de la hoja del cortador trae un botón que enseña (`hcMermaVer`, solo consulta, no mueve nada):
   - cuántas hojas se cortaron (cierre del turno) y qué salió: cada pieza con sus hojas según la receta y cuántas salen por hoja, lo
