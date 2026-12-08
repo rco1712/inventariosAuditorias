@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v358 — (en preparación)
+## v358 — 8-dic-2026
 - **Dirección, más limpia: 4 pestañas — 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más** (pedido por Dirección: «está muy revuelto…
   ocupo que me dejes todo lo que ocupo para auditoría y lo diario»). No se quitó nada: lo que casi no se usa queda cerrado en
   «🗄️ Casi no se usa». Inventario, Aprobaciones y Configuración ya no son pestañas: se abren desde el módulo, el paso 2 y ☰ Más.
@@ -25,7 +25,7 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
   - «❓ ¿Cómo hago…?» y «Qué quiere decir cada palabra» (nueva: Paso 0) con los caminos nuevos.
   - Probado con el respaldo del 8-dic: inventario, piezas, Verificar y las pantallas del coordinador quedan igual; sin errores.
 
-## v357 — (en preparación)
+## v357 — 8-dic-2026
 - **Un celular que sube tarde ya no borra lo que otro hizo mientras** (Escobedo, 5-dic: Dirección verificó las instalaciones del
   viernes y se «des-verificaron»). Chino marcó «sí salió» sin señal a las 12 am; al subirlo, su celular mandaba la instalación completa
   como él la tenía (sin el ✅) y la nube se quedaba con lo último que llegó.
