@@ -5,9 +5,9 @@ Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` s
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
 ## v354 — (en preparación)
-- **El ajuste del cortado va aparte** (pedido por Dirección: confundía entre los faltantes). Los renglones de cuadre (`cuadre`) salen al final
-  de «Diferencias por decidir» bajo «⚖️ Ajuste del cortado (no es faltante ni sobrante)», con «✅ Ajustar» / «🔁 No ajustar» y sin «Deuda»;
-  en el PDF, en su propia sección (Color · Cortado en la app · Piezas + retazos · Ajuste). Ya no cuentan en faltantes ni sobrantes.
+- **PDF de la auditoría: el ajuste del cortado va aparte** (pedido por Dirección: confundía entre los faltantes). Los renglones de cuadre
+  (`cuadre`) salen en su propia sección «Ajuste del cortado (no es faltante ni sobrante)» (Color · Cortado en la app · Piezas + retazos ·
+  Ajuste) y ya no en «Lo que falta» ni en «Lo que sobra». La pantalla «Diferencias por decidir» queda igual.
 
 ## v353 — 2026-12-08
 - **Puertas separadas en el conteo inicial** (Clavel 639, Saltillo, 5-dic): las piezas a la medida del conteo (puertas, fijos, marcos y

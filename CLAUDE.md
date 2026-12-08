@@ -167,7 +167,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
     Si falta una media de juegos completos, al aplicar se separan esos juegos (`rompe`).
   - PDF: Debe haber · Hay · Falta/Sobra (sin la decisión, v350), hojas completas, herrajes y conteo de piezas. Desde v354 el cuadre
-    del cortado sale aparte («Ajuste del cortado»), en el PDF y en «Diferencias por decidir».
+    del cortado sale aparte en el PDF («Ajuste del cortado»).
   - Desde v350 salen todas las piezas de todos los colores; las que la app dice 0 (`cero`) solo cuentan si encuentras alguna (`audVCta`).
   - **Desde v345 la auditoría es el punto de partida de piezas y cortado:** se miden los retazos por color (`retMed`, también lo
     apartado para puertas); al guardar, el inventario de piezas queda como se contó (`audVAjustePz`) y el renglón de cuadre por color
