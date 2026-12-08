@@ -292,7 +292,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v358';
+const APP_VERSION = 'v359';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -15384,6 +15384,7 @@ async function renderAprobacionesBase(){
         ${items.map(m=>`<tr><td>${m.itemNombre}</td><td class="${m.tipo==='entrada'||m.tipo==='devolucion'||(m.tipo==='ajuste'&&m.cantidad>0)?'pos':(m.tipo==='corte'?'':'neg')}">${etiquetaTipoMov(m)}</td><td>${m.tipo==='ajuste'&&m.cantidad>0?'+':''}${fmtNum(m.cantidad)}</td><td>${m.nota||''}</td></tr>`).join('')}
         </table></div>
         ${items.find(m=>m.fotos)?(()=>{ const f=items.find(m=>m.fotos); return `<button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none;margin-top:6px" onclick="verFotos('${f.fotosRef}',${f.fotos},'Evidencia')">📷 Ver fotos (${f.fotos})</button>`; })():''}
+        ${items.filter(m=>m.motivo==='hojaCorteDesperdicio' && m.hojaCorte && m.hojaCorte.fecha).map(m=>`<button class="btn small" style="background:#b45309;margin-top:6px" onclick="hcMermaVer('${m.modulo}','${m.hojaCorte.fecha}','${m.itemId}','${m.id}')">🔍 ¿Qué salió de las hojas? · ${pzpColor(m.itemId)}</button>`).join(' ')}
         <div class="row" style="justify-content:flex-end;margin-top:8px">
           <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line)" onclick="rechazarLote('${key}')">Rechazar</button>
           <button class="btn small" onclick="aprobarLote('${key}')">Aprobar</button>
@@ -20088,6 +20089,70 @@ async function hcMermaDobleRevisarTodo(){ if(_hcDoblesRev || !esAdmin()) return;
     const dias = [...new Set(Object.keys(g).filter(k=>g[k]>1).map(k=>k.split('|').slice(0,2).join('|')))]; let n = 0;
     for(const k of dias){ const [mod, f] = k.split('|'); n += await hcMermaDobleLimpiar(mod, f); }
     if(n) toast('🧹 Se anularon '+n+' merma(s) del corte repetida(s)'); }catch(e){ console.warn('merma doble', e); } }
+// ===== v359 · «🔍 ¿Qué salió de las hojas?» (pedido por Dirección, 8-dic) =====
+// Para decidir una merma del corte: de las hojas que se cortaron, qué piezas salieron (con su rendimiento de receta), qué se
+// guardó de retazo, qué se tiró y si es normal. Avisa cuando faltan piezas en la hoja (Apodaca Blanco 5-dic: 31 hojas y no
+// anotaron 110 + 110 piezas de cajón que sí se instalaron ese día → 5.14 hojas a merma). Solo consulta: no mueve nada.
+async function hcMermaVer(mod, f, id, movId){
+  let ov = document.getElementById('hc-merma-ov');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'hc-merma-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
+  const caja = h => `<div style="width:100%;max-width:560px;background:var(--card);color:var(--ink);border:2px solid #b45309;border-radius:18px;padding:16px;margin-top:12px"><div class="row" style="justify-content:space-between;gap:8px"><div style="font-size:18px;font-weight:900">🔍 ¿Qué salió de las hojas?</div><button onclick="document.getElementById('hc-merma-ov').remove()" style="all:unset;cursor:pointer;font-size:22px;color:var(--sub)">✕</button></div>${h}</div>`;
+  ov.innerHTML = caja('<p class="hint">Revisando la hoja de corte…</p>');
+  try{
+    const d0 = await db.collection('piezasPrueba').doc('dia_'+mod+'_'+f).get(); const doc = d0 && d0.data ? d0.data() : null;
+    if(!doc){ ov.innerHTML = caja('<p class="hint">No encontré la hoja de corte de ese día.</p>'); return; }
+    if(!pzpD || pzpD.mod!==mod) await pzpCargar(mod);
+    const R = pzpCalcular(pzpD, f), info = (R && R.porDia[f]) || {};
+    const it = CATALOGO.find(i=>i.id===id) || {nombre:id}, col = pzpColor(id), grupo = it.cat==='MDF' ? AUD_GRUPO_MDF : col;
+    const cc = (doc.corte||{})[id] || {}, H = Number((info.cortes||{})[id]) || 0;
+    const m0 = movId ? await db.collection('movimientos').doc(movId).get() : null, mov = m0 && m0.data ? m0.data() : null;
+    const q = mov ? Number(mov.cantidad)||0 : 0;
+    const hojasDe = (k, n) => { const P = PIEZAS_AUDIT.find(x=>x.key===k); if(!P || !(n>0)) return 0; let h = 0;
+      try{ h = ((piezasAConsumo([{nombre:P.nombre, cantidad:n, dim:P.dim, colorDestino:grupo, estado:'ok', label:P.label, grupo}], grupo)||[]).find(x=>x.itemId===id)||{}).cantidad||0; }catch(e){ h = 0; }
+      return h>0 ? Number(h) : n*pzpArea(P.dim)/PZP_A; };
+    const fila = (t, v, extra) => `<div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14.5px"><span style="flex:1">${t}${extra?`<span class="hint" style="display:block;margin:0">${extra}</span>`:''}</span><strong style="white-space:nowrap">${v}</strong></div>`;
+    const L = [], hoja = {}; let salio = 0;
+    (cc.piezas||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k), n = Number(r.q)||0; if(!P || !(n>0)) return; hoja[r.k] = (hoja[r.k]||0) + n;
+      const h = hojasDe(r.k, n); salio += h; L.push(fila(`${n} ${hcNom(P)} <span class="hint" style="margin:0">${P.dim}</span>`, fmtNum(h)+' hoja'+(Math.abs(h-1)<0.005?'':'s'), h>0 ? `salen ${n/h>=10 ? Math.round(n/h) : fmtNum(Math.round(n/h*10)/10)} por hoja` : '')); });
+    (cc.otras||[]).forEach(r=>{ const a = (Number(r.q)||0)*(Number(r.w)||0)*(Number(r.h)||0); if(!(a>0)) return; salio += a/PZP_A; L.push(fila(`${r.q} a la medida ${fmtNum(r.w)}×${fmtNum(r.h)}`, pzpH(a)+' hojas')); });
+    const salioPz = salio, pa = Number(cc.puertasOtroDia)||0, ex = hcPuertasEx(id, cc, H);
+    if(pa>0) L.push(fila(`🚪 Hojas para puertas${cc.puertasDir?' ('+escCalle(cc.puertasDir)+')':''}`, fmtNum(pa)+' hoja'+(pa===1?'':'s'), ex>0 ? 'parte de las piezas de arriba salió de lo que sobró de estas hojas' : ''));
+    // Igual que la merma (hcEquivA): si salieron piezas de lo que sobró de las puertas, las hojas cuentan completas.
+    salio = ex>0 ? Math.max(H, salioPz) : salioPz + pa;
+    const aRet = cc.sobroRet==='si' ? (cc.retazos||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0) : 0;
+    if(aRet>0){ salio += aRet/PZP_A; L.push(fila(`♻️ Retazo guardado: ${(cc.retazos||[]).map(x=>`${x.q>1?x.q+' de ':''}${fmtNum(x.w)}×${fmtNum(x.h)}`).join(', ')}`, pzpH(aRet)+' hojas')); }
+    const otros = []; let tiro = 0;
+    const pc = (info.puertasCierre||{})[id]; if(pc && pc.desOf>0.0005){ tiro += pc.desOf/PZP_A; otros.push(fila(`🗑️ De las hojas de puertas sobró ${pzpH(pc.sobra)} y se tiró`, pzpH(pc.desOf)+' hojas', pc.ret>0 ? 'se guardó de retazo '+pzpH(pc.ret) : 'no se guardó retazo')); }
+    (doc.retFilas||[]).filter(r=>r.itemId===id).forEach(rf=>{ const R0 = (Number(rf.w)||0)*(Number(rf.h)||0); if(!(R0>0)) return;
+      const sal = (rf.salio||[]).map(x=>{ const P = PIEZAS_AUDIT.find(y=>y.key===x.k); return P ? x.q+' '+hcNom(P) : ''; }).filter(Boolean).join(', ');
+      otros.push(fila(`♻️ Usaron el retazo ${fmtNum(rf.w)}×${fmtNum(rf.h)}${sal?': salió '+sal:''}`, rf.resto==='basura' ? 'lo demás a la basura' : 'lo demás sigue de retazo')); });
+    (doc.recortes||[]).filter(r=>r.itemId===id).forEach(rc=>{ const P = PIEZAS_AUDIT.find(x=>x.key===rc.k); if(P) otros.push(fila(`✂️ ${rc.q} ${hcNom(P)} recortada(s)`, rc.resto==='retazo' ? 'lo demás de retazo' : 'lo demás a la basura')); });
+    // Lo que se instaló ese día de este color y no está en la hoja (puede venir de lo ya cortado; si no, falta en la hoja).
+    const inst = {}; (info.insts||[]).forEach(l=>(l.piezasMel||[]).forEach(pp=>{ if(pp.itemId!==id || /^(Puerta|Marco|Fijo|Pared falsa|Extensi)/i.test(String(pp.n||''))) return; /* lo de puertas sale de las hojas de puertas */ const k = pzpKeyDeDim(id, pp.dim); if(!k) return; inst[k] = (inst[k]||0) + (Number(pp.q)||0); }));
+    const faltan = Object.keys(inst).map(k=>({k, n:Math.round(inst[k]-(hoja[k]||0))})).filter(x=>x.n>0).map(x=>({...x, h:hojasDe(x.k, x.n), P:PIEZAS_AUDIT.find(y=>y.key===x.k)})).filter(x=>x.P).sort((a,b)=>b.h-a.h);
+    const hFal = faltan.reduce((t,x)=>t+x.h,0);
+    // Lo normal: mermas del corte de este módulo en los últimos 30 días (las que tienen hojas cortadas).
+    const hace30 = new Date(Date.now()-30*864e5).toISOString(); let sq = 0, sh = 0;
+    (await db.collection('movimientos').get()).docs.map(x=>({id:x.id, ...x.data()})).forEach(m=>{ if(m.id===movId || m.modulo!==mod || m.motivo!=='hojaCorteDesperdicio' || m.anulado || m.estado==='rechazado' || (m.fecha||'')<hace30) return;
+      const mh = String(m.nota||'').match(/([\d.]+) hoja\(s\) cortadas/); if(!mh) return; sq += Number(m.cantidad)||0; sh += Number(mh[1])||0; });
+    const normal = sh>0 ? sq/sh : null, pct = H>0 ? q/H : null, sinPz = H>0 ? H - salio : 0;
+    // Veredicto
+    let ver;
+    if(H>0 && sinPz >= 0.9) ver = ['#dc2626', '🔴 No la apruebes todavía', `De ${fmtNum(H)} hojas solo están anotadas piezas por ${fmtNum(salio)}: <b>≈ ${fmtNum(sinPz)} hojas sin piezas</b>. Lo más probable es que no anotaron todo lo que salió.${faltan.length?` Ese día se instalaron piezas de ${col} que no están en la hoja (≈ ${fmtNum(hFal)} hojas): revisa la lista de abajo.`:''} Pide que corrijan la hoja de corte; la merma se corrige sola.`];
+    else if(pct!==null && pct > 0.10) ver = ['#ea580c', '🟠 Alta: revísala', `Se tiró el ${Math.round(pct*100)} % de lo cortado${normal!==null?` (lo normal en ${mod}: ${Math.round(normal*100)} %)`:''}.${pc && pc.desOf/PZP_A>=0.3 ? ` Casi todo es el sobrante de las hojas de puertas que se tiró: pregunta por qué no se guardó de retazo (un pedazo de 10×27 o más sirve).` : ''}`];
+    else if(pct!==null) ver = ['#16a34a', '✅ Normal', `Se tiró el ${Math.round(pct*100)} % de lo cortado${normal!==null?` (lo normal en ${mod}: ${Math.round(normal*100)} %)`:''}.`];
+    else ver = ['#64748b', 'ℹ️ Sin hojas cortadas ese día', 'Es lo que se tiró de un retazo, un recorte o el sobrante de las puertas.'];
+    ov.innerHTML = caja(`<div class="hint" style="margin:2px 0 8px">${mod} · ${col} · ${pzpFmtDia(f)}${mov?' · '+(mov.estado==='pendiente'?'por aprobar':mov.estado):''}</div>
+      <div style="border:2px solid ${ver[0]};background:${ver[0]}14;border-radius:12px;padding:10px;margin-bottom:10px"><div style="font-weight:900;font-size:16px;color:${ver[0]}">${ver[1]}</div><div style="font-size:14px;margin-top:3px;line-height:1.45">${ver[2]}</div></div>
+      ${H>0?`<div style="font-weight:900;font-size:15px">✂️ Se cortaron ${fmtNum(H)} hoja${H===1?'':'s'} (cierre del turno). Salió:</div>${L.join('') || '<p class="hint">No anotaron ninguna pieza de este color.</p>'}
+      ${fila('<b>Total que salió</b> (con el rendimiento de la receta)', fmtNum(salio)+' hojas')}`:''}
+      ${otros.length?`<div style="font-weight:900;font-size:15px;margin-top:10px">Además, ese día:</div>${otros.join('')}`:''}
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding:10px;border-radius:12px;background:#fef2f2;border:1px solid #fca5a5;font-size:15.5px"><span><b>🗑️ Merma (se tiró)</b>${q>0?`<span class="hint" style="display:block;margin:0">≈ ${q>=1?Math.floor(q)+' hoja'+(Math.floor(q)===1?'':'s')+' completa'+(Math.floor(q)===1?'':'s')+(q-Math.floor(q)>=0.02?' y un pedazo de 122 × '+Math.round((q-Math.floor(q))*244)+' cm':''):'un pedazo de 122 × '+Math.round(q*244)+' cm'}</span>`:''}</span><b>${fmtNum(q)} hoja${q===1?'':'s'}${pct!==null?' · '+Math.round(pct*100)+' %':''}</b></div>
+      ${faltan.length?`<div style="font-weight:900;font-size:15px;margin-top:12px">🔧 Se instaló ese día y no está en la hoja</div><div class="hint" style="margin:0 0 4px">Pudo salir de lo ya cortado; si no, falta en la hoja de corte.</div>${faltan.map(x=>fila(`${x.n} ${hcNom(x.P)} <span class="hint" style="margin:0">${x.P.dim}</span>`, '≈ '+fmtNum(x.h)+' hojas')).join('')}`:''}
+      <p class="hint" style="margin:10px 0 0">El rendimiento es el de la receta (cuántas piezas salen de una hoja), el mismo con el que se descuentan las instalaciones. Esto solo enseña; no mueve nada.</p>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" style="background:#0e7490" onclick="document.getElementById('hc-merma-ov').remove();entrarModulo('${mod}','home').then(()=>{ hcFecha='${f}'; hcCap=null; pzpD=null; irA('hcorte'); })">✂️ Abrir la hoja de corte</button></div>`);
+  }catch(e){ ov.innerHTML = caja(`<p class="hint">No se pudo revisar: ${e.message}</p>`); }
+}
 async function hcDesperdicioSync0(mod, f){
   // v276 (pedido por el usuario, revisado a fondo): en REAL, la hoja de corte deja el CORTADO oficial igual a lo que
   // físicamente salió, valuado con el MISMO rendimiento con el que lo descuentan las instalaciones:

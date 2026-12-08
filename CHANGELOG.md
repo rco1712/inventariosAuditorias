@@ -4,6 +4,17 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v359 — (en preparación)
+- **«🔍 ¿Qué salió de las hojas?» en cada merma del corte** (pedido por Dirección: «quiero poder verificar si están tirando de más»).
+  En ✅ Aprobaciones, cada merma de la hoja del cortador trae un botón que enseña (`hcMermaVer`, solo consulta, no mueve nada):
+  - cuántas hojas se cortaron (cierre del turno) y qué salió: cada pieza con sus hojas según la receta y cuántas salen por hoja, lo
+    hecho a la medida, las hojas para puertas (con su calle) y el retazo guardado; el total que salió y la merma (en hojas, % y tamaño);
+  - lo demás de ese día: sobrante de las puertas que se tiró, retazos usados y recortes;
+  - **lo que se instaló ese día de ese color y no está en la hoja** (sin puertas, marcos ni fijos, que salen de las hojas de puertas);
+  - un veredicto: 🔴 «No la apruebes todavía» si hay ≈ 1 hoja o más sin piezas anotadas (Apodaca Blanco 5-dic: 31 hojas, faltaban
+    110 + 110 piezas de cajón → 5.14 de merma), 🟠 «Alta» arriba de 10 % (y si casi todo es el sobrante de puertas, lo dice) o ✅ «Normal»,
+    comparado con lo normal del módulo en 30 días; y «✂️ Abrir la hoja de corte» para corregirla.
+
 ## v358 — 8-dic-2026
 - **Dirección, más limpia: 4 pestañas — 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más** (pedido por Dirección: «está muy revuelto…
   ocupo que me dejes todo lo que ocupo para auditoría y lo diario»). No se quitó nada: lo que casi no se usa queda cerrado en
