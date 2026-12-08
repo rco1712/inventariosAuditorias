@@ -137,8 +137,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     y «🗂️ Se capturó de más» (panel `acc 'dup'`: enseña las otras capturas de esa calle y si sobró ese material en una hoja del día;
     `verifRepetida(id,true)` anula sus descuentos y el material regresa, `verifRepetida(id)` lo quita sin regresar material). Puertas: además «⏳ Se instala otro día».
   - **📄 Ficha de la instalación** (`instFicha(id)`, v341): todo lo que le pasó y cada movimiento con su estado. Solo consulta.
-  - **Acta de regreso** (`verifDestGuardar`): lo que regresa se aplica directo. Desde v356, en el sistema nuevo no hay «Sobrantes»: ↩️ Se
-    aprovecha (piezas de la lista a piezas; puertas, fijos y marcos a la lista de retazos con su medida, `retMed`) · 🗑️ Merma · ❌ No la tengo. Desde v341 la **merma** y lo que el
+  - **Acta de regreso** (`verifDestGuardar`): lo que regresa se aplica directo. Desde v356, en el sistema nuevo no hay «Sobrantes»: 📦 Regresa
+    al inventario (se llamó «↩️ Se aprovecha» hasta v359; piezas de la lista a piezas; puertas, fijos y marcos a la lista de retazos con su medida, `retMed`) · 🗑️ Merma · ❌ No la tengo. Desde v341 la **merma** y lo que el
     coordinador dice que **no tiene** van como merma pendiente (lote propio, `cuentaPendiente`) a Aprobaciones: descuenta igual que antes;
     si Dirección la rechaza, ese material cuenta como que sí está.
   - `verifGuardar` ya no sobrescribe quién verificó (`verif.por/fecha`) cuando el coordinador decide (v341).

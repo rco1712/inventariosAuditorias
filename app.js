@@ -10318,7 +10318,7 @@ function novedadesCoord(){
   ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0">
     <div style="font-size:24px;font-weight:900;line-height:1.2">📱 Tu app cambió</div>
     <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(14,116,144,.08);border:2px solid #0e7490;font-size:15px;line-height:1.45"><b>♻️ Ya no hay Sobrantes:</b><br>
-      Cuando algo <b>no se instaló</b>, en el acta eliges <b>↩️ Se aprovecha</b> o 🗑️ Merma.<br>
+      Cuando algo <b>no se instaló</b>, en el acta eliges <b>📦 Regresa al inventario</b> o 🗑️ Merma.<br>
       🚪 Las puertas, fijos y marcos que regresan quedan en tu <b>lista de retazos con su medida y su calle</b>: en «Hoja 2» los tocas cuando el cortador los use.<br>
       🔁 Si la misma puerta se vuelve a instalar, la app te pregunta <b>«¿Son las mismas?»</b>: contesta Sí.</div>
     <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.08);border:2px solid #16a34a;font-size:15px;line-height:1.45"><b>✂️ En la hoja de corte:</b><br>
@@ -10400,7 +10400,7 @@ const AYUDA_COORD = [
   ['➕','Garantía o piezas encontradas', ['Toca ➕ Otro movimiento.','Elige lo que pasó: garantía, piezas encontradas, tubos ahorrados, merma de mueble armado o herramienta.'], "coordMenu('otro')"],
   ['🌙','Cierre del turno y hoja de corte', ['En la tarde: Inicio → 4 Cierre del turno.','Cuenta las hojas completas y los herrajes que te pide; la app calcula lo que se cortó.','Sigue con la hoja del cortador: cópiala tal cual, todo seguido.'], "irA('cierre')"],
   ['🧩','Me salen piezas sin explicar', ['Son piezas que se instalaron y no están en tu hoja de corte.','Contesta de dónde salieron: ✂️ se cortaron · ♻️ de un retazo · ❓ no sé.','Si no se aclaran, salen como faltante en tu auditoría.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
-  ['❌','Dirección dice que una instalación no se hizo', ['Te sale en ⚠️ Te toca, en tu Inicio.','Elige a dónde va cada pieza: ↩️ se aprovecha (a tus piezas o a retazos con su medida) o 🗑️ merma, y firma el Acta de regreso.','Una puerta se puede pasar a otro día.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
+  ['❌','Dirección dice que una instalación no se hizo', ['Te sale en ⚠️ Te toca, en tu Inicio.','Elige a dónde va cada pieza: 📦 regresa al inventario (a tus piezas o a retazos con su medida) o 🗑️ merma, y firma el Acta de regreso.','Una puerta se puede pasar a otro día.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
   ['✏️','Capturé algo mal', ['📜 Historial → ⏳ Pendientes de aprobar.','Si todavía no se aprueba: bórralo y vuelve a capturarlo bien.','Si ya se aprobó: avísale a Dirección, ella lo corrige.'], "irA('pend')"]
 ];
 const AYUDA_PALABRAS = [
@@ -11032,7 +11032,7 @@ function verifCoordHtml(){
         txt = (v.intentos?`Dirección marcó <strong>otra vez</strong> que no se instal${pl?'aron':'ó'}. `:`No se instal${pl?'aron':'ó'}. `)+`¿Se va a instalar? Elige <strong>hoy</strong> u <strong>otro día</strong> (no se mueve material). Si ya <strong>no</strong> se va a instalar, elige a dónde va cada pieza de <strong>melamina</strong> (los herrajes regresan a tu inventario).`;
         if(!pl) txt = (v.intentos?`Dirección marcó <strong>otra vez</strong> que no se instaló. `:`No se instaló. `)+`Elige a dónde va cada pieza de <strong>melamina</strong> (los herrajes regresan a tu inventario).`; // v334: los muebles ya no se reagendan
         if(v.sinCambio) txt = `Dirección verificó que el modelo corregido <strong>tampoco</strong> se instaló. Los herrajes regresan solos. ¿A dónde va la melamina?`;
-        bt = verifCoordReprogHtml(l) + `<div style="display:grid;grid-template-columns:${sisNuevoMod(l.modulo)?'1fr 1fr':'1fr 1fr 1fr'};gap:6px;margin-top:8px"><button class="btn small" style="min-height:46px;padding:4px;background:#16a34a" onclick="verifDestino('${l.id}','inv')">${sisNuevoMod(l.modulo)?'↩️ Se aprovecha':'📦 A mi inventario'}</button>${sisNuevoMod(l.modulo)?'':`<button class="btn small" style="min-height:46px;padding:4px;background:#0e8a8a" onclick="verifDestino('${l.id}','sob')">🧩 A Sobrantes</button>`}<button class="btn small" style="min-height:46px;padding:4px;background:#dc2626" onclick="verifDestino('${l.id}','merma')">🗑️ A Merma</button>${v.sinCambio?'':`<button class="btn small" style="min-height:42px;background:#3E5CDE;grid-column:1/-1" onclick="verifCambioTrasNo('${l.id}')">✏️ Sí se instaló, pero otro modelo: corregir y mandar a verificar</button>`}</div>`; }
+        bt = verifCoordReprogHtml(l) + `<div style="display:grid;grid-template-columns:${sisNuevoMod(l.modulo)?'1fr 1fr':'1fr 1fr 1fr'};gap:6px;margin-top:8px"><button class="btn small" style="min-height:46px;padding:4px;background:#16a34a" onclick="verifDestino('${l.id}','inv')">${sisNuevoMod(l.modulo)?'📦 Regresa al inventario':'📦 A mi inventario'}</button>${sisNuevoMod(l.modulo)?'':`<button class="btn small" style="min-height:46px;padding:4px;background:#0e8a8a" onclick="verifDestino('${l.id}','sob')">🧩 A Sobrantes</button>`}<button class="btn small" style="min-height:46px;padding:4px;background:#dc2626" onclick="verifDestino('${l.id}','merma')">🗑️ A Merma</button>${v.sinCambio?'':`<button class="btn small" style="min-height:42px;background:#3E5CDE;grid-column:1/-1" onclick="verifCambioTrasNo('${l.id}')">✏️ Sí se instaló, pero otro modelo: corregir y mandar a verificar</button>`}</div>`; }
       else if(v.estado==='no' && v.puertas==='cambio'){ ic='✏️'; txt = 'Corregiste el modelo: Dirección lo va a volver a verificar.'; }
       else if(v.estado==='no'){ ic='❌'; txt = l.estado==='rechazado' ? 'No se instaló: se rechazó y el material regresó al inventario.' : 'No se instaló.'; }
       else if(v.estado==='parte'){ ic='🔸'; txt='Solo se instaló una parte: lo que regresó ya está en el inventario.'; }
@@ -11164,7 +11164,7 @@ function verifDestPintar(){
   if(!ov){ ov = document.createElement('div'); ov.id = 'verif-dest'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto'; document.body.appendChild(ov); }
   const nom = id => ((CATALOGO.find(i=>i.id===id)||{}).nombre||'').replace('Melamina ','');
   const un = c => (CATALOGO.find(i=>i.id===c.itemId)||{}).unidad||'', nomC = c => (CATALOGO.find(i=>i.id===c.itemId)||{}).nombre||'';
-  const VT = d => (V.nuevo && d==='inv') ? '↩️ Se aprovecha' : VD_TXT[d]; // v356
+  const VT = d => (V.nuevo && d==='inv') ? '📦 Regresa al inventario' : VD_TXT[d]; // v356
   const tot = {inv:0, sob:0, merma:0, falta:0}; V.rows.forEach(r=>{ tot[r.d] += r.q*r.u; });
   const btn = (i, d, on) => `<button class="btn small" style="flex:1;margin:0;min-height:38px;padding:2px 4px;font-size:12.5px;${on?`background:${VD_COL[d]}`:`background:transparent;color:${VD_COL[d]};border:1px solid ${VD_COL[d]};box-shadow:none`}" onclick="verifDestSet(${i},'${d}')">${VT(d)}</button>`;
   ov.innerHTML = `<div style="width:100%;max-width:460px;background:var(--card);color:var(--ink);border:2px solid #dc2626;border-radius:18px;padding:14px;margin-top:8px">
@@ -11173,7 +11173,7 @@ function verifDestPintar(){
     ${V.herr.length?`<div style="margin-top:10px;font-size:15px;font-weight:900">🔩 Herrajes: ¿cuántos tienes?</div><div class="hint" style="margin:2px 0 0">Solo regresa a tu inventario lo que tienes.</div>
     ${V.herr.map((h,i)=>{ const it = CATALOGO.find(z=>z.id===h.itemId)||{}, ok = h.tengo>=h.q-1e-9; return `<div style="margin-top:6px;padding:8px 10px;border-radius:12px;border:2px solid ${ok?'#16a34a':'#dc2626'};display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><strong>${it.nombre||''}</strong><div class="hint" style="margin:0">Regresan ${fmtNum(h.q)} ${it.unidad||''}${ok?' · <span style="color:#16a34a;font-weight:800">Sí los tengo</span>':` · <span style="color:#dc2626;font-weight:800">faltan ${fmtNum(h.q-h.tengo)}</span>`}</div></div>
       <button class="btn small" style="margin:0;min-height:36px;width:36px;padding:0" onclick="verifDestTengo(${i},-1)">−</button><input type="number" min="0" max="${h.q}" value="${fmtNum(h.tengo)}" style="width:56px;min-width:56px;text-align:center;margin:0" onchange="verifDestTengoSet(${i},this.value)"><button class="btn small" style="margin:0;min-height:36px;width:36px;padding:0" onclick="verifDestTengo(${i},1)">+</button></div>`; }).join('')}`:''}
-    ${V.rows.length?`<div style="margin-top:12px;font-size:15px;font-weight:900">🪵 ¿A dónde va cada pieza de melamina?</div>${V.nuevo?'<div class="hint" style="margin:2px 0 0">↩️ <b>Se aprovecha</b>: las piezas de la lista regresan a tus piezas; puertas, fijos y marcos quedan como <b>retazo con su medida</b> (el cortador los ve en su hoja).</div>':''}
+    ${V.rows.length?`<div style="margin-top:12px;font-size:15px;font-weight:900">🪵 ¿A dónde va cada pieza de melamina?</div>${V.nuevo?'<div class="hint" style="margin:2px 0 0">📦 <b>Regresa al inventario</b>: los herrajes y las piezas de la lista regresan a tu inventario; puertas, fijos y marcos quedan como <b>retazo con su medida</b> (el cortador los ve en su hoja).</div>':''}
     <div class="row" style="gap:6px;margin-top:6px;flex-wrap:nowrap"><span class="hint" style="margin:0;white-space:nowrap">Todo a:</span>${(V.nuevo?['inv','merma']:['inv','sob','merma']).map(d=>`<button class="btn small" style="flex:1;margin:0;min-height:34px;padding:2px;font-size:12px;background:transparent;color:${VD_COL[d]};border:1px solid ${VD_COL[d]};box-shadow:none" onclick="verifDestTodo('${d}')">${VT(d)}</button>`).join('')}</div>
     ${V.rows.map((r,i)=>`<div style="margin-top:8px;padding:9px 10px;border-radius:12px;border:2px solid ${VD_COL[r.d]};background:linear-gradient(0deg,${VD_COL[r.d]}12,${VD_COL[r.d]}12),var(--card)">
       <div class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><div style="min-width:0"><strong>${r.n==='Melamina (toda)'?'Melamina '+nom(r.itemId):`${fmtNum(r.q)} × ${r.n}`}</strong>${r.dim?` <span class="hint" style="margin:0">${r.dim} cm</span>`:''}<div class="hint" style="margin:0">${nom(r.itemId)} · ${fmtNum(r.q*r.u)} hoja</div></div>
@@ -12103,7 +12103,7 @@ function renderRetornoComps(){
     const sirve = c.estado==='sirve', sob = c.estado==='sobrante';
     return `<div class="movitem" style="flex-direction:column;align-items:stretch;gap:8px;${sirve?'border-color:var(--ok)':(sob?'border-color:#0e8a8a':'')}">
       <div><span class="invname">${fmtNum(c.n)} × ${c.label}</span><span class="hint" style="display:block;margin:2px 0 0">${c.kind==='hoja'?'Melamina / MDF':'Herraje'}</span></div>
-      <div class="chips"><button class="chip ${sirve?'on':''}" onclick="retMarcar(${i},'sirve')">${c.kind==='hoja' && sisNuevoMod((garRet.log&&garRet.log.modulo)||modulo())?'↩️ Se aprovecha':'✅ Sirve'}</button>${c.kind==='hoja' && !sisNuevoMod((garRet.log&&garRet.log.modulo)||modulo())?`<button class="chip ${sob?'on':''}" onclick="retMarcar(${i},'sobrante')">🧩 Sobrante</button>`:''}<button class="chip ${c.estado==='merma'?'on':''}" onclick="retMarcar(${i},'merma')">🗑️ Merma</button></div>
+      <div class="chips"><button class="chip ${sirve?'on':''}" onclick="retMarcar(${i},'sirve')">${c.kind==='hoja' && sisNuevoMod((garRet.log&&garRet.log.modulo)||modulo())?'📦 Regresa al inventario':'✅ Sirve'}</button>${c.kind==='hoja' && !sisNuevoMod((garRet.log&&garRet.log.modulo)||modulo())?`<button class="chip ${sob?'on':''}" onclick="retMarcar(${i},'sobrante')">🧩 Sobrante</button>`:''}<button class="chip ${c.estado==='merma'?'on':''}" onclick="retMarcar(${i},'merma')">🗑️ Merma</button></div>
       ${sob?'<p class="hint" style="margin:0">Se aparta en 🧩 Sobrantes para aprovecharla después; cuando se transforme, las piezas que salgan regresan al inventario.</p>':''}
       ${sirve && c.n>1 ? `<label class="hint">¿Cuántas sirven? (de ${fmtNum(c.n)})<input type="number" min="0" max="${c.n}" inputmode="numeric" value="${c.sirven}" style="margin-top:4px" oninput="garRet.comps[${i}].sirven=Math.min(${c.n},Math.max(0,Number(this.value)||0))"></label>` : ''}
     </div>`;
@@ -20093,6 +20093,14 @@ async function hcMermaDobleRevisarTodo(){ if(_hcDoblesRev || !esAdmin()) return;
 // Para decidir una merma del corte: de las hojas que se cortaron, qué piezas salieron (con su rendimiento de receta), qué se
 // guardó de retazo, qué se tiró y si es normal. Avisa cuando faltan piezas en la hoja (Apodaca Blanco 5-dic: 31 hojas y no
 // anotaron 110 + 110 piezas de cajón que sí se instalaron ese día → 5.14 hojas a merma). Solo consulta: no mueve nada.
+// v359: «salen N por hoja» de la receta y cuántas caben de verdad en una hoja sola (sierra de 5 mm).
+function hcRendTxt(dim, rec){
+  const [w,h] = String(dim).split(/[×x]/).map(parseFloat); const k = 0.5;
+  const f = (a,b) => Math.floor((122+k)/(a+k)) * Math.floor((244+k)/(b+k));
+  const caben = (w>0 && h>0) ? (porHojaConfirmado(w,h) || Math.max(f(w,h), f(h,w))) : 0;
+  const r = rec>=10 ? Math.round(rec) : Math.round(rec*10)/10;
+  return `receta: ${fmtNum(r)} por hoja` + (caben>0 && caben < rec*0.95 ? ` · en una hoja sola caben <b>${caben}</b>` : '');
+}
 async function hcMermaVer(mod, f, id, movId){
   let ov = document.getElementById('hc-merma-ov');
   if(!ov){ ov = document.createElement('div'); ov.id = 'hc-merma-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
@@ -20113,7 +20121,7 @@ async function hcMermaVer(mod, f, id, movId){
     const fila = (t, v, extra) => `<div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14.5px"><span style="flex:1">${t}${extra?`<span class="hint" style="display:block;margin:0">${extra}</span>`:''}</span><strong style="white-space:nowrap">${v}</strong></div>`;
     const L = [], hoja = {}; let salio = 0;
     (cc.piezas||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k), n = Number(r.q)||0; if(!P || !(n>0)) return; hoja[r.k] = (hoja[r.k]||0) + n;
-      const h = hojasDe(r.k, n); salio += h; L.push(fila(`${n} ${hcNom(P)} <span class="hint" style="margin:0">${P.dim}</span>`, fmtNum(h)+' hoja'+(Math.abs(h-1)<0.005?'':'s'), h>0 ? `salen ${n/h>=10 ? Math.round(n/h) : fmtNum(Math.round(n/h*10)/10)} por hoja` : '')); });
+      const h = hojasDe(r.k, n); salio += h; L.push(fila(`${n} ${hcNom(P)} <span class="hint" style="margin:0">${P.dim}</span>`, fmtNum(h)+' hoja'+(Math.abs(h-1)<0.005?'':'s'), h>0 ? hcRendTxt(P.dim, n/h) : '')); });
     (cc.otras||[]).forEach(r=>{ const a = (Number(r.q)||0)*(Number(r.w)||0)*(Number(r.h)||0); if(!(a>0)) return; salio += a/PZP_A; L.push(fila(`${r.q} a la medida ${fmtNum(r.w)}×${fmtNum(r.h)}`, pzpH(a)+' hojas')); });
     const salioPz = salio, pa = Number(cc.puertasOtroDia)||0, ex = hcPuertasEx(id, cc, H);
     if(pa>0) L.push(fila(`🚪 Hojas para puertas${cc.puertasDir?' ('+escCalle(cc.puertasDir)+')':''}`, fmtNum(pa)+' hoja'+(pa===1?'':'s'), ex>0 ? 'parte de las piezas de arriba salió de lo que sobró de estas hojas' : ''));
@@ -20133,15 +20141,29 @@ async function hcMermaVer(mod, f, id, movId){
     const hFal = faltan.reduce((t,x)=>t+x.h,0);
     // Lo normal: mermas del corte de este módulo en los últimos 30 días (las que tienen hojas cortadas).
     const hace30 = new Date(Date.now()-30*864e5).toISOString(); let sq = 0, sh = 0;
-    (await db.collection('movimientos').get()).docs.map(x=>({id:x.id, ...x.data()})).forEach(m=>{ if(m.id===movId || m.modulo!==mod || m.motivo!=='hojaCorteDesperdicio' || m.anulado || m.estado==='rechazado' || (m.fecha||'')<hace30) return;
+    (await db.collection('movimientos').get()).docs.map(x=>({id:x.id, ...x.data()})).forEach(m=>{ if(m.id===movId || m.modulo!==mod || m.motivo!=='hojaCorteDesperdicio' || m.anulado || m.estado==='rechazado' || (m.fecha||'')<hace30 || /^mdf/.test(m.itemId||'')!==/^mdf/.test(id)) return; // v359: MDF con MDF, melamina con melamina
       const mh = String(m.nota||'').match(/([\d.]+) hoja\(s\) cortadas/); if(!mh) return; sq += Number(m.cantidad)||0; sh += Number(mh[1])||0; });
     const normal = sh>0 ? sq/sh : null, pct = H>0 ? q/H : null, sinPz = H>0 ? H - salio : 0;
-    // Veredicto
+    // Veredicto (v359, pedido por Dirección: «que diga si la merma es correcta: se cortaron las piezas que deben ser con su rendimiento»).
+    // Se acomodan las piezas anotadas como en el taller (hojasParaCortesCombinado: sierra de 5 mm, las chicas en el sobrante de las grandes)
+    // para saber cuántas hojas de verdad necesitan. La receta supone que se aprovecha toda la hoja; en MDF casi nunca se puede
+    // (fondo de cajón 49.4×33: la receta cuenta 17.8 por hoja y caben 14), por eso su merma siempre sale alta aunque esté bien.
+    const cortesF = []; let aPz = 0;
+    (cc.piezas||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k), n = Number(r.q)||0; if(!P || !(n>0)) return; const [w,h] = String(P.dim).split(/[×x]/).map(parseFloat); if(w>0 && h>0){ cortesF.push({ancho:w, alto:h, cantidad:n}); aPz += n*w*h; } });
+    (cc.otras||[]).forEach(r=>{ const w = Number(r.w)||0, h = Number(r.h)||0, n = Number(r.q)||0; if(w>0 && h>0 && n>0){ cortesF.push({ancho:w, alto:h, cantidad:n}); aPz += n*w*h; } });
+    let need = null, libreUtil = 0, libreTxt = '';
+    if(H>0 && !(ex>0) && cortesF.length){ try{ const RP = hojasParaCortesCombinado(cortesF); need = RP.hojas + pa;
+      (RP.sobrantesHoja||[]).forEach(sh=>{ const l = sh.libre; if(l && Math.min(l.w,l.h)>=10 && Math.max(l.w,l.h)>=27){ libreUtil += l.w*l.h/PZP_A; if(!libreTxt) libreTxt = fmtNum(l.w)+'×'+fmtNum(l.h); } }); }catch(e){ need = null; } }
+    const pudoRet = Math.max(0, libreUtil - aRet/PZP_A);
     let ver;
-    if(H>0 && sinPz >= 0.9) ver = ['#dc2626', '🔴 No la apruebes todavía', `De ${fmtNum(H)} hojas solo están anotadas piezas por ${fmtNum(salio)}: <b>≈ ${fmtNum(sinPz)} hojas sin piezas</b>. Lo más probable es que no anotaron todo lo que salió.${faltan.length?` Ese día se instalaron piezas de ${col} que no están en la hoja (≈ ${fmtNum(hFal)} hojas): revisa la lista de abajo.`:''} Pide que corrijan la hoja de corte; la merma se corrige sola.`];
-    else if(pct!==null && pct > 0.10) ver = ['#ea580c', '🟠 Alta: revísala', `Se tiró el ${Math.round(pct*100)} % de lo cortado${normal!==null?` (lo normal en ${mod}: ${Math.round(normal*100)} %)`:''}.${pc && pc.desOf/PZP_A>=0.3 ? ` Casi todo es el sobrante de las hojas de puertas que se tiró: pregunta por qué no se guardó de retazo (un pedazo de 10×27 o más sirve).` : ''}`];
-    else if(pct!==null) ver = ['#16a34a', '✅ Normal', `Se tiró el ${Math.round(pct*100)} % de lo cortado${normal!==null?` (lo normal en ${mod}: ${Math.round(normal*100)} %)`:''}.`];
+    if(H>0 && need!==null && H - need >= 0.9) ver = ['#dc2626', '🔴 La merma NO es correcta: no la apruebes', `Acomodadas como en el taller (sierra de 5 mm), las piezas que anotaron caben en <b>${fmtNum(need)} hojas</b> y se cortaron <b>${fmtNum(H)}</b>: sobran <b>${fmtNum(H-need)} hojas</b>. Faltan piezas en la hoja o se tiró material bueno.${faltan.length?` Ese día se instalaron piezas de ${col} que no están en la hoja: revisa la lista de abajo.`:''} Pide que corrijan la hoja de corte; la merma se corrige sola.`];
+    else if(H>0 && need===null && sinPz >= 0.9) ver = ['#dc2626', '🔴 La merma NO es correcta: no la apruebes', `De ${fmtNum(H)} hojas solo están anotadas piezas por ${fmtNum(salio)}: <b>≈ ${fmtNum(sinPz)} hojas sin piezas</b>. Pide que corrijan la hoja de corte; la merma se corrige sola.`];
+    else if(H>0 && need!==null && pudoRet >= 0.25 && q >= 0.25) ver = ['#ea580c', '🟠 Las piezas están bien, pero se tiró un pedazo que servía', `Las piezas caben en ${fmtNum(need)} hojas y se cortaron ${fmtNum(H)} (correcto), pero en la última hoja sobró un pedazo de <b>≈ ${libreTxt}</b>${aRet>0?' y solo se guardó de retazo '+pzpH(aRet)+' hojas':' y no se guardó de retazo'}. Pide que lo guarden como retazo (un pedazo de 10×27 o más sirve).`];
+    else if(H>0 && need!==null) ver = ['#16a34a', '✅ La merma es correcta', `Se cortaron las hojas que deben ser: las piezas que anotaron necesitan <b>${fmtNum(need)} hoja${need===1?'':'s'}</b> acomodadas como en el taller (sierra de 5 mm) y se cortaron <b>${fmtNum(H)}</b>. Lo que se tiró son orillas que no alcanzan para otra pieza.${salio < need - 0.5 ? ` <i>La receta dice ${fmtNum(salio)} porque supone que se aprovecha toda la hoja; con estas medidas no caben más (por eso ${it.cat==='MDF'?'en MDF ':''}la merma sale alta).</i>` : ''}`];
+    else if(pct!==null && pct > 0.10) ver = ['#ea580c', '🟠 Alta: revísala', `Se tiró el ${Math.round(pct*100)} % de lo cortado.${pc && pc.desOf/PZP_A>=0.3 ? ` Casi todo es el sobrante de las hojas de puertas que se tiró: pregunta por qué no se guardó de retazo (un pedazo de 10×27 o más sirve).` : ''}`];
+    else if(pct!==null) ver = ['#16a34a', '✅ La merma es correcta', `Se tiró el ${Math.round(pct*100)} % de lo cortado.`];
     else ver = ['#64748b', 'ℹ️ Sin hojas cortadas ese día', 'Es lo que se tiró de un retazo, un recorte o el sobrante de las puertas.'];
+    if(pct!==null && normal!==null) ver[2] += `<div class="hint" style="margin:6px 0 0">Se tiró el ${Math.round(pct*100)} % · lo normal en ${mod} (${/^mdf/.test(id)?'MDF':'melamina'}): ${Math.round(normal*100)} % (30 días).</div>`;
     ov.innerHTML = caja(`<div class="hint" style="margin:2px 0 8px">${mod} · ${col} · ${pzpFmtDia(f)}${mov?' · '+(mov.estado==='pendiente'?'por aprobar':mov.estado):''}</div>
       <div style="border:2px solid ${ver[0]};background:${ver[0]}14;border-radius:12px;padding:10px;margin-bottom:10px"><div style="font-weight:900;font-size:16px;color:${ver[0]}">${ver[1]}</div><div style="font-size:14px;margin-top:3px;line-height:1.45">${ver[2]}</div></div>
       ${H>0?`<div style="font-weight:900;font-size:15px">✂️ Se cortaron ${fmtNum(H)} hoja${H===1?'':'s'} (cierre del turno). Salió:</div>${L.join('') || '<p class="hint">No anotaron ninguna pieza de este color.</p>'}

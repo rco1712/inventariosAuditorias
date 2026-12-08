@@ -11,9 +11,14 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
     hecho a la medida, las hojas para puertas (con su calle) y el retazo guardado; el total que salió y la merma (en hojas, % y tamaño);
   - lo demás de ese día: sobrante de las puertas que se tiró, retazos usados y recortes;
   - **lo que se instaló ese día de ese color y no está en la hoja** (sin puertas, marcos ni fijos, que salen de las hojas de puertas);
-  - un veredicto: 🔴 «No la apruebes todavía» si hay ≈ 1 hoja o más sin piezas anotadas (Apodaca Blanco 5-dic: 31 hojas, faltaban
-    110 + 110 piezas de cajón → 5.14 de merma), 🟠 «Alta» arriba de 10 % (y si casi todo es el sobrante de puertas, lo dice) o ✅ «Normal»,
-    comparado con lo normal del módulo en 30 días; y «✂️ Abrir la hoja de corte» para corregirla.
+  - **¿La merma es correcta?** Las piezas anotadas se acomodan como en el taller (`hojasParaCortesCombinado`, sierra de 5 mm) para saber
+    cuántas hojas de verdad necesitan: ✅ «La merma es correcta» si se cortaron esas · 🔴 «NO es correcta» si sobran ≈ 1 hoja o más
+    (Apodaca Blanco 5-dic: caben en 26 y se cortaron 31) · 🟠 si quedó un pedazo útil (10×27 o más) sin guardar (Escobedo Nogal 5-dic).
+    Con puertas que comparten hoja, se usa el porcentaje. Comparado con lo normal del módulo (MDF con MDF) en 30 días.
+  - Por pieza, la receta y cuántas caben de verdad en una hoja (`hcRendTxt`). **Por qué el MDF siempre sale alto:** la receta supone que se
+    usa toda la hoja; el fondo de cajón 49.4×33 cuenta 17.8 por hoja y caben 14 (Apodaca 4-dic: receta 33.99, se necesitan 40, se cortaron 40).
+  - «✂️ Abrir la hoja de corte» para corregirla.
+- Acta de regreso (sistema nuevo): «↩️ Se aprovecha» ahora dice **«📦 Regresa al inventario»** (Escobedo no encontraba la opción).
 
 ## v358 — 8-dic-2026
 - **Dirección, más limpia: 4 pestañas — 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más** (pedido por Dirección: «está muy revuelto…
