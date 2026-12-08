@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v354 — (en preparación)
+## v354 — 2026-12-08
 - **PDF de la auditoría: el ajuste del cortado va aparte** (pedido por Dirección: confundía entre los faltantes). Los renglones de cuadre
   (`cuadre`) salen en su propia sección «Ajuste del cortado (no es faltante ni sobrante)» (Color · Cortado en la app · Piezas + retazos ·
   Ajuste) y ya no en «Lo que falta» ni en «Lo que sobra». La pantalla «Diferencias por decidir» queda igual.
