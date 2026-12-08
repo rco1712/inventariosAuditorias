@@ -61,7 +61,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `index.html` | Estructura, CSS, carga de librerías (CDN), registro del service worker, banner «Hay una versión nueva» y recarga sola si no hay captura en curso (`hayCapturaEnCurso`). |
 | `bootstrap.js` | Arranque: importa los módulos y llama a `app.js`. |
 | `app.js` | **Toda la app** (~20 mil líneas, un solo archivo a propósito). Ver el mapa en §6. |
-| `db.js` | Datos **locales primero**: Dexie/IndexedDB, sincronizado con Supabase (tabla `docs`). API tipo Firestore: `db.collection(c).doc(id).set/update/get`, `.where().get()`. Los pendientes se suben solos cuando hay señal. |
+| `db.js` | Datos **locales primero**: Dexie/IndexedDB, sincronizado con Supabase (tabla `docs`). API tipo Firestore: `db.collection(c).doc(id).set/update/get`, `.where().get()`. Los pendientes se suben solos cuando hay señal. Desde v357 se sube **solo lo que cambió ese celular** (`_campos`) encima de lo que hay en la nube, y un borrado de otro aparato se respeta: un celular atrasado ya no borra lo que otro hizo (p. ej. la verificación). |
 | `auth.js` | Sesión y perfil. Desde v332, la sesión espera máximo 4 s y el perfil sale del celular (se actualiza por detrás). |
 | `supabase.js` | Cliente de Supabase (solo la llave pública). |
 | `sw.js` | Service worker. Guarda la app para abrir sin internet. Desde v332, internet con **3 s máximo** y si no, la copia guardada; las librerías del CDN, de la caché primero. |
