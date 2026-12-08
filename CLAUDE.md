@@ -133,7 +133,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     y «🗂️ Se capturó de más» (panel `acc 'dup'`: enseña las otras capturas de esa calle y si sobró ese material en una hoja del día;
     `verifRepetida(id,true)` anula sus descuentos y el material regresa, `verifRepetida(id)` lo quita sin regresar material). Puertas: además «⏳ Se instala otro día».
   - **📄 Ficha de la instalación** (`instFicha(id)`, v341): todo lo que le pasó y cada movimiento con su estado. Solo consulta.
-  - **Acta de regreso** (`verifDestGuardar`): lo que regresa a inventario o a Sobrantes se aplica directo. Desde v341 la **merma** y lo que el
+  - **Acta de regreso** (`verifDestGuardar`): lo que regresa se aplica directo. Desde v356, en el sistema nuevo no hay «Sobrantes»: ↩️ Se
+    aprovecha (piezas de la lista a piezas; puertas, fijos y marcos a la lista de retazos con su medida, `retMed`) · 🗑️ Merma · ❌ No la tengo. Desde v341 la **merma** y lo que el
     coordinador dice que **no tiene** van como merma pendiente (lote propio, `cuentaPendiente`) a Aprobaciones: descuenta igual que antes;
     si Dirección la rechaza, ese material cuenta como que sí está.
   - `verifGuardar` ya no sobrescribe quién verificó (`verif.por/fecha`) cuando el coordinador decide (v341).
@@ -193,6 +194,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   (`piezasPz`, o un modo en `pzpOtroAuto`); si no, queda «sin acomodar» y sale en ¿Todo fluye? («movimientos del cortado sin piezas»,
   `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; desde v345 una garantía mixta baja sus piezas y solo lo de medida va a `puertaSob` (`porCortarQ`); lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra`. Corregir o borrar un corte
   vuelve a calcular la merma de su hoja (`hcDesperdicioSync`). Si agregas un movimiento nuevo que toque el cortado, dale sus piezas.
+- **Lista de retazos** (`pzpRetLista`, v345/v356): auditoría (`retMed`), corte («¿sobró retazo?»), puertas y lo que regresó (devoluciones con
+  `retMed`). Sale con «Hoja 2» (`retFilas`), cuando se tira, con la auditoría o cuando la misma puerta se vuelve a instalar. Al capturar una
+  puerta igual a una que regresó, `puertaDeRegreso` pregunta «¿Son las mismas?» para no volver a cobrar las tiras. Sobrantes de antes: `sobARetazo`.
 - **Piezas a la medida del conteo inicial** (v353, `pendIni`): son lo apartado para puertas del conteo; las puertas lo usan después de lo
   apartado en la hoja de corte y antes del retazo. No entran a `R.pend` (para que «lo que sobró de las hojas para puertas» no las tire).
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre

@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v355';
+const APP_VERSION = 'v356';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -8255,7 +8255,7 @@ function renderInst(){
       <button class="btn small" style="margin-top:10px;width:100%;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="instSub='historial';instRegreso=false;instRegresoLibre=false;renderInst()">📅 Ver instalaciones anteriores</button>
       ${esSoloLectura()?'':`<button class="btn small" style="margin-top:8px;width:100%;background:transparent;color:#1f9d55;border:1px solid var(--line);box-shadow:none" onclick="instSub='historial';instRegreso=true;instRegresoLibre=false;renderInst()">↩️ Regresó una instalación completa que no está en la app</button>
       ${esAdmin()?'':`<p class="hint" style="margin:8px 0 0">Si la instalación sí está en la app, no uses este botón: Dirección la marca como "no se instaló" al verificar y entonces decides a dónde va el material.</p>`}
-      <button class="btn small" style="margin-top:8px;width:100%;background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none" onclick="irA('sob')">🧩 Regresaron piezas sueltas sin instalar → Sobrantes</button>`}
+      ${sisNuevoMod(modulo())?'':`<button class="btn small" style="margin-top:8px;width:100%;background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none" onclick="irA('sob')">🧩 Regresaron piezas sueltas sin instalar → Sobrantes</button>`}`}
     </div>
     <div id="inst-body"></div>`;
   if(instSub==='mueble') renderInstMueble();
@@ -8407,7 +8407,7 @@ function cambioPreviewHtml(consumo, accion){
   const falta = hojas.filter(x=>!c.dest[x.itemId]).length;
   const filaHoja = x => `<div style="padding:8px 10px;border:1px solid ${c.dest[x.itemId]?'var(--line)':'#d97706'};border-radius:12px;margin-top:6px">
       <div style="font-weight:700">${nom(x)}</div>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px">${Object.keys(CAMBIO_DEST).map(k=>{ const on = c.dest[x.itemId]===k, t = CAMBIO_DEST[k];
+      <div style="display:grid;grid-template-columns:repeat(${sisNuevoMod(modulo())?2:3},minmax(0,1fr));gap:6px;margin-top:6px">${Object.keys(CAMBIO_DEST).filter(k=>!(k==='sob' && sisNuevoMod(modulo()))).map(k=>{ const on = c.dest[x.itemId]===k, t = CAMBIO_DEST[k];
         return `<button class="btn small" style="min-height:44px;padding:4px;${on?`background:${t[1]}`:`background:transparent;color:${t[1]};border:1.5px solid ${t[1]};box-shadow:none`}" onclick="cambioElegir('${x.itemId}','${k}')">${t[0]}</button>`; }).join('')}</div></div>`;
   const cuerpo = `
     ${herr.length?`<div style="margin-top:12px;font-weight:800;color:#1f9d55">↩️ Herrajes: regresan solos al inventario</div><ul style="margin:4px 0 0 18px;padding:0">${herr.map(x=>`<li>${nom(x)}</li>`).join('')}</ul>`:''}
@@ -8444,7 +8444,7 @@ async function guardarCambioModelo(n){
   // v344 (etapa 1): qué piezas sobran (las de la vieja que la nueva ya no lleva), para que el inventario de piezas las acomode solo.
   const pzSobra = id => { const tp = String(id).startsWith('mdf_') ? 'mdf' : 'mel', o = {}, out = []; let extraA = 0;
     // Se junta por pieza de la lista (misma medida = misma pieza, p. ej. pared y maletero chico); lo demás, por medida.
-    const cuenta = (ls, s) => (ls||[]).filter(p=>p.itemId===id && Number(p.q)>0).forEach(p=>{ const P = !PZP_A_LA_MEDIDA.includes(p.n) && PIEZAS_AUDIT.find(z=>z.tipo===tp && pzpNorm(z.dim)===pzpNorm(p.dim));
+    const cuenta = (ls, s) => (ls||[]).filter(p=>p.itemId===id && Number(p.q)>0).forEach(p=>{ const P = !PZP_A_LA_MEDIDA.includes(p.n) && PIEZAS_AUDIT.find(z=>z.tipo===tp && pzpNorm(z.dim)===pzpNormPz(p.dim)); // v356
       const k = P ? 'k:'+P.key : 'a:'+pzpNorm(p.dim); o[k] = o[k] || {P, dim:p.dim, q:0}; o[k].q += s*Number(p.q); });
     try{ cuenta(L.piezasMel, 1); cuenta(n.piezasMel, -1); }catch(e){ return null; }
     Object.values(o).forEach(x=>{ if(!(x.q>0)) return; if(x.P) out.push({k:x.P.key, q:x.q}); else extraA += x.q*pzpArea(x.dim); });
@@ -8571,7 +8571,7 @@ function mostrarRegresoInst(){
         <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
           <button class="btn small" style="padding:4px 10px;min-height:0;${m>=q-1e-9?'':'background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none'}" onclick="regMerma['${c.itemId}']=${q};mostrarRegresoInst()">Todo a merma</button>
           ${m>0||regSob[c.itemId]?`<button class="btn small" style="padding:4px 10px;min-height:0;background:transparent;color:var(--ok);border:1px solid var(--line);box-shadow:none" onclick="delete regMerma['${c.itemId}'];delete regSob['${c.itemId}'];mostrarRegresoInst()">Sirve todo</button>`:''}
-          ${h?`<button class="btn small" style="padding:4px 10px;min-height:0;${regSob[c.itemId]?'background:#0e8a8a':'background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none'}" onclick="if(regSob['${c.itemId}']) delete regSob['${c.itemId}']; else regSob['${c.itemId}']=true; mostrarRegresoInst()">🧩 ${m>0?'El resto a sobrantes':'A sobrantes'}</button>`:''}
+          ${h && !sisNuevoMod(x.modulo)?`<button class="btn small" style="padding:4px 10px;min-height:0;${regSob[c.itemId]?'background:#0e8a8a':'background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none'}" onclick="if(regSob['${c.itemId}']) delete regSob['${c.itemId}']; else regSob['${c.itemId}']=true; mostrarRegresoInst()">🧩 ${m>0?'El resto a sobrantes':'A sobrantes'}</button>`:''}
           ${h?`<button class="btn small" style="padding:4px 10px;min-height:0;background:transparent;color:#e0791a;border:1px solid var(--line);box-shadow:none" onclick="regPiezas('${c.itemId}')">✂️ Contar piezas dañadas</button>`:''}
         </span></span>
       <input type="number" min="0" max="${q}" step="${h?'0.01':'1'}" inputmode="decimal" placeholder="—" value="${m?fmtNum(m):''}" style="width:72px;min-width:72px;text-align:center" title="Cuánto a merma" oninput="const v=Number(this.value)||0; if(v>${q}){ this.value=${q}; } if(v>0) regMerma['${c.itemId}']=Math.min(v,${q}); else delete regMerma['${c.itemId}'];" onchange="mostrarRegresoInst()"></div>`; };
@@ -8582,10 +8582,10 @@ function mostrarRegresoInst(){
     <p class="hint" style="margin:6px 0 0"><strong>${x.descripcion}</strong> (${fCorta(x.fechaDia)}). Esta instalación ya no va a contar.</p>
     ${(()=>{ const c = cons.find(z=>z.antes!=null); return c ? `<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;border:1px solid #0e8a8a;background:rgba(14,138,138,.10);font-size:14px">🚪 De las puertas solo regresan <strong>las piezas</strong>: <strong>${fmtNum(c.cantidad)} hojas</strong>. Las tiras angostas de menos de 10 cm y lo que se fue en los cortes (${fmtNum(c.antes-c.cantidad)} hojas) no regresan: ya se contaron como merma.</p>` : ''; })()}
     <p class="hint" style="margin:6px 0 0">Todo vuelve al inventario <strong>menos lo que marques como merma</strong> (mojado, roto, dañado). En la casilla de la derecha va cuánto se va a merma.</p>
-    <p class="hint" style="margin:4px 0 0">🧩 <strong>A sobrantes</strong>: la melamina/MDF queda apartada para cortarla en otras piezas; en Sobrantes se anota en qué se transformó.</p>
+    ${sisNuevoMod(x.modulo)?'<p class="hint" style="margin:4px 0 0">♻️ Las puertas, fijos y marcos que regresan quedan como <strong>retazo con su medida</strong> (el cortador los ve en su hoja de corte).</p>':'<p class="hint" style="margin:4px 0 0">🧩 <strong>A sobrantes</strong>: la melamina/MDF queda apartada para cortarla en otras piezas; en Sobrantes se anota en qué se transformó.</p>'}
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
       <button class="btn small" style="background:transparent;color:var(--ok);border:1px solid var(--line);box-shadow:none" onclick="regTodo('nada')">✅ Todo sirve</button>
-      ${hojas.length?`<button class="btn small" style="background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none" onclick="regTodo('sob')">🧩 Toda la melamina/MDF a sobrantes</button>`:''}
+      ${hojas.length && !sisNuevoMod(x.modulo)?`<button class="btn small" style="background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none" onclick="regTodo('sob')">🧩 Toda la melamina/MDF a sobrantes</button>`:''}
       ${hojas.length?`<button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="regTodo('hojas')">🪵 Toda la melamina/MDF a merma</button>`:''}
       <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="regTodo('todo')">🗑️ Todo a merma</button>
     </div>
@@ -9369,7 +9369,7 @@ function mostrarRegresoParcial(){
           <button class="btn small" style="padding:4px 10px;min-height:0;${v>=q-1e-9?'background:#d97706':'background:transparent;color:#d97706;border:1px solid var(--line);box-shadow:none'}" onclick="regVuelve['${c.itemId}']=${q};mostrarRegresoParcial()">Regresó todo</button>
           ${v>0?`<button class="btn small" style="padding:4px 10px;min-height:0;background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="delete regVuelve['${c.itemId}'];delete regMerma['${c.itemId}'];delete regSob['${c.itemId}'];mostrarRegresoParcial()">No regresó</button>
           <button class="btn small" style="padding:4px 10px;min-height:0;${mm?'background:var(--bad)':'background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none'}" onclick="if(regMerma['${c.itemId}']) delete regMerma['${c.itemId}']; else { regMerma['${c.itemId}']=1; delete regSob['${c.itemId}']; } mostrarRegresoParcial()">🗑️ Dañado → merma</button>
-          ${h?`<button class="btn small" style="padding:4px 10px;min-height:0;${sb?'background:#0e8a8a':'background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none'}" onclick="if(regSob['${c.itemId}']) delete regSob['${c.itemId}']; else { regSob['${c.itemId}']=true; delete regMerma['${c.itemId}']; } mostrarRegresoParcial()">🧩 A sobrantes</button>`:''}`:''}
+          ${h && !sisNuevoMod(x.modulo)?`<button class="btn small" style="padding:4px 10px;min-height:0;${sb?'background:#0e8a8a':'background:transparent;color:#0e8a8a;border:1px solid var(--line);box-shadow:none'}" onclick="if(regSob['${c.itemId}']) delete regSob['${c.itemId}']; else { regSob['${c.itemId}']=true; delete regMerma['${c.itemId}']; } mostrarRegresoParcial()">🧩 A sobrantes</button>`:''}`:''}
         </span></span>
       <input type="number" min="0" max="${q}" step="${h?'0.01':'1'}" inputmode="decimal" placeholder="0" value="${v?fmtNum(v):''}" style="width:72px;min-width:72px;text-align:center" title="Cuánto regresó" oninput="const v=Number(this.value)||0; if(v>${q}) this.value=${q}; if(v>0) regVuelve['${c.itemId}']=Math.min(v,${q}); else delete regVuelve['${c.itemId}'];" onchange="mostrarRegresoParcial()"></div>`; };
   const hojas = cons.filter(c=>esHojaId(c.itemId)), otros = cons.filter(c=>!esHojaId(c.itemId));
@@ -10208,7 +10208,6 @@ function coordMenuOps(k){
     otro:{t:'➕ Otro movimiento', c:'#7c3aed', ops:[
       ['🛡️','Garantía','Material que se da en garantía',"irA('gar')"],
       ['🧩','Piezas encontradas','Piezas cortadas que no estaban en el inventario',"pzSetModo('enc');irA('pzenc')"],
-      ['♻️','Sobrantes','Material que regresó sin instalar',"irA('sob')"],
       ['🧪','Tubos ahorrados','Tubos que regresan los instaladores',"irA('tubos')"],
       ['🗄️','Merma de mueble armado','Cajonera, cajón o espejo que se dañó',"maf=null;irA('mermaarm')"],
       ['🔧','Herramienta','Por instalador, taller y stock',"herrTab='inst';irA('herr')"]]}
@@ -10304,7 +10303,7 @@ function renderHomeCoordNuevo(o){
 // solo una vez»). Explica su Inicio nuevo y la pregunta de las piezas. Sale una sola vez por celular y usuario (`am_nov341_<correo>`)
 // y solo se cierra con «Entendido» (no tocando afuera), para que lo lean.
 let _novVisto = false;
-function novedadesClave(){ return 'am_nov346_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
+function novedadesClave(){ return 'am_nov356_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
 function novedadesCoord(){
   if(_novVisto || !coordNuevoUI() || document.getElementById('nov-ov')) return;
   try{ if(localStorage.getItem(novedadesClave())==='1'){ _novVisto = true; return; } }catch(e){}
@@ -10316,7 +10315,11 @@ function novedadesCoord(){
   ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
   ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0">
     <div style="font-size:24px;font-weight:900;line-height:1.2">📱 Tu app cambió</div>
-    <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.08);border:2px solid #16a34a;font-size:15px;line-height:1.45"><b>✂️ Nuevo en la hoja de corte:</b><br>
+    <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(14,116,144,.08);border:2px solid #0e7490;font-size:15px;line-height:1.45"><b>♻️ Ya no hay Sobrantes:</b><br>
+      Cuando algo <b>no se instaló</b>, en el acta eliges <b>↩️ Se aprovecha</b> o 🗑️ Merma.<br>
+      🚪 Las puertas, fijos y marcos que regresan quedan en tu <b>lista de retazos con su medida y su calle</b>: en «Hoja 2» los tocas cuando el cortador los use.<br>
+      🔁 Si la misma puerta se vuelve a instalar, la app te pregunta <b>«¿Son las mismas?»</b>: contesta Sí.</div>
+    <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.08);border:2px solid #16a34a;font-size:15px;line-height:1.45"><b>✂️ En la hoja de corte:</b><br>
       ♻️ En «Hoja 2», <b>toca el retazo que usaron</b> (ya no escribes la medida).<br>
       🗑️ Si se tira mucho, <b>anota el retazo o escribe por qué</b> se tiró.<br>
       🚪 Lo que sobre de las hojas de puertas va en <b>«¿Sobró retazo?»</b> con su medida (la app ya no pregunta aparte).<br>
@@ -10392,10 +10395,10 @@ const AYUDA_COORD = [
   ['📥','Capturar material que llegó', ['📥 Entró material → «Llegó material».','Di de dónde viene (proveedor u otro módulo) y cuánto llegó.','Si es un pedido, confírmalo en «Por llegar».'], "irA('mov',{tipo:'entrada'})"],
   ['🔄','Mandar o recibir de otro módulo', ['Mandar: 📤 Salió material → «Mandar a otro módulo».','Recibir: 📥 Entró material → «Me mandaron de otro módulo» y confirma lo que llegó.','Si ya lo contaste en tu cierre, elige «YA las conté en mi cierre».'], "irA('trasp')"],
   ['⚠️','Se dañó material (merma)', ['📤 Salió material → «Merma».','Di qué se dañó: hojas completas, piezas cortadas o un mueble armado.','Dirección la aprueba.'], "irA('mov',{tipo:'merma'})"],
-  ['➕','Garantía, piezas encontradas o sobrantes', ['Toca ➕ Otro movimiento.','Elige lo que pasó: garantía, piezas encontradas, sobrantes, tubos ahorrados, merma de mueble armado o herramienta.'], "coordMenu('otro')"],
+  ['➕','Garantía o piezas encontradas', ['Toca ➕ Otro movimiento.','Elige lo que pasó: garantía, piezas encontradas, tubos ahorrados, merma de mueble armado o herramienta.'], "coordMenu('otro')"],
   ['🌙','Cierre del turno y hoja de corte', ['En la tarde: Inicio → 4 Cierre del turno.','Cuenta las hojas completas y los herrajes que te pide; la app calcula lo que se cortó.','Sigue con la hoja del cortador: cópiala tal cual, todo seguido.'], "irA('cierre')"],
   ['🧩','Me salen piezas sin explicar', ['Son piezas que se instalaron y no están en tu hoja de corte.','Contesta de dónde salieron: ✂️ se cortaron · ♻️ de un retazo · ❓ no sé.','Si no se aclaran, salen como faltante en tu auditoría.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
-  ['❌','Dirección dice que una instalación no se hizo', ['Te sale en ⚠️ Te toca, en tu Inicio.','Elige a dónde va el material (tu inventario, sobrantes o merma) y firma el Acta de regreso.','Una puerta se puede pasar a otro día.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
+  ['❌','Dirección dice que una instalación no se hizo', ['Te sale en ⚠️ Te toca, en tu Inicio.','Elige a dónde va cada pieza: ↩️ se aprovecha (a tus piezas o a retazos con su medida) o 🗑️ merma, y firma el Acta de regreso.','Una puerta se puede pasar a otro día.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
   ['✏️','Capturé algo mal', ['📜 Historial → ⏳ Pendientes de aprobar.','Si todavía no se aprueba: bórralo y vuelve a capturarlo bien.','Si ya se aprobó: avísale a Dirección, ella lo corrige.'], "irA('pend')"]
 ];
 const AYUDA_PALABRAS = [
@@ -10407,7 +10410,8 @@ const AYUDA_PALABRAS = [
   ['Hoja de corte','La copia, en la app, de la hoja del cortador: qué piezas salieron de cada hoja.'],
   ['Piezas sin explicar','Piezas que se instalaron y no están en la hoja de corte.'],
   ['Merma','Material dañado o perdido. Pasa por Dirección.'],
-  ['Sobrantes','Retazos y material que regresó sin instalar, con su medida.'],
+  ['Sobrantes','Ya no se usan (v356): lo que regresa de una instalación o garantía se aprovecha y queda como retazo con su medida.'],
+  ['Retazo','Pedazo que sirve: lo que quedó de las hojas cortadas y lo que regresó (puertas, fijos, marcos). Se anota con su medida y sale en la hoja de corte.'],
   ['Acta de regreso','Lo que firma el coordinador cuando una instalación no se hizo: a dónde va su material.'],
   ['Pendiente','Lo que se capturó y todavía espera a Dirección (aprobar o verificar).'],
   ['Traspaso','Material que se manda a otro módulo. Si se presta, queda como deuda entre módulos hasta que se pague.'],
@@ -10743,6 +10747,8 @@ function audVRetHtml(r){ const V = audV, L = (V.retMed||{})[r.itemId]||[], e = V
   return `<div id="avr_${k}" style="${V._flash===r.k?'box-shadow:0 0 0 4px #f59e0b;':''}padding:8px 10px;margin-top:4px;border-radius:10px;border:1.5px solid ${e?'#16a34a':'#86efac'};background:rgba(22,163,74,.05)">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="font-size:14px">${r.n}</strong>${e?`<span style="font-weight:900;color:#15803d">✅ ${L.length?L.reduce((t,x)=>t+(Number(x.q)||0),0)+' · '+pzpH(aT)+' hoja':'No hay'}</span>`:''}</div>
     <div class="hint" style="margin:2px 0 4px;font-size:12px">Mide cada retazo que sirve (ancho × alto en cm), también lo apartado para puertas. Arranca la lista de retazos y cuadra el cortado.</div>
+    ${(()=>{ let an = []; try{ an = (pzpD && pzpD.mod===V.mod) ? (pzpRetLista(pzpD)[r.itemId]||[]) : []; }catch(e){} if(!an.length) return ''; const g = {}; an.forEach(x=>{ const kk = fmtNum(x.w)+'×'+fmtNum(x.h)+'|'+(x.o||'')+'|'+(x.calle||''); g[kk] = g[kk] ? Object.assign(g[kk], {n2:g[kk].n2+1}) : Object.assign({}, x, {n2:1}); });
+      return `<div style="margin:0 0 4px;font-size:12.5px;line-height:1.4;padding:6px 8px;border-radius:8px;background:rgba(14,116,144,.08)">📋 <b>La app tiene anotados</b> (búscalos): ${Object.values(g).slice(0,10).map(x=>`${fmtNum(x.w)}×${fmtNum(x.h)}${x.n2>1?' ×'+x.n2:''}${x.o==='regreso'||x.o==='sobrante'?' (regresó'+(x.calle?' · '+herrEsc(String(x.calle)).slice(0,24):'')+')':''}`).join(' · ')}</div>`; })()}
     ${L.map((x,i)=>`<div style="display:flex;align-items:center;gap:6px;padding:2px 0"><span style="flex:1;font-weight:800">♻️ ${fmtNum(x.w)}×${fmtNum(x.h)} × ${x.q}</span><button class="btn small" style="margin:0;background:transparent;color:#dc2626;border:1px solid #fca5a5;box-shadow:none" onclick="audVRetQuitar('${r.itemId}',${i})">Quitar</button></div>`).join('')}
     <div style="display:flex;gap:5px;align-items:center;margin-top:4px"><input id="avret-w-${k}" type="number" inputmode="decimal" placeholder="ancho" style="flex:1;min-width:0;margin:0"><b>×</b><input id="avret-h-${k}" type="number" inputmode="decimal" placeholder="alto" style="flex:1;min-width:0;margin:0"><b>×</b><input id="avret-q-${k}" type="number" inputmode="numeric" value="1" style="width:46px;min-width:46px;margin:0"><button class="btn small" style="margin:0;padding:0 12px;background:#16a34a" onclick="audVRetAdd('${audVQ(r.k)}')">＋</button></div>
     ${L.length?'':`<button class="btn small" style="margin:6px 0 0;width:100%;background:${e==='si'?'#16a34a':'transparent'};color:${e==='si'?'#fff':'#15803d'};border:1.5px solid #16a34a;box-shadow:none" onclick="audVRetNo('${audVQ(r.k)}')">${e==='si'?'✅ No hay retazos de este color':'No hay retazos de este color'}</button>`}</div>`; }
@@ -11023,7 +11029,7 @@ function verifCoordHtml(){
         txt = (v.intentos?`Dirección marcó <strong>otra vez</strong> que no se instal${pl?'aron':'ó'}. `:`No se instal${pl?'aron':'ó'}. `)+`¿Se va a instalar? Elige <strong>hoy</strong> u <strong>otro día</strong> (no se mueve material). Si ya <strong>no</strong> se va a instalar, elige a dónde va cada pieza de <strong>melamina</strong> (los herrajes regresan a tu inventario).`;
         if(!pl) txt = (v.intentos?`Dirección marcó <strong>otra vez</strong> que no se instaló. `:`No se instaló. `)+`Elige a dónde va cada pieza de <strong>melamina</strong> (los herrajes regresan a tu inventario).`; // v334: los muebles ya no se reagendan
         if(v.sinCambio) txt = `Dirección verificó que el modelo corregido <strong>tampoco</strong> se instaló. Los herrajes regresan solos. ¿A dónde va la melamina?`;
-        bt = verifCoordReprogHtml(l) + `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px"><button class="btn small" style="min-height:46px;padding:4px;background:#16a34a" onclick="verifDestino('${l.id}','inv')">📦 A mi inventario</button><button class="btn small" style="min-height:46px;padding:4px;background:#0e8a8a" onclick="verifDestino('${l.id}','sob')">🧩 A Sobrantes</button><button class="btn small" style="min-height:46px;padding:4px;background:#dc2626" onclick="verifDestino('${l.id}','merma')">🗑️ A Merma</button>${v.sinCambio?'':`<button class="btn small" style="min-height:42px;background:#3E5CDE;grid-column:1/-1" onclick="verifCambioTrasNo('${l.id}')">✏️ Sí se instaló, pero otro modelo: corregir y mandar a verificar</button>`}</div>`; }
+        bt = verifCoordReprogHtml(l) + `<div style="display:grid;grid-template-columns:${sisNuevoMod(l.modulo)?'1fr 1fr':'1fr 1fr 1fr'};gap:6px;margin-top:8px"><button class="btn small" style="min-height:46px;padding:4px;background:#16a34a" onclick="verifDestino('${l.id}','inv')">${sisNuevoMod(l.modulo)?'↩️ Se aprovecha':'📦 A mi inventario'}</button>${sisNuevoMod(l.modulo)?'':`<button class="btn small" style="min-height:46px;padding:4px;background:#0e8a8a" onclick="verifDestino('${l.id}','sob')">🧩 A Sobrantes</button>`}<button class="btn small" style="min-height:46px;padding:4px;background:#dc2626" onclick="verifDestino('${l.id}','merma')">🗑️ A Merma</button>${v.sinCambio?'':`<button class="btn small" style="min-height:42px;background:#3E5CDE;grid-column:1/-1" onclick="verifCambioTrasNo('${l.id}')">✏️ Sí se instaló, pero otro modelo: corregir y mandar a verificar</button>`}</div>`; }
       else if(v.estado==='no' && v.puertas==='cambio'){ ic='✏️'; txt = 'Corregiste el modelo: Dirección lo va a volver a verificar.'; }
       else if(v.estado==='no'){ ic='❌'; txt = l.estado==='rechazado' ? 'No se instaló: se rechazó y el material regresó al inventario.' : 'No se instaló.'; }
       else if(v.estado==='parte'){ ic='🔸'; txt='Solo se instaló una parte: lo que regresó ya está en el inventario.'; }
@@ -11155,22 +11161,23 @@ function verifDestPintar(){
   if(!ov){ ov = document.createElement('div'); ov.id = 'verif-dest'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto'; document.body.appendChild(ov); }
   const nom = id => ((CATALOGO.find(i=>i.id===id)||{}).nombre||'').replace('Melamina ','');
   const un = c => (CATALOGO.find(i=>i.id===c.itemId)||{}).unidad||'', nomC = c => (CATALOGO.find(i=>i.id===c.itemId)||{}).nombre||'';
+  const VT = d => (V.nuevo && d==='inv') ? '↩️ Se aprovecha' : VD_TXT[d]; // v356
   const tot = {inv:0, sob:0, merma:0, falta:0}; V.rows.forEach(r=>{ tot[r.d] += r.q*r.u; });
-  const btn = (i, d, on) => `<button class="btn small" style="flex:1;margin:0;min-height:38px;padding:2px 4px;font-size:12.5px;${on?`background:${VD_COL[d]}`:`background:transparent;color:${VD_COL[d]};border:1px solid ${VD_COL[d]};box-shadow:none`}" onclick="verifDestSet(${i},'${d}')">${VD_TXT[d]}</button>`;
+  const btn = (i, d, on) => `<button class="btn small" style="flex:1;margin:0;min-height:38px;padding:2px 4px;font-size:12.5px;${on?`background:${VD_COL[d]}`:`background:transparent;color:${VD_COL[d]};border:1px solid ${VD_COL[d]};box-shadow:none`}" onclick="verifDestSet(${i},'${d}')">${VT(d)}</button>`;
   ov.innerHTML = `<div style="width:100%;max-width:460px;background:var(--card);color:var(--ink);border:2px solid #dc2626;border-radius:18px;padding:14px;margin-top:8px">
     <div class="row" style="justify-content:space-between"><div style="font-size:17px;font-weight:900">${V.nuevo?'↩️ Acta de regreso · no se instaló':'❌ No se instaló'}</div><button onclick="verifDest=null;verifDestPintar()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
     <div style="font-weight:800;margin-top:2px">${V.x.descripcion.split(' · ').slice(0,3).join(' · ')}</div>${V.x.calle?`<div style="font-weight:700">📍 ${escCalle(V.x.calle)}</div>`:''}
     ${V.herr.length?`<div style="margin-top:10px;font-size:15px;font-weight:900">🔩 Herrajes: ¿cuántos tienes?</div><div class="hint" style="margin:2px 0 0">Solo regresa a tu inventario lo que tienes.</div>
     ${V.herr.map((h,i)=>{ const it = CATALOGO.find(z=>z.id===h.itemId)||{}, ok = h.tengo>=h.q-1e-9; return `<div style="margin-top:6px;padding:8px 10px;border-radius:12px;border:2px solid ${ok?'#16a34a':'#dc2626'};display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><strong>${it.nombre||''}</strong><div class="hint" style="margin:0">Regresan ${fmtNum(h.q)} ${it.unidad||''}${ok?' · <span style="color:#16a34a;font-weight:800">Sí los tengo</span>':` · <span style="color:#dc2626;font-weight:800">faltan ${fmtNum(h.q-h.tengo)}</span>`}</div></div>
       <button class="btn small" style="margin:0;min-height:36px;width:36px;padding:0" onclick="verifDestTengo(${i},-1)">−</button><input type="number" min="0" max="${h.q}" value="${fmtNum(h.tengo)}" style="width:56px;min-width:56px;text-align:center;margin:0" onchange="verifDestTengoSet(${i},this.value)"><button class="btn small" style="margin:0;min-height:36px;width:36px;padding:0" onclick="verifDestTengo(${i},1)">+</button></div>`; }).join('')}`:''}
-    ${V.rows.length?`<div style="margin-top:12px;font-size:15px;font-weight:900">🪵 ¿A dónde va cada pieza de melamina?</div>
-    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:nowrap"><span class="hint" style="margin:0;white-space:nowrap">Todo a:</span>${['inv','sob','merma'].map(d=>`<button class="btn small" style="flex:1;margin:0;min-height:34px;padding:2px;font-size:12px;background:transparent;color:${VD_COL[d]};border:1px solid ${VD_COL[d]};box-shadow:none" onclick="verifDestTodo('${d}')">${VD_TXT[d]}</button>`).join('')}</div>
+    ${V.rows.length?`<div style="margin-top:12px;font-size:15px;font-weight:900">🪵 ¿A dónde va cada pieza de melamina?</div>${V.nuevo?'<div class="hint" style="margin:2px 0 0">↩️ <b>Se aprovecha</b>: las piezas de la lista regresan a tus piezas; puertas, fijos y marcos quedan como <b>retazo con su medida</b> (el cortador los ve en su hoja).</div>':''}
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:nowrap"><span class="hint" style="margin:0;white-space:nowrap">Todo a:</span>${(V.nuevo?['inv','merma']:['inv','sob','merma']).map(d=>`<button class="btn small" style="flex:1;margin:0;min-height:34px;padding:2px;font-size:12px;background:transparent;color:${VD_COL[d]};border:1px solid ${VD_COL[d]};box-shadow:none" onclick="verifDestTodo('${d}')">${VT(d)}</button>`).join('')}</div>
     ${V.rows.map((r,i)=>`<div style="margin-top:8px;padding:9px 10px;border-radius:12px;border:2px solid ${VD_COL[r.d]};background:linear-gradient(0deg,${VD_COL[r.d]}12,${VD_COL[r.d]}12),var(--card)">
       <div class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><div style="min-width:0"><strong>${r.n==='Melamina (toda)'?'Melamina '+nom(r.itemId):`${fmtNum(r.q)} × ${r.n}`}</strong>${r.dim?` <span class="hint" style="margin:0">${r.dim} cm</span>`:''}<div class="hint" style="margin:0">${nom(r.itemId)} · ${fmtNum(r.q*r.u)} hoja</div></div>
       ${r.q>1 && r.q===Math.round(r.q)?`<button class="btn small" style="margin:0;padding:2px 8px;min-height:30px;font-size:12px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none;white-space:nowrap" onclick="verifDestSeparar(${i})">✂️ Separar</button>`:''}</div>
-      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:nowrap">${(V.nuevo?['inv','sob','merma','falta']:['inv','sob','merma']).map(d=>btn(i,d,r.d===d)).join('')}</div></div>`).join('')}
+      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:nowrap">${(V.nuevo?['inv','merma','falta']:['inv','sob','merma']).map(d=>btn(i,d,r.d===d)).join('')}</div></div>`).join('')}
     <div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.12)"><strong>Resumen de la melamina</strong>
-      ${['inv','sob','merma','falta'].filter(d=>tot[d]>0.0005).map(d=>`<div class="row" style="justify-content:space-between"><span>${VD_TXT[d]}</span><strong style="color:${VD_COL[d]}">${fmtNum(tot[d])} hoja</strong></div>`).join('')}
+      ${['inv','sob','merma','falta'].filter(d=>tot[d]>0.0005).map(d=>`<div class="row" style="justify-content:space-between"><span>${VT(d)}</span><strong style="color:${VD_COL[d]}">${fmtNum(tot[d])} hoja</strong></div>`).join('')}
       <div class="hint" style="margin:4px 0 0">Total: ${fmtNum(V.mel.reduce((a,c)=>a+Number(c.cantidad),0))} hoja de melamina de estas piezas.${V.x.categoria==='Puerta'?' Las tiras de los lados de la hoja no regresan (casi siempre ya se usaron).':''}</div></div>`:''}
     ${(()=>{ const fh = V.herr.filter(h=>h.tengo<h.q-1e-9), fm = V.rows.filter(r=>r.d==='falta'); return fh.length||fm.length ? `<div style="margin-top:12px;padding:10px 12px;border-radius:12px;border:2px solid #dc2626;background:rgba(220,38,38,.08)"><strong>❌ Lo que no tienes</strong><div class="hint" style="margin:2px 0 0">${fh.map(h=>`${fmtNum(h.q-h.tengo)} ${((CATALOGO.find(z=>z.id===h.itemId)||{}).nombre||'')}`).concat(fm.map(r=>r.n==='Melamina (toda)'?'Melamina '+nom(r.itemId):`${fmtNum(r.q)} ${r.n} ${r.dim||''}`)).join(' · ')}</div><div class="hint" style="margin:4px 0 0">No entra a tu inventario. Dirección decide qué pasa.</div></div>` : ''; })()}
     ${!V.nuevo && V.otros.length?`<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.12);font-size:14px">🔩 Los herrajes regresan a tu inventario: ${V.otros.map(c=>fmtNum(c.cantidad)+' '+nomC(c)).join(' · ')}</div>`:''}
@@ -11210,10 +11217,10 @@ async function verifDestGuardar(){
       const qFal = r4(Number(c.cantidad) - qTengo); if(qFal>0.00005) faltan.push({itemId:it.id, nombre:it.nombre, q:qFal, piezas:Pf?pzTxt(Pf.faltaPz):[]});
       const qDev = r4(Number(c.cantidad));
       if(qDev>0.00005 || (!nDev && c===V.otros.concat(V.mel).slice(-1)[0])){ nDev++;
-        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'devolucion', motivo:'regresoInstalacion', instalacionId:id, cantidad:Math.max(0,qDev), nota, fecha, estado, loteId, creadoPor, porRechazo:true}); }
+        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'devolucion', motivo:'regresoInstalacion', instalacionId:id, cantidad:Math.max(0,qDev), nota, fecha, estado, loteId, creadoPor, ...(V.nuevo && esHoja(it) ? (()=>{ const mias = V.rows.filter(r=>r.itemId===it.id), pz = mias.some(r=>r.n==='Melamina (toda)') ? null : pzPiezasDeRows(mias, it.id), rm = pzRetMedDe(mias.filter(r=>r.d==='inv'), it.id); return Object.assign(pz ? Object.assign({pzV356:true}, pz) : {}, rm.length ? {retMed:rm, calleRet:x.calle||''} : {}); })() : {}), porRechazo:true}); }
       const P = porItem[c.itemId], qMer = r4((P ? P.merma : 0) + qFal);
       if(qMer>0.00005){ nDir++; const txt = [P && P.merma>0.00005 ? 'A merma: '+pzTxt(P.mermaPz).join(', ') : '', qFal>0.00005 ? 'NO LO TIENE: '+(Pf && Pf.faltaPz.length ? pzTxt(Pf.faltaPz).join(', ') : fmtNum(qFal)+' '+(it.unidad||'')) : ''].filter(Boolean).join(' · ');
-        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'merma', ...(esHoja(it)?{lado:'cortado'}:{}), motivo:'regresoMerma', instalacionId:id, cantidad:qMer, ...(qFal>0.00005?{faltaron:qFal}:{}), ...(P && !P.mermaPz.concat(P.faltaPz).some(r=>r.n==='Melamina (toda)') && P.mermaPz.concat(P.faltaPz).length ? {actaPz:P.mermaPz.concat(P.faltaPz).map(r=>({n:r.n, dim:r.dim||'', q:r.q}))} : {}), nota:txt+(x.calle?' · 📍 '+x.calle:'')+' · '+x.descripcion.split(' · ')[0]+' (no se instaló) · Si la rechazas, cuenta como que sí está en el módulo', fecha:fechaM, estado:estadoDir, loteId:loteDir, creadoPor, ...(estadoDir==='pendiente'?{cuentaPendiente:true}:{})}); }
+        await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'merma', ...(esHoja(it)?{lado:'cortado'}:{}), motivo:'regresoMerma', instalacionId:id, cantidad:qMer, ...(qFal>0.00005?{faltaron:qFal}:{}), ...(P && !P.mermaPz.concat(P.faltaPz).some(r=>r.n==='Melamina (toda)') && P.mermaPz.concat(P.faltaPz).length ? Object.assign({actaPz:P.mermaPz.concat(P.faltaPz).map(r=>({n:r.n, dim:r.dim||'', q:r.q}))}, V.nuevo ? (pzPiezasDeRows(P.mermaPz.concat(P.faltaPz), it.id)||{}) : {}) : {}), nota:txt+(x.calle?' · 📍 '+x.calle:'')+' · '+x.descripcion.split(' · ')[0]+' (no se instaló) · Si la rechazas, cuenta como que sí está en el módulo', fecha:fechaM, estado:estadoDir, loteId:loteDir, creadoPor, ...(estadoDir==='pendiente'?{cuentaPendiente:true}:{})}); }
       if(!P) continue;
       if(P.sob>0.00005) await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:it.id, itemNombre:it.nombre, tipo:'sobrante', motivo:'regresoSobrante', instalacionId:id, cantidad:P.sob, actaPz:P.sobPz.filter(r=>r.n!=='Melamina (toda)').map(r=>({n:r.n, dim:r.dim||'', q:r.q})), nota:'A sobrantes: '+pzTxt(P.sobPz).join(', ')+' · '+nota, fecha:fechaM, estado, loteId, sobranteId:loteId, creadoPor});
     }
@@ -11303,23 +11310,27 @@ function regLibDestHtml(consumo){
   const chip = (id, k, t, c) => `<button class="chip ${(regLibDest[id]||'inv')===k?'on':''}" style="${(regLibDest[id]||'inv')===k?`background:${c};border-color:${c};color:#fff`:''}" onclick="regLibDest['${id}']='${k}';regLibDestPintar()">${t}</button>`;
   return `<div class="card" id="reglib-dest"><div style="font-size:16px;font-weight:800">¿A dónde va cada cosa?</div>
     <p class="hint" style="margin:4px 0 8px">Revisa el material que regresó. Lo que no cambies se suma al inventario.</p>
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="btn small" style="background:transparent;color:#0e8a8a;border:1px solid #0e8a8a;box-shadow:none" onclick="cs_regLibTodo('sob')">🧩 Toda la melamina/MDF a sobrantes</button><button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="cs_regLibTodo('inv')">📦 Todo al inventario</button></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${sisNuevoMod(modulo())?'':`<button class="btn small" style="background:transparent;color:#0e8a8a;border:1px solid #0e8a8a;box-shadow:none" onclick="cs_regLibTodo('sob')">🧩 Toda la melamina/MDF a sobrantes</button>`}<button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="cs_regLibTodo('inv')">📦 Todo al inventario</button></div>
     ${cs.map(c=>{ const it = CATALOGO.find(i=>i.id===c.itemId); const h = esHoja(it); return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px"><span class="invname">${it.nombre}</span><strong style="white-space:nowrap">${fmtNum(c.cantidad)} ${item2unidad(c.itemId)}</strong></div>
-      <div class="chips" style="margin-top:6px">${chip(c.itemId,'inv',h?'📦 Inventario (cortado)':'📦 Inventario','#1f9d55')}${h?chip(c.itemId,'sob','🧩 Sobrantes','#0e8a8a'):''}${chip(c.itemId,'merma','🗑️ Merma','#dc2626')}</div></div>`; }).join('')}</div>`;
+      <div class="chips" style="margin-top:6px">${chip(c.itemId,'inv',h?'📦 Inventario (cortado)':'📦 Inventario','#1f9d55')}${h && !sisNuevoMod(modulo())?chip(c.itemId,'sob','🧩 Sobrantes','#0e8a8a'):''}${chip(c.itemId,'merma','🗑️ Merma','#dc2626')}</div></div>`; }).join('')}</div>`;
 }
 let _regLibCons = [];
 function regLibDestPintar(){ const el = document.getElementById('reglib-dest'); if(el) el.outerHTML = regLibDestHtml(_regLibCons); }
 function cs_regLibTodo(k){ _regLibCons.forEach(c=>{ const it = CATALOGO.find(i=>i.id===c.itemId); if(k==='sob'){ if(esHoja(it)) regLibDest[c.itemId] = 'sob'; } else regLibDest[c.itemId] = k; }); regLibDestPintar(); }
-async function regLibGuardar(cons, desc, nota, prefijo){
+async function regLibGuardar(cons, desc, nota, prefijo, piezasMel){
   const D = c => regLibDest[c.itemId] || 'inv', txt = {inv:'al inventario', sob:'a sobrantes', merma:'a merma'};
+  // v356: qué piezas regresan (para el inventario de piezas; antes quedaba «sin acomodar»): las de la lista a piezas, lo hecho a la medida al retazo con su medida.
+  const pzDe = (id, conMed) => { if(!Array.isArray(piezasMel) || !esHojaId(id)) return {}; const tp = String(id).startsWith('mdf_') ? 'mdf' : 'mel', mias = piezasMel.filter(p=>p.itemId===id && Number(p.q)>0); if(!mias.length) return {};
+    const piezas = []; let extra = 0; mias.forEach(p=>{ const kk = pzStdKey(id, p.n, p.dim); if(kk){ const e = piezas.find(z=>z.k===kk); if(e) e.q += Number(p.q); else piezas.push({k:kk, q:Number(p.q)}); } else extra += Number(p.q)*pzpArea(p.dim); });
+    const rm = conMed ? pzRetMedDe(mias, id) : []; return Object.assign({piezasPz:piezas, extraRetA:Math.round(extra)}, rm.length ? {retMed:rm} : {}); };
   const g = k => cons.filter(c=>D(c)===k);
   if(!confirm(`↩️ Regresó: ${desc}\n\n${['inv','sob','merma'].filter(k=>g(k).length).map(k=>`${k==='inv'?'📦 Al inventario':k==='sob'?'🧩 A sobrantes':'🗑️ A merma'}:\n`+g(k).map(c=>{ const it=CATALOGO.find(i=>i.id===c.itemId); return `  ${fmtNum(c.cantidad)} ${it.unidad} ${it.nombre}`; }).join('\n')).join('\n\n')}\n\n¿Continuar?`)) return false;
   const estado = estadoNuevoMovimiento(), creadoPor = getCurrentUserEmail?getCurrentUserEmail():'', fecha = new Date().toISOString(), fechaReg = new Date(Date.parse(fecha)-1).toISOString(), loteId = cryptoId(), mod = modulo();
   for(const c of cons){ const it = CATALOGO.find(i=>i.id===c.itemId), q = fmtNum(Number(c.cantidad)), d = D(c);
     // Siempre entra primero (regresó); si va a sobrantes o merma, en el mismo lote vuelve a salir.
-    await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'devolucion', motivo:'regresoInstalacion', modeloRegreso:desc, regresoDestino:d, cantidad:q, nota:prefijo+' · '+desc+(d!=='inv'?' · va '+txt[d]:'')+(nota?' · '+nota:''), fecha:d==='inv'?fecha:fechaReg, estado, loteId, ...(d==='sob'?{sobranteId:loteId}:{}), creadoPor});
+    await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'devolucion', motivo:'regresoInstalacion', modeloRegreso:desc, regresoDestino:d, ...pzDe(it.id, d==='inv'), cantidad:q, nota:prefijo+' · '+desc+(d!=='inv'?' · va '+txt[d]:'')+(nota?' · '+nota:''), fecha:d==='inv'?fecha:fechaReg, estado, loteId, ...(d==='sob'?{sobranteId:loteId}:{}), creadoPor});
     if(d==='sob') await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'sobrante', cantidad:q, nota:'A sobrantes · '+desc+(nota?' · '+nota:''), fecha, estado, loteId, sobranteId:loteId, creadoPor});
-    if(d==='merma') await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'merma', ...(esHoja(it)?{lado:'cortado'}:{}), motivo:'regresoMerma', cantidad:q, nota:'Regresó y ya no sirve · '+desc+(nota?' · '+nota:''), fecha, estado, loteId, creadoPor});
+    if(d==='merma') await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:it.id, itemNombre:it.nombre, tipo:'merma', ...(esHoja(it)?{lado:'cortado'}:{}), motivo:'regresoMerma', modeloRegreso:desc, ...pzDe(it.id, false), cantidad:q, nota:'Regresó y ya no sirve · '+desc+(nota?' · '+nota:''), fecha, estado, loteId, creadoPor});
   }
   const sob = g('sob').map(c=>({itemId:c.itemId, cantidad:fmtNum(Number(c.cantidad))}));
   if(sob.length){ const restante = {}; sob.forEach(c=>{ restante[c.itemId] = c.cantidad; });
@@ -11339,7 +11350,7 @@ async function confirmarRegresoLibre(){
   try{ await cargarInstLog(); const pend = (instLog||[]).filter(l=>l.verif && l.verif.estado==='no' && l.verif.puertas==='pendiente' && l.descripcion.split(' · ')[0]===instPreview.modeloNombre);
     if(pend.length && !confirm(`⚠️ Dirección marcó como NO instalado ${pend.length===1?'un':pend.length} ${instPreview.modeloNombre}:\n\n${pend.slice(0,4).map(l=>'• '+l.descripcion+(l.calle?' · '+l.calle:'')+' ('+fCorta(l.fechaDia)+')').join('\n')}\n\nSi es ${pend.length===1?'ese':'uno de esos'}, NO lo regreses aquí: en Inicio, en el aviso, toca "↩️ Regresa". Si lo regresas aquí también, se suma dos veces.\n\n¿Es otro modelo distinto y quieres regresarlo aquí?`)) return; }catch(e){}
   try{
-    if(!(await regLibGuardar(cons, desc, nota, 'Regresó modelo completo'))) return;
+    if(!(await regLibGuardar(cons, desc, nota, 'Regresó modelo completo', (()=>{ try{ return piezasMelMueble(instPreview.piezas, instPreview.color); }catch(e){ return null; } })()))) return;
     instPreview=null; iAdicionales=[]; renderInstMueble(); window.scrollTo(0,0);
   }catch(e){ alert('Error: '+e.message); }
 }
@@ -12089,7 +12100,7 @@ function renderRetornoComps(){
     const sirve = c.estado==='sirve', sob = c.estado==='sobrante';
     return `<div class="movitem" style="flex-direction:column;align-items:stretch;gap:8px;${sirve?'border-color:var(--ok)':(sob?'border-color:#0e8a8a':'')}">
       <div><span class="invname">${fmtNum(c.n)} × ${c.label}</span><span class="hint" style="display:block;margin:2px 0 0">${c.kind==='hoja'?'Melamina / MDF':'Herraje'}</span></div>
-      <div class="chips"><button class="chip ${sirve?'on':''}" onclick="retMarcar(${i},'sirve')">✅ Sirve</button>${c.kind==='hoja'?`<button class="chip ${sob?'on':''}" onclick="retMarcar(${i},'sobrante')">🧩 Sobrante</button>`:''}<button class="chip ${c.estado==='merma'?'on':''}" onclick="retMarcar(${i},'merma')">🗑️ Merma</button></div>
+      <div class="chips"><button class="chip ${sirve?'on':''}" onclick="retMarcar(${i},'sirve')">${c.kind==='hoja' && sisNuevoMod((garRet.log&&garRet.log.modulo)||modulo())?'↩️ Se aprovecha':'✅ Sirve'}</button>${c.kind==='hoja' && !sisNuevoMod((garRet.log&&garRet.log.modulo)||modulo())?`<button class="chip ${sob?'on':''}" onclick="retMarcar(${i},'sobrante')">🧩 Sobrante</button>`:''}<button class="chip ${c.estado==='merma'?'on':''}" onclick="retMarcar(${i},'merma')">🗑️ Merma</button></div>
       ${sob?'<p class="hint" style="margin:0">Se aparta en 🧩 Sobrantes para aprovecharla después; cuando se transforme, las piezas que salgan regresan al inventario.</p>':''}
       ${sirve && c.n>1 ? `<label class="hint">¿Cuántas sirven? (de ${fmtNum(c.n)})<input type="number" min="0" max="${c.n}" inputmode="numeric" value="${c.sirven}" style="margin-top:4px" oninput="garRet.comps[${i}].sirven=Math.min(${c.n},Math.max(0,Number(this.value)||0))"></label>` : ''}
     </div>`;
@@ -12127,9 +12138,9 @@ function devolucionDeComps(comps, estadoBuscado){
 function garRetPiezas(comps){ const out = {}, o = id => (out[id] = out[id] || {piezasPz:[], extraRetA:0});
   comps.forEach(c=>{ const k = c.estado==='sirve' ? Math.min(c.n, Number(c.sirven)||0) : 0; if(!(k>0) || c.kind==='item') return;
     (c.pool||[]).forEach(p=>{ let r = []; try{ r = (piezasAConsumo([Object.assign({}, p, {cantidad:k})], p.colorDestino)||[]).filter(x=>esHojaId(x.itemId) && x.cantidad>0); }catch(e){} if(r.length!==1) return;
-      const tp = String(r[0].itemId).startsWith('mdf_') ? 'mdf' : 'mel', P = !PZP_A_LA_MEDIDA.includes(p.nombre) && PIEZAS_AUDIT.find(z=>z.tipo===tp && pzpNorm(z.dim)===pzpNorm(p.dim));
-      if(P){ const L = o(r[0].itemId).piezasPz, x = L.find(z=>z.k===P.key); if(x) x.q += k; else L.push({k:P.key, q:k}); } else o(r[0].itemId).extraRetA += k*pzpArea(p.dim); });
-    (c.medidas||[]).forEach(m=>{ const it = itemByName('Melamina '+m.color); if(it) o(it.id).extraRetA += k*(Number(m.ancho)||0)*(Number(m.alto)||0); }); });
+      const tp = String(r[0].itemId).startsWith('mdf_') ? 'mdf' : 'mel', P = !PZP_A_LA_MEDIDA.includes(p.nombre) && PIEZAS_AUDIT.find(z=>z.tipo===tp && pzpNorm(z.dim)===pzpNormPz(p.dim)); // v356: 30×40 = 27×40
+      if(P){ const L = o(r[0].itemId).piezasPz, x = L.find(z=>z.k===P.key); if(x) x.q += k; else L.push({k:P.key, q:k}); } else { o(r[0].itemId).extraRetA += k*pzpArea(p.dim); pzRetMedDe([{n:PZP_A_LA_MEDIDA.includes(p.nombre)?p.nombre:(p.nombre||'Pieza'), dim:p.dim, q:k}], r[0].itemId).forEach(z=>(o(r[0].itemId).retMed = o(r[0].itemId).retMed||[]).push(z)); } });
+    (c.medidas||[]).forEach(m=>{ const it = itemByName('Melamina '+m.color); if(it){ o(it.id).extraRetA += k*(Number(m.ancho)||0)*(Number(m.alto)||0); if(Number(m.ancho)>0 && Number(m.alto)>0) (o(it.id).retMed = o(it.id).retMed||[]).push({w:Number(m.ancho), h:Number(m.alto), q:k, n:'A la medida'}); } }); });
   Object.values(out).forEach(x=>{ x.extraRetA = Math.round(x.extraRetA); }); return out; }
 async function confirmarRetornoGar(){
   if(!garRet || !garRet.comps) return;
@@ -12156,7 +12167,7 @@ async function confirmarRetornoGar(){
     const pzRet = garRetPiezas(comps); // v344
     for(const d of devuelto){
       const it = CATALOGO.find(i=>i.id===d.itemId);
-      await db.collection('movimientos').doc(cryptoId()).set({modulo:log.modulo||modulo(), itemId:d.itemId, itemNombre:it.nombre, tipo:'devolucion', cantidad:d.cantidad, nota, fecha, estado, loteId, garantiaId:log.id, creadoPor, ...(pzRet[d.itemId]||{})});
+      await db.collection('movimientos').doc(cryptoId()).set({modulo:log.modulo||modulo(), itemId:d.itemId, itemNombre:it.nombre, tipo:'devolucion', cantidad:d.cantidad, nota, fecha, estado, loteId, garantiaId:log.id, creadoPor, ...(pzRet[d.itemId]||{}), ...((pzRet[d.itemId]||{}).retMed ? {calleRet:log.calle||log.cliente||''} : {})});
     }
     const nFotosRet = await guardarFotos('ret', 'retorno', loteId, log.modulo||modulo());
     // Confirmado por el usuario: lo que regresa de una garantía también puede ir a Sobrantes. Esa
@@ -12724,9 +12735,25 @@ async function confirmarRegresoPuerta(){
   const desc = `Puerta ${pp.tipo} · ${pp.color} · ${pp.medidasTxt||(pp.ancho+'×'+pp.alto+' cm (ancho×alto)')}${pp.conHerrajes?'':' · sin herrajes'}`;
   const cons = pp.consumo.filter(c=>Number(c.cantidad)>0);
   try{
-    if(!(await regLibGuardar(cons, desc, nota, 'Regresaron puertas completas'))) return;
+    if(!(await regLibGuardar(cons, desc, nota, 'Regresaron puertas completas', pp.piezasMel||null))) return;
     puertaPreview=null; renderInstPuertas(); window.scrollTo(0,0);
   }catch(e){ alert('Error: '+e.message); }
+}
+// v356: si las hojas de una puerta nueva (misma medida y color) están en la lista de retazos porque REGRESARON, es la misma
+// puerta: el inventario oficial descuenta solo lo que vale lo que regresó (sin las tiras), igual que el inventario de piezas.
+async function puertaDeRegreso(pp){
+  const mod = modulo(); if(!sisNuevoMod(mod) || !pp || !Array.isArray(pp.piezasMel)) return null;
+  const med = pp.piezasMel.filter(p=>PZP_A_LA_MEDIDA.includes(p.n) && Number(p.q)>0 && p.itemId); if(!med.length) return null;
+  if(!pzpD || pzpD.mod!==mod) await pzpCargar(mod);
+  const L = pzpRetLista(pzpD), out = {}, calles = new Set(), ids = [...new Set(med.map(p=>p.itemId))];
+  for(const id of ids){ const disp = (L[id]||[]).filter(x=>x.o==='regreso' || x.o==='sobrante'); let a = 0;
+    for(const p of med.filter(z=>z.itemId===id)) for(let i=0;i<Number(p.q);i++){ const k = disp.findIndex(x=>pzpNorm(fmtNum(x.w)+'×'+fmtNum(x.h))===pzpNorm(p.dim)); if(k<0) return null; if(disp[k].calle) calles.add(disp[k].calle); disp.splice(k,1); a += pzpArea(p.dim); }
+    out[id] = Math.round(a/PZP_A*1000)/1000; }
+  const consumo = pp.consumo.map(c=>out[c.itemId]!=null && out[c.itemId] < Number(c.cantidad) ? Object.assign({}, c, {cantidad:out[c.itemId]}) : c);
+  if(consumo.every((c,i)=>c.cantidad===pp.consumo[i].cantidad)) return null;
+  const nom = id => ((CATALOGO.find(i=>i.id===id)||{}).nombre||id).replace('Melamina ','');
+  const txt = `♻️ Estas puertas ya están en tu lista de retazos: REGRESARON${calles.size?' de '+[...calles].join(', '):''}.\n\n¿Son las MISMAS puertas que regresaron?\n\n✅ Aceptar = sí, son las mismas: se descuenta solo lo que regresó (${ids.map(id=>fmtNum(out[id])+' hoja '+nom(id)).join(', ')}).\n✖️ Cancelar = no, son puertas nuevas: se descuenta normal (${pp.consumo.filter(c=>out[c.itemId]!=null).map(c=>fmtNum(c.cantidad)+' hoja '+nom(c.itemId)).join(', ')}).`;
+  return {consumo, txt, info:{calles:[...calles], antes:pp.consumo.filter(c=>out[c.itemId]!=null).map(c=>({itemId:c.itemId, q:c.cantidad})), ahora:ids.map(id=>({itemId:id, q:out[id]}))}};
 }
 async function registrarPuerta(tipo, alto, ancho){
   const colorSel = $('#p-color') ? $('#p-color').value : null;
@@ -12742,23 +12769,27 @@ async function registrarPuerta(tipo, alto, ancho){
   if(!(await avisoPospuesta(calle, desc))) return; // v210 / v311
   if(!(await avisoMismoMueble(calle, desc))) return; // v331
   if(!(await verifAvisoRecaptura('Puerta'))) return; // v181
+  // v356: ¿es la misma puerta que regresó? (sus hojas con su medida están en la lista de retazos): se descuenta solo lo que
+  // vale lo que regresó; las tiras de los lados ya se cobraron la primera vez. Así no se descuenta de más.
+  let consumoP = puertaPreview.consumo, deRegreso = null, noDeRegreso = false;
+  try{ const r = await puertaDeRegreso(puertaPreview); if(r){ if(confirm(r.txt)){ consumoP = r.consumo; deRegreso = r.info; } else noDeRegreso = true; } }catch(e){ console.warn('puerta de regreso', e); }
   try{
     // Re-valida en el último momento antes de escribir, y escribe todo o nada
-    for(const c of puertaPreview.consumo){
+    for(const c of consumoP){
       const f = calcFormula(c.itemId);
       if(f.final - c.cantidad < 0){ alert('Existencia cambió, ya no alcanza para: '+CATALOGO.find(i=>i.id===c.itemId).nombre); return; }
     }
     const estado = estadoNuevoMovimiento();
     const creadoPor = getCurrentUserEmail?getCurrentUserEmail():'';
     const logId = cryptoId();
-    for(const c of puertaPreview.consumo){
+    for(const c of consumoP){
       const item = CATALOGO.find(i=>i.id===c.itemId);
       await db.collection('movimientos').doc(cryptoId()).set(Object.assign({modulo:modulo(),itemId:c.itemId,itemNombre:item.nombre,tipo:'instalacion',cantidad:c.cantidad,nota:`${desc} · 📍 ${calle}${nota?(' · '+nota):''}`,fecha:new Date().toISOString(),estado,loteId:logId,creadoPor}, (c.itemId===puertaPreview.melItemId && puertaPreview.hojasFisicas>0) ? {hojasFisicas:puertaPreview.hojasFisicas} : {}));
     }
     await db.collection('instalacionesPuertas').doc(cryptoId()).set({modulo:modulo(),tipo,color:puertaPreview.color,alto,ancho,altoMax:puertaPreview.altoMax||alto,medidas:puertaPreview.medidasTxt||'',nota,calle,fechaDia,fecha:new Date().toISOString(),estado});
     await db.collection('instalacionesLog').doc(logId).set({
       modulo:modulo(), categoria:'Puerta', descripcion:desc, nota, calle, fechaDia, modeloKey:'Puerta '+tipo,
-      consumo:puertaPreview.consumo, melNeta:puertaPreview.melNeta, piezasMel:puertaPreview.piezasMel||null, fecha:new Date().toISOString(), estado, creadoPor
+      consumo:consumoP, ...(deRegreso?{deRegreso}:{}), ...(noDeRegreso?{noDeRegreso:true}:{}), melNeta:puertaPreview.melNeta, piezasMel:puertaPreview.piezasMel||null, fecha:new Date().toISOString(), estado, creadoPor
     });
     const so = puertaPreview.sobOferta; let conSob = false;
     if(so && puertaPreview.aSob && so.cantidad>0){
@@ -14863,7 +14894,7 @@ function diasSinRespaldo(){
 }
 async function respaldoDesdeInicio(){ try{ await exportarRespaldo(); toast('💾 Respaldo descargado.'); }catch(e){ alert('No se pudo descargar: '+e.message); } if(current==='home') renderHome(); }
 // Datos que tarda en juntar (aprobaciones y faltantes de los 5 módulos).
-let _dirSobPu = [];
+let _dirSobPu = [], _dirSobAnt = {}; // v356: sobrantes de antes (sistema nuevo) que falta pasar a retazos o cerrar
 // v227: quién tiene la app sin actualizar (se guarda la versión de cada usuario cada vez que abre la app).
 let _dirVers = [];
 function versionesViejas(){ const hace7 = new Date(Date.now()-7*864e5).toISOString();
@@ -14881,7 +14912,8 @@ async function cargarPendDir(forzar){
     try{ await valPendCargar(); }catch(e){}
     try{ await cargarPrestamos(); }catch(e){}
     try{ _dirVers = (await db.collection('versiones').get()).docs.map(d=>({id:d.id,...d.data()})); }catch(e){ _dirVers = []; }
-    try{ const hace2 = new Date(Date.now()-2*864e5).toISOString(); _dirSobPu = sobPuertasSinRegistrar((await db.collection('sobrantes').get()).docs.map(d=>({id:d.id,...d.data()}))).filter(x=>(x.fecha||'')<hace2); }catch(e){}
+    try{ const hace2 = new Date(Date.now()-2*864e5).toISOString(), sbs = (await db.collection('sobrantes').get()).docs.map(d=>({id:d.id,...d.data()})); _dirSobPu = sobPuertasSinRegistrar(sbs).filter(x=>(x.fecha||'')<hace2);
+      _dirSobAnt = {}; sbs.filter(x=>x.estado==='abierto' && x.modulo && sisNuevoMod(x.modulo) && Object.keys(x.restante||{}).some(k=>Number(x.restante[k])>0.0005)).forEach(x=>{ _dirSobAnt[x.modulo] = (_dirSobAnt[x.modulo]||0) + 1; }); }catch(e){}
     const [snapMov, snapLog, snapDeu, snapRI] = await Promise.all([db.collection('movimientos').get(), db.collection('instalacionesLog').get(), db.collection('deudasAuditoria').get().catch(()=>({docs:[]})), db.collection('reportesInst').get().catch(()=>({docs:[]}))]);
     const porMod = {}, lotesVistos = new Set();
     snapMov.docs.map(d=>d.data()).filter(m=>m.estado==='pendiente' && m.tipo!=='instalacion' && !m.cambioModelo).forEach(m=>{ const k = m.loteId||Math.random(); if(lotesVistos.has(k)) return; lotesVistos.add(k); porMod[m.modulo] = (porMod[m.modulo]||0) + 1; });
@@ -14948,6 +14980,7 @@ function pendDirHtml(){
     D.push(fila('🔩', `Herrajes del cierre que no cuadran: ${Object.values(por).reduce((a,b)=>a+b,0)}`, Object.keys(por).map(k=>k+' '+por[k]).join(' · ')+' · aceptas o rechazas lo que contó el coordinador', '#dc2626', 'Decidir', "irA('herrcuad')")); } }
   { const gs = prestFaltGrupos(''); if(gs.length){ gs.forEach(g=>{ mark(g.a,'rojo','🚚 no llegó completo'); });
     D.push(fila('🚚', `No llegó completo: ${gs.length}`, gs.slice(0,3).map(g=>g.de+' → '+g.a+' · '+g.itemNombre).join(' · '), '#dc2626', 'Ver', "const e=document.getElementById('prest-falt'); if(e) e.scrollIntoView({behavior:'smooth'})")); } }
+  { const ms = Object.keys(_dirSobAnt||{}); if(ms.length) D.push(fila('♻️', `Sobrantes de antes: ${ms.reduce((t,k)=>t+_dirSobAnt[k],0)}`, ms.map(k=>k+' '+_dirSobAnt[k]).join(' · ')+' · si siguen en el taller, pásalos a retazos; si no, ciérralos', '#16a34a', 'Ver', `entrarModulo('${ms[0]}','sob')`)); } // v356
   if(_dirCpz) D.push(fila('🧩', `Conteo de piezas por decidir: ${_dirCpz}`, 'Revisa y decide si se aplica', '#0e7490', 'Ver', "irA('cpz')"));
   { const ms = Object.keys(_dirSx||{}).filter(k=>(_dirSx[k].pend||[]).length), q = k => _dirSx[k].pend.reduce((t,e)=>t+(Number(e.q)||0),0); // v341
     if(ms.length){ ms.forEach(k=>mark(k,'rojo','🧩 piezas sin explicar'));
@@ -16388,7 +16421,7 @@ async function renderSob(){
   // Totales por material de lo que sigue apartado
   const tot = {}; abiertos.forEach(x=>Object.keys(x.restante||{}).forEach(k=>{ tot[k]=(tot[k]||0)+Number(x.restante[k]||0); }));
   const totHtml = Object.keys(tot).filter(k=>tot[k]>0.0005).map(k=>{ const it=CATALOGO.find(i=>i.id===k); return `<div class="movitem"><span class="invname">${it?it.nombre:k}</span><strong>${fmtNum(tot[k])} ${it?it.unidad:''}</strong></div>`; }).join('');
-  const puede = !esSoloLectura();
+  const puede = !esSoloLectura(), nuevoSob = sisNuevoMod(modulo()); // v356
   const cardSob = x => { const ea = estadoAprobSob(x.id);
     const rest = Object.keys(x.restante||{}).filter(k=>x.restante[k]>0.0005).map(k=>{ const it=CATALOGO.find(i=>i.id===k); return `${fmtNum(x.restante[k])} ${it?it.unidad:''} de ${it?it.nombre:k}`; }).join('<br>');
     const trans = (x.transformaciones||[]).map(t=>`<div class="hint" style="margin:4px 0 0">✂️ ${new Date(t.fecha).toLocaleDateString('es-MX')}: salieron ${t.piezas.join(', ')} ${badgeEstado(estadoAprobSob(t.loteId))}</div>`).join('');
@@ -16399,7 +16432,9 @@ async function renderSob(){
       <ul style="margin:6px 0 6px 18px;padding:0;line-height:1.5">${(x.lineas||[]).map(l=>`<li>${l}</li>`).join('')}</ul>
       ${x.estado==='cerrado' ? `<p class="hint" style="margin:4px 0">${x.directoMerma?'🗑️ Se fue directo a merma':'Terminado'}${x.mermaFinal&&x.mermaFinal.length?' · merma: '+x.mermaFinal.map(m=>{const it=CATALOGO.find(i=>i.id===m.itemId); return fmtNum(m.cantidad)+' '+(it?it.unidad+' '+it.nombre:'');}).join(', '):''}</p>` : `<p class="hint" style="margin:4px 0"><strong>Queda:</strong><br>${rest||'—'}</p>`}
       ${trans}
-      ${puede && x.estado!=='cerrado' && ea!=='rechazado' ? `<button class="btn" style="width:100%;margin-top:10px;background:linear-gradient(135deg,#0e8a8a,#0b6f6f)" onclick="iniciarTransformacion('${x.id}')">✂️ Se transformó: anotar qué salió</button>
+      ${puede && x.estado!=='cerrado' && ea!=='rechazado' && nuevoSob ? (esAdmin() ? `<button class="btn" style="width:100%;margin-top:10px;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="sobARetazo('${x.id}')">♻️ Sigue en el taller: pasar a retazos</button>
+        <button class="btn small" style="width:100%;margin-top:8px;background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none" onclick="sobranteAMerma('${x.id}')">🗑️ Ya no existe o no sirve: cerrar</button>` : '<p class="hint" style="margin:8px 0 0">Dirección lo pasa a retazos (si sigue en el taller) o lo cierra.</p>') : ''}
+      ${puede && x.estado!=='cerrado' && ea!=='rechazado' && !nuevoSob ? `<button class="btn" style="width:100%;margin-top:10px;background:linear-gradient(135deg,#0e8a8a,#0b6f6f)" onclick="iniciarTransformacion('${x.id}')">✂️ Se transformó: anotar qué salió</button>
         <button class="btn small" style="width:100%;margin-top:8px;background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none" onclick="sobranteAMerma('${x.id}')">🗑️ Ya no sirve: lo que queda es merma</button>` : ''}
     </div>`; };
   let cuerpo;
@@ -16407,8 +16442,8 @@ async function renderSob(){
   else cuerpo = (sobTab==='abiertos' ? (abiertos.length ? abiertos.map(cardSob).join('') : '<div class="card hint">No hay sobrantes apartados. 🎉</div>') : (cerrados.length ? cerrados.map(cardSob).join('') : '<div class="card hint">Todavía no hay sobrantes terminados.</div>'));
   $('#main').innerHTML = `<div class="card">
       <div style="font-size:17px;font-weight:800">🧩 Sobrantes · ${modulo()}</div>
-      <p class="hint">Material que regresó sin instalarse. Está <strong>fuera del inventario</strong> hasta que se transforme; entonces regresa lo que salió de él (como material cortado). En las auditorías no se cuenta.</p>${difRetSobHtml('sob')}
-      ${puede?`<button class="btn" style="width:100%;margin-top:6px" onclick="iniciarSobrante()">+ Mandar material a sobrantes</button>
+      ${nuevoSob ? `<p style="margin:6px 0 0;padding:10px 12px;border-radius:12px;border:2px solid #16a34a;background:rgba(22,163,74,.08);font-size:14px;line-height:1.45">♻️ <b>Desde la v356 ya no se manda nada a Sobrantes.</b> Lo que regresa de una instalación o garantía <b>se aprovecha</b>: las piezas de la lista vuelven a tus piezas y las puertas, fijos y marcos quedan como <b>retazo con su medida</b> (el cortador los ve en su hoja de corte y se cuentan en la auditoría).<br>Aquí solo quedan los sobrantes de antes: si siguen en el taller, Dirección los pasa a retazos.</p>` : `<p class="hint">Material que regresó sin instalarse. Está <strong>fuera del inventario</strong> hasta que se transforme; entonces regresa lo que salió de él (como material cortado). En las auditorías no se cuenta.</p>`}${difRetSobHtml('sob')}
+      ${puede && !nuevoSob?`<button class="btn" style="width:100%;margin-top:6px" onclick="iniciarSobrante()">+ Mandar material a sobrantes</button>
       ${esAdmin()?`<button class="btn small" style="width:100%;margin-top:8px;background:transparent;color:#1f9d55;border:1px solid var(--line);box-shadow:none" onclick="instSub='historial';instRegreso=true;setView('inst')">↩️ ¿Regresó un modelo completo? Ese vuelve al inventario</button>`:''}`:''}
       ${totHtml?`<p class="hint" style="margin:10px 0 4px"><strong>Apartado ahora:</strong></p><div class="movlist">${totHtml}</div>`:''}
       ${(esAdmin() && sobPuertasSinRegistrar(abiertos).length)?`<button class="btn small" style="width:100%;margin-top:10px;background:transparent;color:#b45309;border:2px solid #b45309;box-shadow:none" onclick="sobCerrarPuertas()">🧹 Cerrar ${sobPuertasSinRegistrar(abiertos).length} sobrante${sobPuertasSinRegistrar(abiertos).length===1?'':'s'} de puertas de ${modulo()} (no mueve el inventario)</button>`:''}
@@ -16427,6 +16462,40 @@ async function sobCerrarPuertas(){
   try{ for(const x of xs) await db.collection('sobrantes').doc(x.id).update({estado:'cerrado', cerradoEn:fecha, cerradoPorDireccion:quien, cierreMasivoPuertas:true, mermaFinal:Object.keys(x.restante||{}).filter(k=>x.restante[k]>0.0005).map(k=>({itemId:k, cantidad:x.restante[k]})), restante:{}}); }
   catch(e){ return alert('Error: '+e.message); }
   toast('🧹 Sobrantes de puertas cerrados.'); renderSob();
+}
+// v356: un sobrante de antes que sigue en el taller pasa a RETAZOS (sistema nuevo). Regresa al cortado lo que le quedaba y sus
+// piezas: las de la lista a piezas; puertas, fijos y marcos a la lista de retazos con su medida. El sobrante se cierra.
+function sobPiezasDe(x, itemId){
+  const tp = String(itemId).startsWith('mdf_') ? 'mdf' : 'mel', col = pzpColor(itemId).toLowerCase(), pz = [], rm = []; let extra = 0, ok = false;
+  (x.lineas||[]).forEach(t=>{ const s = String(t), partes = s.split('·').map(z=>z.trim()), c = (partes.length>1 ? partes[partes.length-1] : '').toLowerCase();
+    if(partes.length>1 && c && !c.startsWith(col) && !col.startsWith(c)) return;
+    const mq = s.match(/^\s*([\d.]+)\s*(?:×\s*)?(.+)$/); if(!mq) return; const q = Number(mq[1]); if(!(q>0)) return;
+    const medio = (partes.length>1 ? partes.slice(0,-1).join(' · ') : s).replace(/^\s*[\d.]+\s*(?:×\s*)?/, ''), dd = medio.match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/);
+    const nombre = medio.replace(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/,'').replace(/\bcm\b/,'').replace(/\(.*?\)/g,'').trim();
+    if(dd){ const dim = dd[1]+'×'+dd[2], kk = pzStdKey(itemId, nombre, dim);
+      if(kk){ const e = pz.find(z=>z.k===kk); if(e) e.q += q; else pz.push({k:kk, q}); }
+      else { extra += q*Number(dd[1])*Number(dd[2]); pzRetMedDe([{n:nombre||'Pieza', dim, q}], itemId).forEach(r=>rm.push(r)); }
+      ok = true; return; }
+    const P = PIEZAS_AUDIT.find(z=>z.tipo===tp && (z.label===nombre || z.nombre===nombre)) || PIEZAS_AUDIT.find(z=>z.tipo===tp && nombre && z.label.startsWith(nombre));
+    if(P){ const e = pz.find(z=>z.k===P.key); if(e) e.q += q; else pz.push({k:P.key, q}); ok = true; } });
+  return {ok, piezasPz:pz, extraRetA:Math.round(extra), retMed:rm};
+}
+async function sobARetazo(id){
+  if(!esAdmin()) return; const x = sobrantesCache.find(s=>s.id===id); if(!x || x.estado==='cerrado') return;
+  const ids = Object.keys(x.restante||{}).filter(k=>Number(x.restante[k])>0.0005 && esHojaId(k)); if(!ids.length) return alert('A este sobrante ya no le queda melamina ni MDF.');
+  const plan = ids.map(k=>{ const P = sobPiezasDe(x, k), q = fmtNum(Number(x.restante[k])); if(!P.ok) P.extraRetA = Math.round(q*PZP_A); return Object.assign({itemId:k, q}, P); });
+  const txt = plan.map(p=>{ const it = CATALOGO.find(i=>i.id===p.itemId)||{}; const pzs = p.piezasPz.map(r=>{ const P = PIEZAS_AUDIT.find(z=>z.key===r.k); return fmtNum(r.q)+' '+(P?P.label:r.k); }), med = p.retMed.map(r=>fmtNum(r.q)+' '+r.n+' '+fmtNum(r.w)+'×'+fmtNum(r.h));
+    return `• ${fmtNum(p.q)} hoja de ${it.nombre||p.itemId}${pzs.length?'\n   a piezas: '+pzs.join(', '):''}${med.length?'\n   a retazos con medida: '+med.join(', '):''}${!pzs.length&&!med.length?'\n   a retazo (sin medida)':''}`; }).join('\n');
+  if(!confirm(`♻️ Pasar a retazos · ${x.calle||'sobrante'}\n\nSolo si SIGUE EN EL TALLER (que el coordinador lo confirme).\n\n${txt}\n\nRegresa al cortado y el sobrante se cierra. ¿Continuar?`)) return;
+  try{
+    const fecha = new Date().toISOString(), loteId = cryptoId(), creadoPor = getCurrentUserEmail?getCurrentUserEmail():'';
+    for(const p of plan){ const it = CATALOGO.find(i=>i.id===p.itemId)||{};
+      await db.collection('movimientos').doc(cryptoId()).set({modulo:x.modulo, itemId:p.itemId, itemNombre:it.nombre||p.itemId, tipo:'devolucion', motivo:'deSobrante', cantidad:p.q, nota:'Sobrante pasado a retazos'+(x.calle?' · 📍 '+x.calle:''), fecha, estado:'aprobado', loteId, sobranteId:x.id, aRetazo:true, creadoPor,
+        piezasPz:p.piezasPz, extraRetA:p.extraRetA, ...(p.retMed.length?{retMed:p.retMed, calleRet:x.calle||''}:{})}); }
+    const usado = {}; plan.forEach(p=>{ usado[p.itemId] = p.q; });
+    await db.collection('sobrantes').doc(x.id).update({estado:'cerrado', cerradoEn:fecha, aRetazo:true, restante:{}, mermaFinal:[], transformaciones:(x.transformaciones||[]).concat([{fecha, piezas:['Pasó a retazos (sigue en el taller)'], usado, loteId, creadoPor}])});
+    toast('♻️ Pasó a retazos. Ya sale en la lista de retazos de la hoja de corte.'); sobTab='cerrados'; renderSob();
+  }catch(e){ alert('Error: '+e.message); }
 }
 async function sobranteAMerma(id){
   const x = sobrantesCache.find(s=>s.id===id); if(!x) return;
@@ -19007,7 +19076,7 @@ function unaSolaVez(nombre, fn){
   };
 }
 ['confirmarInst','registrarPuerta','confirmarGar','confirmarRetornoGar','confirmarTraspaso','registrarDevolucion',
- 'confirmarRegresoInst','confirmarRegresoParcial','confirmarRegresoLibre','confirmarRegresoPuerta','guardarCambioModelo',
+ 'confirmarRegresoInst','sobARetazo','confirmarRegresoParcial','confirmarRegresoLibre','confirmarRegresoPuerta','guardarCambioModelo',
  'guardarCierre','guardarMermaArm','guardarMermaPiezas','confirmarSobrante','confirmarTransformacion','guardarPzEnc',
  'guardarTubos','guardarGas','guardarPedido','borrarInstalacionError','aplicarAuditoriaUI','guardarIni',
  'verifRegresa','verifDestino','prestConfirmar','traspConfirmar','verifOtroDia','verifDestGuardar','sobCerrarPuertas','verifPuertasSob','verifPuertasMerma','verifPuertasReinstalar','verifYaRegresado','verifDirReinstalada','verifDirRedecidir','verifEnterado',
@@ -19644,6 +19713,7 @@ function hcPuertasHtml(L){
 }
 // v291 (pedido por el usuario): que los coordinadores sepan la diferencia entre RETAZO y SOBRANTE.
 function difRetSobHtml(resalta){
+  if(sisNuevoMod(modulo())) return ''; // v356: en el sistema nuevo ya no hay sobrantes nuevos (todo es retazo)
   const box = (on, ic, t, d, col) => `<div style="flex:1;min-width:150px;padding:8px 10px;border-radius:10px;border:2px solid ${on?col:'#d1d5db'};background:${on?col+'14':'#fff'}"><div style="font-weight:900;color:${col}">${ic} ${t}</div><div style="font-size:12.5px;line-height:1.4;color:#1f2937;margin-top:2px">${d}</div></div>`;
   return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
     ${box(resalta==='ret','♻️','RETAZO','Lo que <b>quedó de las hojas que cortaste en el día</b>. Se queda en el taller y <b>sí es parte de tu inventario</b>. Se anota en la <b>hoja de corte</b>.','#16a34a')}
@@ -19685,7 +19755,7 @@ function hcHoja2Html(){
   const salioTxt = l => (l||[]).map(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); return r.q+' '+(P?hcNom(P):r.k); }).join(' · ');
   const titulo = t => `<div style="background:#111;color:#fff;display:inline-block;padding:4px 10px;border-radius:5px;font-weight:900;font-size:13.5px">${t}</div>`;
   const salioEditor = (obj, fnPre) => `<div style="margin-top:6px"><div style="display:flex;gap:6px"><select id="${fnPre}-k" style="flex:1;min-width:0;margin:0">${optsPieza(obj.itemId)}</select><input id="${fnPre}-q" type="number" inputmode="numeric" placeholder="cuántas" style="width:80px;margin:0"><button class="btn small" style="margin:0" onclick="hcSalioAdd('${fnPre}')">+</button></div>${(obj.salio||[]).length?`<div class="hint" style="margin:4px 0 0">Salió: ${salioTxt(obj.salio)} <button onclick="hcSalioLimpiar('${fnPre}')" style="all:unset;cursor:pointer;color:var(--bad);font-weight:700;margin-left:6px">borrar</button></div>`:''}</div>`;
-  let h = `<div class="card">${titulo('PIEZAS SACADAS DE UN RETAZO')}<p class="hint" style="margin:4px 0 0">Solo retazo del taller que ya estaba (no hoja nueva, no sobrantes).</p>${difRetSobHtml('ret')}
+  let h = `<div class="card">${titulo('PIEZAS SACADAS DE UN RETAZO')}<p class="hint" style="margin:4px 0 0">Solo retazo del taller que ya estaba (no hoja nueva)${sisNuevoMod(modulo())?': también lo que regresó de una instalación o garantía (sale en la lista con su calle)':', no sobrantes'}.</p>${difRetSobHtml('ret')}
     ${(hcCap.retFilas||[]).map((r,i)=>`<div class="movitem" style="padding-left:10px;box-shadow:inset 4px 0 0 #16a34a"><span style="min-width:0"><b>${pzpColor(r.itemId)} · retazo ${fmtNum(r.w)}×${fmtNum(r.h)}</b><span class="hint" style="display:block;margin:2px 0 0">Salió: ${[salioTxt(r.salio), (r.med||[]).map(x=>x.q+' '+x.n+' '+fmtNum(x.w)+'×'+fmtNum(x.h)).join(', ')].filter(Boolean).join(' · ')||'—'} · quedó: ${r.resto==='basura'?'🗑️ basura':'♻️ se guardó'}</span></span><button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="hcQuitar('retFilas',${i})">Quitar</button></div>`).join('')}
     ${hcRF ? `<div style="border:2px solid #16a34a;border-radius:12px;padding:10px;margin-top:8px"><label class="hint">Color</label><select style="margin-top:2px" onchange="hcRF.itemId=this.value;hcRF.salio=[];hcRender()">${optsColor(hcRF.itemId)}</select>
         <label class="hint" style="display:block;margin-top:6px">Retazo (medida en cm)</label><div style="display:flex;gap:6px;align-items:center"><input type="number" inputmode="decimal" placeholder="ancho" value="${hcRF.w||''}" oninput="hcRF.w=this.value" style="flex:1;min-width:0;margin:0"><b>×</b><input type="number" inputmode="decimal" placeholder="alto" value="${hcRF.h||''}" oninput="hcRF.h=this.value" style="flex:1;min-width:0;margin:0"></div>${hcRetChips()}
@@ -19719,24 +19789,54 @@ function hcHoja2Html(){
 // Entran: lo que sobró del corte (♻️ Sí, con medida) y lo que sobró de las hojas para puertas (♻️ Se guardó).
 // Salen: cada renglón «Piezas sacadas de un retazo» con esa medida (el más viejo primero) y «tirar retazo».
 const HC_TIRO_PCT = 0.12, HC_TIRO_H = 0.75;
+// v356 (pedido por Dirección: «que el sobrante quede donde debe ir igual que el retazo»): lo que regresa de una instalación o
+// garantía y se aprovecha ya no se aparta en 🧩 Sobrantes: las piezas de la lista vuelven a piezas y lo hecho a la medida
+// (puertas, fijos, marcos, paredes falsas) queda como RETAZO con su medida. Esta lista lo enseña en la hoja de corte.
+// Pieza de la lista (clave) o null si es a la medida. Las de zapatera de 30×40 son la misma pieza que 27×40 (pzpNormPz).
+function pzStdKey(itemId, n, dim){ return PZP_A_LA_MEDIDA.includes(n) ? null : pzpKeyDeDim(itemId, dim); }
+// Piezas de un regreso (acta, garantía…) para el inventario de piezas: las de la lista con su clave y lo demás al retazo (área).
+function pzPiezasDeRows(rows, itemId){ const piezas = []; let extra = 0, ok = true;
+  (rows||[]).forEach(r=>{ const q = Number(r.q)||0; if(!(q>0)) return; if(!r.dim){ ok = false; return; } const k = pzStdKey(itemId, r.n, r.dim);
+    if(k){ const e = piezas.find(z=>z.k===k); if(e) e.q += q; else piezas.push({k, q}); } else extra += q*pzpArea(r.dim); });
+  return ok ? {piezasPz:piezas, extraRetA:Math.round(extra)} : null; }
+function pzRetMedDe(rows, itemId){ const out = [];
+  (rows||[]).forEach(r=>{ const q = Number(r.q)||0, mm = String(r.dim||'').match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/); if(!(q>0) || !mm) return;
+    if(pzStdKey(itemId, r.n, mm[1]+'×'+mm[2])) return;
+    const x = out.find(z=>z.n===(r.n||'Pieza') && pzpNorm(z.w+'×'+z.h)===pzpNorm(mm[1]+'×'+mm[2])); if(x) x.q += q; else out.push({w:Number(mm[1]), h:Number(mm[2]), q, n:r.n||'Pieza'}); });
+  return out; }
 function pzpRetLista(D, antesDe){
-  const L = {}, norm = (w,h) => pzpNorm(fmtNum(w)+'×'+fmtNum(h)), push = (id, w, h, q, dia, o) => { for(let i=0;i<(Number(q)||0);i++) (L[id] = L[id]||[]).push({w:Number(w), h:Number(h), dia, o}); };
+  const L = {}, norm = (w,h) => pzpNorm(fmtNum(w)+'×'+fmtNum(h)), push = (id, w, h, q, dia, o, ex) => { for(let i=0;i<(Number(q)||0);i++) (L[id] = L[id]||[]).push(Object.assign({w:Number(w), h:Number(h), dia, o}, ex||{})); };
+  const quita = (id, w, h, q) => { const a = L[id]||[]; let n = Number(q)||1; while(n-- > 0){ const i = a.findIndex(x=>norm(x.w,x.h)===norm(w,h)); if(i<0) break; a.splice(i,1); } };
   const au = (D && D.audv || []).filter(a=>a.retMed && (!antesDe || diaLocal(a.tomado||a.fecha) < antesDe)).sort((a,b)=>String(a.tomado||a.fecha).localeCompare(String(b.tomado||b.fecha))).pop(), dA = au ? diaLocal(au.tomado||au.fecha) : '';
   if(au) Object.keys(au.retMed).forEach(id=>(au.retMed[id]||[]).forEach(r=>push(id, r.w, r.h, r.q, dA, 'auditoría')));
-  (D && D.dias || []).filter(c=>c.fecha && (!antesDe || c.fecha < antesDe) && (!dA || c.fecha >= dA)).sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(c=>{
-    (c.retFilas||[]).forEach(rf=>{ const a = L[rf.itemId]||[], i = a.findIndex(x=>norm(x.w,x.h)===norm(rf.w,rf.h)); if(i>=0) a.splice(i,1); });
+  const tA = au ? String(au.tomado||au.fecha||'') : '', fuera = (dia, iso) => (antesDe && dia > antesDe) || (dA && dia < dA) || (tA && iso && String(iso) < tA), ev = []; // lo de antes de la auditoría ya se midió en ella
+  (D && D.dias || []).filter(c=>c.fecha && (!antesDe || c.fecha < antesDe) && (!dA || c.fecha >= dA)).forEach(c=>ev.push({k:c.fecha+'|2', f:()=>{
+    (c.retFilas||[]).forEach(rf=>quita(rf.itemId, rf.w, rf.h, 1));
     (c.retTirar||[]).forEach(id=>{ L[id] = []; });
     Object.keys(c.corte||{}).forEach(id=>{ const cc = c.corte[id]||{}; if(cc.sobroRet==='si') (cc.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'corte')); });
-    Object.keys(c.puertasSobra||{}).forEach(id=>{ const ps = c.puertasSobra[id]||{}; if(ps.dest==='retazo' && !ps.auto) (ps.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'puertas')); });
-  });
+    Object.keys(c.puertasSobra||{}).forEach(id=>{ const ps = c.puertasSobra[id]||{}; if(ps.dest==='retazo' && !ps.auto) (ps.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'puertas')); }); }}));
+  // v356: lo que regresó y se aprovecha (acta de regreso, garantía, sobrante pasado a retazos), con su medida y su calle.
+  const okM = m => m && m.tipo==='devolucion' && m.estado!=='rechazado' && !m.anulado, movs = (D && D.movs) || [];
+  movs.filter(m=>okM(m) && Array.isArray(m.retMed) && m.retMed.length).forEach(m=>{ const dia = diaLocal(m.fecha); if(fuera(dia, m.fecha)) return;
+    ev.push({k:dia+'|1|'+m.fecha, f:()=>m.retMed.forEach(r=>push(m.itemId, r.w, r.h, r.q, dia, m.motivo==='deSobrante'?'sobrante':'regreso', {calle:m.calleRet||'', n:r.n||''}))}); });
+  // Actas de antes de v356 (el movimiento no traía la lista): sus piezas a la medida que regresaron a inventario.
+  (D && D.actas || []).forEach(a=>{ const dia = diaLocal(a.fecha); if(!a.instalacionId || fuera(dia, a.fecha)) return;
+    const dev = movs.filter(m=>okM(m) && m.motivo==='regresoInstalacion' && m.instalacionId===a.instalacionId); if(!dev.length || dev.some(m=>Array.isArray(m.retMed))) return;
+    ev.push({k:dia+'|1|'+a.fecha, f:()=>dev.forEach(m=>pzRetMedDe((a.piezas||[]).filter(r=>r.itemId===m.itemId && r.d==='inv'), m.itemId).forEach(r=>push(m.itemId, r.w, r.h, r.q, dia, 'regreso', {calle:a.calle||'', n:r.n})))}); });
+  // Si esa misma puerta (fijo, marco…) se vuelve a instalar, sale de la lista (mismo color y medida).
+  // (si al capturarla dijeron que NO es la misma —son puertas nuevas—, lo que regresó sigue en la lista)
+  (D && D.logs || []).filter(l=>l && l.categoria==='Puerta' && !l.noDeRegreso && l.estado!=='rechazado' && !l.anulado && !l.registroDuplicado && !l.cambiadaPor && !(l.verif && l.verif.estado==='no')).forEach(l=>{
+    const dia = l.fechaDia || diaLocal(l.fecha); if(fuera(dia, l.fecha)) return;
+    ev.push({k:dia+'|1|'+(l.fecha||''), f:()=>{ (pzpInstPiezas(l)||[]).filter(p=>PZP_A_LA_MEDIDA.includes(p.n) && Number(p.q)>0).forEach(p=>{ const mm = String(p.dim||'').match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/); if(mm) quita(p.itemId, mm[1], mm[2], p.q); }); }}); });
+  ev.sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0).forEach(e=>e.f());
   return L;
 }
 function hcRetChips(){
   if(!hcRF || !pzpD || pzpD.mod!==modulo()) return '';
   const a = (pzpRetLista(pzpD, hcFecha)[hcRF.itemId]||[]).slice().reverse(); if(!a.length) return '<div class="hint" style="margin:4px 0 0;font-size:12px">No hay retazos anotados de este color. Escribe la medida.</div>';
-  const g = {}; a.forEach(x=>{ const k = fmtNum(x.w)+'×'+fmtNum(x.h)+'|'+x.dia; g[k] = g[k] ? Object.assign(g[k], {n:g[k].n+1}) : Object.assign({}, x, {n:1}); });
+  const g = {}; a.forEach(x=>{ const k = fmtNum(x.w)+'×'+fmtNum(x.h)+'|'+x.dia+'|'+(x.calle||''); g[k] = g[k] ? Object.assign(g[k], {n:g[k].n+1}) : Object.assign({}, x, {n:1}); });
   return `<div class="hint" style="margin:6px 0 2px;font-size:12.5px;font-weight:700">♻️ Retazos anotados: toca el que usaron</div><div style="display:flex;flex-wrap:wrap;gap:6px">${Object.values(g).slice(0,12).map(x=>{ const on = Number(hcRF.w)===x.w && Number(hcRF.h)===x.h;
-    return `<button type="button" class="btn small" style="margin:0;${on?'background:#16a34a':'background:#fff;color:#1f2937;border:1.5px solid #86efac;box-shadow:none'}" onclick="hcRF.w=${x.w};hcRF.h=${x.h};hcRender()">${fmtNum(x.w)}×${fmtNum(x.h)} · ${pzpFmtDia(x.dia)}${x.n>1?' ('+x.n+')':''}${x.o==='puertas'?' · de puertas':''}</button>`; }).join('')}</div>`;
+    return `<button type="button" class="btn small" style="margin:0;${on?'background:#16a34a':'background:#fff;color:#1f2937;border:1.5px solid #86efac;box-shadow:none'}" onclick="hcRF.w=${x.w};hcRF.h=${x.h};hcRender()">${fmtNum(x.w)}×${fmtNum(x.h)} · ${pzpFmtDia(x.dia)}${x.n>1?' ('+x.n+')':''}${x.o==='regreso'?' · regresó'+(x.calle?' '+herrEsc(String(x.calle)).slice(0,22):''):''}${x.o==='sobrante'?' · era sobrante'+(x.calle?' '+herrEsc(String(x.calle)).slice(0,22):''):''}${x.o==='puertas'?' · de puertas':''}</button>`; }).join('')}</div>`;
 }
 function hcObjDe(pre){ return pre==='rf' ? hcRF : pre==='rc' ? hcRC : hcMR; }
 function hcSalioAdd(pre){ const o = hcObjDe(pre); if(!o) return; const k = (document.getElementById(pre+'-k')||{}).value, q = Math.round(Number((document.getElementById(pre+'-q')||{}).value)||0); if(!k || !(q>0)) return alert('Elige la pieza y cuántas.'); o.salio = o.salio||[]; const r = o.salio.find(x=>x.k===k); if(r) r.q += q; else o.salio.push({k, q}); hcRender(); }
@@ -20428,6 +20528,10 @@ function pzpOtroAuto(D, m){
     if(!piezas.length && !(extraRet>0)) return null;
     return {modo:'piezas', piezas, extraRet, auto:true, calle:L.calle||''};
   }
+  // v356: el regreso del acta ya trae qué piezas son (las de zapatera de 30×40 como piezas, no como retazo).
+  if(m && m.tipo==='devolucion' && m.motivo==='regresoInstalacion' && m.pzV356 && Array.isArray(m.piezasPz)) return {modo:'piezas', piezas:m.piezasPz.map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
+  // v356: regresó un modelo o puertas que no están en la app: el movimiento ya trae sus piezas.
+  if(m && !m.instalacionId && m.modeloRegreso && (m.motivo==='regresoInstalacion' || m.motivo==='regresoMerma') && ((Array.isArray(m.piezasPz) && m.piezasPz.length) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
   if(!m || !m.instalacionId) return null;
   // v274: lo que sobró de las hojas de puertas y se mandó a sobrantes sale de lo apartado para puertas de ese color.
   if(m.tipo==='sobrante' && m.motivo==='sobranteCortePuertas') return {modo:'puertaSob', auto:true};
