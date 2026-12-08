@@ -161,6 +161,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - 3 Lo suelto, por secciones.
     - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = deuda, sobrante = se suma, recontar = nada). Desde v352,
       «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): los faltantes se dan de baja sin deuda.
+  - Desde v353, antes de aplicar se puede corregir lo contado de un renglón: «✏️ Me equivoqué al contar» (`hdCorregirConteo`).
   - Lo que debe haber se toma al empezar; **🔄 Actualizar** lo recalcula sin borrar lo contado.
   - El borrador se guarda en el celular 3 días (`audV_<mod>`).
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
@@ -191,6 +192,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   (`piezasPz`, o un modo en `pzpOtroAuto`); si no, queda «sin acomodar» y sale en ¿Todo fluye? («movimientos del cortado sin piezas»,
   `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; desde v345 una garantía mixta baja sus piezas y solo lo de medida va a `puertaSob` (`porCortarQ`); lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra`. Corregir o borrar un corte
   vuelve a calcular la merma de su hoja (`hcDesperdicioSync`). Si agregas un movimiento nuevo que toque el cortado, dale sus piezas.
+- **Piezas a la medida del conteo inicial** (v353, `pendIni`): son lo apartado para puertas del conteo; las puertas lo usan después de lo
+  apartado en la hoja de corte y antes del retazo. No entran a `R.pend` (para que «lo que sobró de las hojas para puertas» no las tire).
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
   (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.
 - **Hoja del día** (`hdia_…`): conteo diario con firma. Sus diferencias van a «Diferencias por decidir» (`hdResolver`).

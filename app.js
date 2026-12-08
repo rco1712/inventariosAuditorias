@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v352';
+const APP_VERSION = 'v353';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10022,11 +10022,27 @@ function hdDifsHtml(mod){
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
         <button class="btn small" style="margin:0;padding:2px;background:#16a34a" onclick="hdResolver('${h.id}','${q(d.k)}','ok')">✅ Aceptar</button>
         <button class="btn small" style="margin:0;padding:2px;background:#ca8a04" ${d.dif>0||d.sep?'disabled':''} onclick="hdResolver('${h.id}','${q(d.k)}','deuda')">💰 Deuda</button>
-        <button class="btn small" style="margin:0;padding:2px;background:#3E5CDE" onclick="hdResolver('${h.id}','${q(d.k)}','recontar')">🔁 Recontar</button></div></div>`).join('')}</div>`;
+        <button class="btn small" style="margin:0;padding:2px;background:#3E5CDE" onclick="hdResolver('${h.id}','${q(d.k)}','recontar')">🔁 Recontar</button></div>
+      ${h.tipo==='audVerif' && esAdmin() && !d.sep && !d.cuadre && !String(d.k).startsWith('corr') ? `<button class="btn small" style="width:100%;margin:6px 0 0;background:transparent;color:#0369a1;border:1.5px solid #0369a1;box-shadow:none" onclick="hdCorregirConteo('${h.id}','${q(d.k)}')">✏️ Me equivoqué al contar: corregir lo que hay</button>` : ''}</div>`).join('')}</div>`;
 }
 // v324 (pedido por el usuario, como la auditoría de antes): aplica de un jalón lo que quede por decidir de una
 // auditoría: faltantes → deuda del coordinador, sobrantes → se suman, material separado incompleto → recontar.
 let _hdAplicando = false;
+// v353: corregir lo contado en una auditoría guardada y sin aplicar ese renglón (se te olvidó contar algo). Cambia el «Hay»
+// en la auditoría (y en su PDF); si queda igual a lo que debe haber, el renglón desaparece. No mueve inventario: eso lo hace aplicar.
+async function hdCorregirConteo(hid, k){
+  if(!esAdmin()) return; const ref = db.collection('piezasPrueba').doc(hid), sn = await ref.get(); if(!sn.exists) return; const h = sn.data();
+  if((h.resol||{})[k]) return alert('Ese renglón ya está decidido; ya no se puede corregir.');
+  const d = (h.difs||[]).find(x=>x.k===k); if(!d) return;
+  const v = prompt(`✏️ ${d.n}\n\nDebe haber: ${fmtNum(d.teo)}\nContaste: ${fmtNum(d.fis)}${Number(d.arm)>0?` (incluye ${fmtNum(d.arm)} en armados)`:''}\n\n¿Cuántos hay EN TOTAL (sueltos + los de armados)?`, String(fmtNum(d.fis)));
+  if(v===null) return; const n = Number(String(v).replace(',','.')); if(!(n>=0)) return alert('Escribe un número.');
+  const dif = Math.round((n - Number(d.teo))*1000)/1000;
+  if(!confirm(`${d.n}\n\nDebe haber ${fmtNum(d.teo)} · hay ${fmtNum(n)} → ${Math.abs(dif)<0.001?'✅ cuadra (el renglón se quita)':(dif>0?'sobran '+fmtNum(dif):'faltan '+fmtNum(-dif))}\n\n¿Lo corrijo en la auditoría?`)) return;
+  const difs = (h.difs||[]).map(x=>x.k===k ? Object.assign({}, x, {fis:n, dif, corregido:{antes:d.fis, por:(getCurrentUserEmail?getCurrentUserEmail():''), fecha:new Date().toISOString()}}) : x).filter(x=>!(x.k===k && Math.abs(dif)<0.001));
+  await ref.update({difs, actualizadoEn:new Date().toISOString()});
+  if(_hdDifs && Array.isArray(_hdDifs.docs)) _hdDifs.docs = _hdDifs.docs.map(x=>x.id===hid ? Object.assign({}, x, {difs}) : x);
+  toast('✅ Corregido en la auditoría'); renderHome();
+}
 async function hdAplicarAud(hid, sinCobro){ // v352: sinCobro = los faltantes se aceptan (baja sin deuda)
   if(_hdAplicando) return toast('⏳ Ya se está aplicando, espera…');
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const ys = (h.difs||[]).filter(d=>!(h.resol||{})[d.k]); if(!ys.length) return;
@@ -10945,7 +10961,7 @@ async function audVGuardar(){
   const arm = (V.arm||[]).map(a=>Object.assign({}, a, {descripcion:pzpArmTxt(a)}));
   await db.collection('piezasPrueba').doc(id).set({tipo:'audVerif', modulo:V.mod, fecha:ahora, por:quien, total:tot, grupos:V.G.map(g=>Object.assign({}, g, {rows:g.rows.filter(r=>audVCta(V,r))})).filter(g=>g.rows.length), est:V.est, difs:difs, resol:{}, arm, sx, retMed:V.retMed||{}, tomado:V.tomado||V.fecha||ahora, ...audVAjustePz(V)});
     try{ localStorage.removeItem(audVKey(V.mod)); }catch(e){} audV = null; audVPintar(); _hdDifs.t = 0; renderHome();
-    setTimeout(()=>alert(difs.length ? `✅ Auditoría guardada\n\nÚltimo paso: APLICARLA.\n\n1. Aquí en el Inicio del módulo baja a «💰 Diferencias por decidir» (${difs.length}).\n2. Si alguna la quieres distinta (merma sin cobrar o recontar), decídela primero con sus botones.\n3. Toca «⚡ Aplicar toda la auditoría»: faltantes = deuda del coordinador, sobrantes = se suman.\n\nEl PDF está en 📂 Actas firmadas → 🔍 Auditoría.` : '✅ Auditoría guardada\n\nNo hubo diferencias: todo cuadró. El PDF está en 📂 Actas firmadas → 🔍 Auditoría.'), 300); }
+    setTimeout(()=>alert(difs.length ? `✅ Auditoría guardada\n\nÚltimo paso: APLICARLA.\n\n1. Aquí en el Inicio del módulo baja a «💰 Diferencias por decidir» (${difs.length}).\n2. Si alguna la quieres distinta (merma sin cobrar o recontar), decídela primero con sus botones.\n3. Toca «✅ Aplicar toda SIN COBRAR» (faltantes sin deuda) o «⚡ Aplicar toda la auditoría» (faltantes = deuda del coordinador). Los sobrantes se suman.\n\n⚠️ Si después sale una merma de la hoja de corte de HOY, recházala: tu conteo ya la incluye.\n\nEl PDF está en 📂 Actas firmadas → 🔍 Auditoría.` : '✅ Auditoría guardada\n\nNo hubo diferencias: todo cuadró. El PDF está en 📂 Actas firmadas → 🔍 Auditoría.'), 300); }
   catch(e){ alert('Error: '+e.message); }
 }
 // v294 (pedido por el usuario): con el modo automático, el coordinador confirma sus propias instalaciones.
@@ -19103,7 +19119,7 @@ function pzpCalcular(D, hasta, borrador){
   const base = D.cfg && D.auds.find(a=>a.id===D.cfg.auditoriaId); if(!base) return null;
   // v231: `hasta` puede ser una hora exacta (conteo final entre semana): solo cuenta lo capturado ANTES de esa hora.
   const hastaT = (hasta && hasta.length>10) ? hasta : null; if(hastaT) hasta = diaLocal(hastaT);
-  const T = {}, N = {}, ret = {}, des = {}, pend = {}, sinCap = {}, vie = {}, avisos = [], mermaPz = {}, pendInfo = {};
+  const T = {}, N = {}, ret = {}, des = {}, pend = {}, pendIni = {}, sinCap = {}, vie = {}, avisos = [], mermaPz = {}, pendInfo = {};
   // v290: de dónde salió lo apartado para puertas y en qué calles se usó, hasta que se cierre (sobró → retazo o merma).
   const pInfo = id => (pendInfo[id] = pendInfo[id] || {ap:[], us:[]});
   const addA = (o, id, v) => { o[id] = (o[id]||0) + v; };
@@ -19124,7 +19140,9 @@ function pzpCalcular(D, hasta, borrador){
     const it = itemByName(String(r.color).startsWith('MDF') ? r.color : 'Melamina '+r.color); if(!it) return;
     const P = r.modo==='lista' ? PIEZAS_AUDIT.find(x=>x.key===r.key) : null;
     if(P) add(it.id, P.dim, q, P.nombre, 'ini');
-    else if(r.clase==='medida' && Number(r.ancho)>0 && Number(r.alto)>0) add(it.id, fmtNum(r.ancho)+'×'+fmtNum(r.alto), q, r.nombre||'Pieza a medida', 'ini');
+    // v353: las piezas a la medida del conteo (puertas, fijos, marcos ya cortados y separados) son lo APARTADO para puertas:
+    // así la instalación de esas puertas las toma de ahí y no pide «retazo sin anotar» (Clavel 639, Saltillo, 5-dic).
+    else if(r.clase==='medida' && Number(r.ancho)>0 && Number(r.alto)>0){ addA(pendIni, it.id, q*Number(r.ancho)*Number(r.alto)); }
     else if(Number(r.ancho)>0 && Number(r.alto)>0) addA(ret, it.id, q*Number(r.ancho)*Number(r.alto)); });
   const t0 = base.fecha, d0 = diaLocal(base.fecha);
   const dias = new Set(), cortes = {}, otros = {};
@@ -19194,6 +19212,7 @@ function pzpCalcular(D, hasta, borrador){
         // v234: lo apartado HOY es para puertas de otro día; las puertas de hoy solo toman lo apartado antes.
         // v273: en la hoja del coordinador, "Hojas para PUERTAS" cubre las puertas de hoy y las de otro día.
         const dp = Math.min(a, Math.max(0, (pend[id]||0) - (c && c.puertasTodo ? 0 : (pendHoy[id]||0)))); if(dp>0){ pend[id] -= dp; a -= dp; pInfo(id).us.push({dia, a:dp, of:dp*(ofR[id]||1), calle:l.calle||String(l.descripcion||'').split(' · ')[0]}); if(pend[id] <= 0.005*PZP_A){ pend[id] = 0; delete pendInfo[id]; } }
+        { const di = Math.min(a, Math.max(0, pendIni[id]||0)); if(di>0){ pendIni[id] -= di; a -= di; } } // v353: después de lo apartado, lo separado en el conteo inicial
         if(a>0 && libre[id]!==undefined){ const dl = Math.min(a, Math.max(0, libre[id])); libre[id] -= dl; a -= dl; }
         if(a>0) addA(ret, id, -a);
       });
@@ -19255,7 +19274,7 @@ function pzpCalcular(D, hasta, borrador){
     info.otros.forEach(m=>{
       const s = pzpEsOtro(m), q = pzpOtroQ(m), o = (c && (c.otros||{})[m.id]) || pzpOtroAuto(D, m);
       if(!o){ addA(sinCap, m.itemId, s*q*PZP_A); return; }
-      const sacaSob = qq => { let a = qq*PZP_A; const dp = Math.min(a, Math.max(0, pend[m.itemId]||0)); if(dp>0){ pend[m.itemId] -= dp; a -= dp; pInfo(m.itemId).us.push({dia, a:dp, of:dp, calle:'Puerta (salida)'}); } if(a>0) addA(ret, m.itemId, -a); };
+      const sacaSob = qq => { let a = qq*PZP_A; const dp = Math.min(a, Math.max(0, pend[m.itemId]||0)); if(dp>0){ pend[m.itemId] -= dp; a -= dp; pInfo(m.itemId).us.push({dia, a:dp, of:dp, calle:'Puerta (salida)'}); } { const di = Math.min(a, Math.max(0, pendIni[m.itemId]||0)); if(di>0){ pendIni[m.itemId] -= di; a -= di; } } if(a>0) addA(ret, m.itemId, -a); };
       if(o.modo==='puertaSob'){ sacaSob(q); return; }
       if(s<0 && Number(o.sobQ)>0) sacaSob(Math.min(q, Number(o.sobQ))); // v345: garantía con piezas y algo a la medida
       if(o.extraRet) addA(ret, m.itemId, s*o.extraRet); // v250: piezas a la medida (puertas) que regresaron o se apartaron
@@ -19281,8 +19300,11 @@ function pzpCalcular(D, hasta, borrador){
     // v345: auditoría con retazos medidos: el retazo queda como se contó y lo que estaba en negativo, en 0.
     (D.audv||[]).filter(a=>diaLocal(a.tomado||a.fecha)===dia && (a.tomado||a.fecha) > t0).forEach(a=>{ Object.keys(a.retAj||{}).forEach(id=>addA(ret, id, Number(a.retAj[id])||0));
       Object.keys(a.pendAj||{}).forEach(id=>{ pend[id] = Math.max(0, (pend[id]||0) - (Number(a.pendAj[id])||0)); if(pend[id] <= 0.005*PZP_A){ pend[id] = 0; delete pendInfo[id]; } }); // lo apartado se midió como retazo
-      (a.negAj||[]).forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'auditoria'); }); });
-    if(c && Array.isArray(c.sinExplicar)) c.sinExplicar.forEach(e=>{ const q = Number(e.q)||0; if(Number(e.medA)>0 && e.itemId){ addA(ret, e.itemId, Number(e.medA)); return; } if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
+      (a.negAj||[]).forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'auditoria'); });
+      Object.keys(a.retAj||{}).forEach(id=>{ pendIni[id] = 0; }); }); // v353: lo apartado del conteo se midió como retazo en la auditoría
+    // v353: en lo «a la medida», «no sé» solo regresa a 0 el retazo que quedó en negativo; nunca suma de más.
+    if(c && Array.isArray(c.sinExplicar)) c.sinExplicar.forEach(e=>{ const q = Number(e.q)||0; if(Number(e.medA)>0 && e.itemId){ const a = Math.min(Number(e.medA), Math.max(0, -(ret[e.itemId]||0))); if(a>0) addA(ret, e.itemId, a); return; }
+      if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
     if(antesSx && antesSx.hasta===dia) antesSx.items.forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
     if(!c && (Object.keys(cutH).length || info.otros.some(m=>!pzpOtroAuto(D, m)))) avisos.push({dia, falta:true, t:'Falta capturar la hoja de corte de este día.'});
     porDia[dia] = info;
@@ -19291,7 +19313,7 @@ function pzpCalcular(D, hasta, borrador){
   arm.forEach(a=>pzpContArmado(a).forEach(p=>{ const k = pzpKey(p.itemId, p.dim); AC[k] = (AC[k]||0) + p.q; if(!N[k]) N[k] = {itemId:p.itemId, dim:pzpNormPz(p.dim), n:pzpNombre(p.dim, p.n), area:pzpArea(p.dim)}; }));
   Object.keys(N).forEach(k=>{ const su = fmtNum((T[k]||0) - (AC[k]||0)); if(su < 0) avisos.push({id:N[k].itemId, t:pzpColor(N[k].itemId)+': faltan '+fmtNum(-su)+' '+N[k].n+' sueltas (se usó o armó más de lo anotado en el corte).'}); });
   Object.keys(ret).forEach(id=>{ if(ret[id] < -PZP_A*0.02) avisos.push({id, t:pzpColor(id)+': el retazo quedó en negativo ('+pzpH(ret[id])+' hojas). Se usó material que no estaba anotado.'}); });
-  return {base, T, N, F, FD, AC, ret, des, pend, pendInfo, sinCap, vie, arm, avisos, dias:lista, capt, porDia};
+  return {base, T, N, F, FD, AC, ret, des, pend, pendIni, pendInfo, sinCap, vie, arm, avisos, dias:lista, capt, porDia};
 }
 // Resumen por material (hojas por área).
 function pzpResumen(R){
@@ -19301,7 +19323,7 @@ function pzpResumen(R){
     Object.keys(R.N).forEach(k=>{ const n = R.N[k]; if(n.itemId!==id) return; const su = (R.T[k]||0) - (R.AC[k]||0); pzs += su*n.area; arm += (R.AC[k]||0)*n.area; });
     const it = CATALOGO.find(i=>i.id===id);
     let of = null; try{ if(pzpD && pzpD.mod===modulo()) of = calcFormula(id).cortado; }catch(e){}
-    return {id, viejo:((R.vie||{})[id]||0)/PZP_A, nombre:it?it.nombre:id, sueltas:pzs/PZP_A, armados:arm/PZP_A, retazo:(R.ret[id]||0)/PZP_A, apartado:(R.pend[id]||0)/PZP_A, sinCap:(R.sinCap[id]||0)/PZP_A, desperdicio:(R.des[id]||0)/PZP_A, oficial:of};
+    return {id, viejo:((R.vie||{})[id]||0)/PZP_A, nombre:it?it.nombre:id, sueltas:pzs/PZP_A, armados:arm/PZP_A, retazo:(R.ret[id]||0)/PZP_A, apartado:((R.pend[id]||0)+((R.pendIni||{})[id]||0))/PZP_A, sinCap:(R.sinCap[id]||0)/PZP_A, desperdicio:(R.des[id]||0)/PZP_A, oficial:of};
   }).filter(x=>Math.abs(x.sueltas)+Math.abs(x.armados)+Math.abs(x.retazo)+x.apartado+Math.abs(x.sinCap)+x.desperdicio > 0.0005)
     .sort((a,b)=>a.nombre.localeCompare(b.nombre));
 }
