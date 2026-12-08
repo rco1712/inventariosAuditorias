@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v353 — (en preparación)
+## v353 — 2026-12-08
 - **Puertas separadas en el conteo inicial** (Clavel 639, Saltillo, 5-dic): las piezas a la medida del conteo (puertas, fijos, marcos y
   paredes falsas ya cortadas) entraban como piezas sueltas que nada usaba; al instalar esas puertas la app pedía 5.76 hojas de «retazo sin
   anotar». Ahora son lo apartado del conteo (`pendIni` en `pzpCalcular`): la instalación de puertas lo usa después de lo apartado en la
