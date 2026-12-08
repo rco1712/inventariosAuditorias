@@ -59,8 +59,23 @@ ddb.version(15).stores(storesDe(COLLECTIONS));
 const listeners = {}; // collection -> [{where:[field,op,val]|null, cb}]
 
 function stripMeta(row){
-  const { _dirty, _updatedAt, _deleted, _synced, ...rest } = row;
+  const { _dirty, _updatedAt, _deleted, _synced, _campos, ...rest } = row;
   return rest;
+}
+
+// v357: qué campos cambió ESTE celular desde la última vez que el documento quedó sincronizado.
+// Al subir, solo esos campos se ponen encima de lo que ya hay en la nube; así un celular que sube tarde
+// (sin señal) no borra lo que otro hizo mientras (p. ej. la verificación de Dirección, Escobedo 5-dic).
+// '*' = se sube completo, como antes (documento nuevo, borrado o pendiente de una versión anterior).
+const mismoValor = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function camposCambiados(existing, nuevo, soloEstos){
+  if (!existing || existing._deleted) return soloEstos ? Object.keys(soloEstos).filter(k => k !== 'id') : '*';
+  let prev = [];
+  if (existing._dirty) { if (!Array.isArray(existing._campos)) return '*'; prev = existing._campos; }
+  const s = new Set(prev);
+  const ks = new Set([...Object.keys(stripMeta(existing)), ...Object.keys(stripMeta(nuevo))]);
+  for (const k of ks) { if (k !== 'id' && !mismoValor(existing[k], nuevo[k])) s.add(k); }
+  return [...s];
 }
 
 async function emit(name, listener){
@@ -89,13 +104,16 @@ function makeDocRef(name, id){
       const existing = await ddb.table(name).get(id);
       const merged = (opts && opts.merge) ? { ...(existing || {}), ...data } : { ...data };
       const row = { ...merged, id, modulo: merged.modulo ?? existing?.modulo ?? null, _dirty: true, _updatedAt: new Date().toISOString(), _deleted: false };
+      row._campos = camposCambiados(existing, row, (opts && opts.merge) ? data : null);
       await ddb.table(name).put(row);
       notify(name);
       kickSync();
     },
     async update(data){
-      const existing = (await ddb.table(name).get(id)) || {};
+      const ex = await ddb.table(name).get(id);
+      const existing = ex || {};
       const row = { ...existing, ...data, id, _dirty: true, _updatedAt: new Date().toISOString() };
+      row._campos = camposCambiados(ex, row, data);
       await ddb.table(name).put(row);
       notify(name);
       kickSync();
@@ -111,7 +129,7 @@ function makeDocRef(name, id){
     async delete(){
       const existing = await ddb.table(name).get(id);
       if (existing) {
-        await ddb.table(name).put({ ...existing, _deleted: true, _dirty: true, _updatedAt: new Date().toISOString() });
+        await ddb.table(name).put({ ...existing, _deleted: true, _dirty: true, _updatedAt: new Date().toISOString(), _campos: '*' });
         notify(name);
         kickSync();
       }
@@ -199,11 +217,45 @@ function kickSync(){
 // Sube lo capturado en este teléfono. La hora que se guarda en la nube es la hora de SUBIDA (no la
 // de captura): así, lo que se anotó sin internet y se sube horas después sí les llega a los demás
 // teléfonos (antes podía quedar "atrás" de su última sincronización y nunca descargarse).
-async function marcarLimpio(name, row, ts){
+// x = { row, payload, modulo }: lo que se subió. Queda en el celular tal como quedó en la nube (con la mezcla).
+async function marcarLimpio(name, x, ts){
+  const row = x.row;
   const actual = await ddb.table(name).get(row.id);
   // Si mientras se subía alguien volvió a cambiar el documento, se deja pendiente para la próxima vuelta.
   if (actual && actual._updatedAt !== row._updatedAt) return;
-  await ddb.table(name).put({ ...row, _dirty: false, _synced: true, _updatedAt: ts });
+  await ddb.table(name).put({ ...x.payload, id: row.id, modulo: x.modulo, _dirty: false, _synced: true, _deleted: !!row._deleted, _updatedAt: ts });
+}
+// v357: para cada documento con campos cambiados, se trae lo que hay en la nube y solo se ponen encima esos campos.
+// Si otro aparato lo borró mientras, se respeta el borrado (no se revive: podría volver a descontar material).
+async function prepararLote(sb, name, lote){
+  const conCampos = lote.filter(r => Array.isArray(r._campos) && !r._deleted);
+  const remotos = new Map();
+  if (conCampos.length) {
+    const { data, error } = await sb.from('docs').select('id,payload,updated_at,deleted,modulo').eq('collection', name).in('id', conCampos.map(r => r.id));
+    if (error) throw error;
+    (data || []).forEach(d => remotos.set(d.id, d));
+  }
+  const subir = [];
+  let cambioLocal = false;
+  for (const row of lote) {
+    const r = Array.isArray(row._campos) && !row._deleted ? remotos.get(row.id) : null;
+    if (r && r.deleted) {
+      const actual = await ddb.table(name).get(row.id);
+      if (actual && actual._updatedAt === row._updatedAt) {
+        await ddb.table(name).put({ ...(r.payload || {}), id: r.id, modulo: r.modulo ?? null, _dirty: false, _synced: true, _deleted: true, _updatedAt: r.updated_at });
+        cambioLocal = true;
+      }
+      continue;
+    }
+    if (r) {
+      const loc = stripMeta(row), m = { ...(r.payload || {}) };
+      for (const k of row._campos) { if (k in loc) m[k] = loc[k]; else delete m[k]; }
+      m.id = row.id;
+      if (!mismoValor(m, loc)) cambioLocal = true;
+      subir.push({ row, payload: m, modulo: m.modulo ?? row.modulo ?? r.modulo ?? null });
+    } else subir.push({ row, payload: stripMeta(row), modulo: row.modulo ?? null });
+  }
+  return { subir, cambioLocal };
 }
 async function pushDirty(){
   const sb = getSupabase();
@@ -214,20 +266,27 @@ async function pushDirty(){
     const dirty = rows.filter(r => r._dirty);
     for (let k = 0; k < dirty.length; k += 200) {
       const lote = dirty.slice(k, k + 200);
+      let prep;
+      try { prep = await prepararLote(sb, name, lote); }
+      catch (e) { console.warn('No se pudo revisar la nube antes de subir', name, e.message); continue; } // se reintenta en la próxima vuelta
+      const { subir, cambioLocal } = prep;
+      if (!subir.length) { if (cambioLocal) notify(name); continue; }
       const ts = new Date().toISOString();
-      const aFila = row => ({ collection: name, id: row.id, modulo: row.modulo ?? null, payload: stripMeta(row), updated_at: ts, deleted: !!row._deleted });
-      const { error } = await sb.from('docs').upsert(lote.map(aFila), { onConflict: 'collection,id' });
-      if (!error) { for (const row of lote){ delete syncErrores[name + '/' + row.id]; await marcarLimpio(name, row, ts); } continue; }
+      const aFila = x => ({ collection: name, id: x.row.id, modulo: x.modulo, payload: x.payload, updated_at: ts, deleted: !!x.row._deleted });
+      const { error } = await sb.from('docs').upsert(subir.map(aFila), { onConflict: 'collection,id' });
+      if (!error) { for (const x of subir){ delete syncErrores[name + '/' + x.row.id]; await marcarLimpio(name, x, ts); } if (cambioLocal) notify(name); continue; }
       // Si el lote falla (p. ej. un documento sin permiso), se sube uno por uno para no atorar a los demás.
-      for (const row of lote) {
+      for (const x of subir) {
+        const row = x.row;
         const t1 = new Date().toISOString();
-        const r = await sb.from('docs').upsert({ ...aFila(row), updated_at: t1 }, { onConflict: 'collection,id' });
-        if (!r.error){ delete syncErrores[name + '/' + row.id]; await marcarLimpio(name, row, t1); }
+        const r = await sb.from('docs').upsert({ ...aFila(x), updated_at: t1 }, { onConflict: 'collection,id' });
+        if (!r.error){ delete syncErrores[name + '/' + row.id]; await marcarLimpio(name, x, t1); }
         // v225: un cambio de un coordinador a un préstamo ajeno la nube lo rechaza siempre (no es de su módulo);
         // la app ya lo vuelve a mandar como evento, así que se deja de reintentar para que no quede "por sincronizar".
-        else if (name === 'prestamos' && /row-level security|permission|policy/i.test(r.error.message || '')) await marcarLimpio(name, row, t1);
+        else if (name === 'prestamos' && /row-level security|permission|policy/i.test(r.error.message || '')) await marcarLimpio(name, x, t1);
         else { syncErrores[name + '/' + row.id] = r.error.message || String(r.error); console.warn('No se pudo subir', name, row.id, r.error.message); }
       }
+      if (cambioLocal) notify(name);
     }
   }
 }

@@ -4,6 +4,17 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v357 — 8-dic-2026
+- **Un celular que sube tarde ya no borra lo que otro hizo mientras** (Escobedo, 5-dic: Dirección verificó las instalaciones del
+  viernes y se «des-verificaron»). Chino marcó «sí salió» sin señal a las 12 am; al subirlo, su celular mandaba la instalación completa
+  como él la tenía (sin el ✅) y la nube se quedaba con lo último que llegó.
+  - `db.js`: cada documento guarda qué campos cambió ese celular desde la última sincronización (`_campos`, por diferencia en
+    `set`/`update`). Al subir, se trae lo que hay en la nube y solo esos campos se ponen encima (`prepararLote`); el celular se queda
+    con la mezcla. Documentos nuevos, borrados o pendientes de una versión anterior se suben completos, como antes.
+  - Si otro aparato **borró** el documento mientras, se respeta el borrado (antes revivía y podía volver a descontar material).
+  - Probado con dos celulares simulados (Dirección con señal, Chino sin señal): con v356 se pierde la verificación y la instalación vuelve a
+    «pendiente»; con v357 quedan la verificación y el «sí salió», en la nube y en los dos celulares. No cambia ninguna pantalla ni número.
+
 ## v356 — 8-dic-2026
 - **Ya no hay Sobrantes nuevos en el sistema nuevo: lo que regresa se aprovecha como piezas o como retazo con su medida** (pedido por
   Dirección: «que el sobrante quede donde debe ir igual que el retazo»). Antes había dos caminos (Inventario o 🧩 Sobrantes) y las puertas
