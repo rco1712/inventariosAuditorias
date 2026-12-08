@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v354';
+const APP_VERSION = 'v355';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -20065,8 +20065,12 @@ function pzSxAntes(D){
 function pzSxPend(D){
   const dec = {}, decEn = {}; (D.decs||[]).forEach(x=>(x.refs||[]).forEach(r=>{ dec[r] = x.acc; decEn[r] = x.en||''; }));
   const out = [];
-  (D.dias||[]).forEach(c=>(c.sinExplicar||[]).forEach(e=>{ const ref = 'd|'+c.fecha+'|'+e.k+'|'+(e.en||''); out.push(Object.assign({}, e, {ref, dia:c.fecha, origen:'dia', dec:dec[ref]||null, decEn:decEn[ref]||null})); }));
-  if(D.antes) (D.antes.items||[]).forEach(e=>{ const ref = 'a|'+D.antes.hasta+'|'+e.k; out.push(Object.assign({}, e, {ref, dia:D.antes.hasta, origen:'antes', dec:dec[ref]||null, decEn:decEn[ref]||null})); });
+  // v355: lo que quedó sin explicar ANTES de una auditoría ya lo arregló esa auditoría (las piezas quedaron como se contaron
+  // y salen en su PDF): se cierra solo, sin cobrar, y deja de salirle al coordinador.
+  const dAud = (D.audv||[]).map(a=>diaLocal(a.tomado||a.fecha)).sort().pop() || '';
+  const decDe = (ref, dia) => dec[ref] || (dAud && dia && dia <= dAud ? 'auditoria' : null);
+  (D.dias||[]).forEach(c=>(c.sinExplicar||[]).forEach(e=>{ const ref = 'd|'+c.fecha+'|'+e.k+'|'+(e.en||''); out.push(Object.assign({}, e, {ref, dia:c.fecha, origen:'dia', dec:decDe(ref, c.fecha), decEn:decEn[ref]||null})); }));
+  if(D.antes) (D.antes.items||[]).forEach(e=>{ const ref = 'a|'+D.antes.hasta+'|'+e.k; out.push(Object.assign({}, e, {ref, dia:D.antes.hasta, origen:'antes', dec:decDe(ref, D.antes.hasta), decEn:decEn[ref]||null})); });
   return out;
 }
 const PZSX_RESP = {corte:'✂️ Se cortaron y no se anotaron', retazo:'♻️ De un retazo', nose:'❓ No sé', retSinAnotar:'♻️ De un retazo que no se anotó', otra:'🔁 De otra pieza'};

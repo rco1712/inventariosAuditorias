@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v355 — 2026-12-08
+- **Piezas sin explicar de antes de una auditoría se cierran solas** (`pzSxPend`, `dec:'auditoria'`): la auditoría ya dejó las piezas como se
+  contaron y las lista en su PDF. Dejan de salirle al coordinador («Tienes N piezas sin explicar») y a Dirección. Las de después siguen.
+  Pedido por Dirección (Saltillo, 8-dic: a Alexis le seguían saliendo 7.76 después de aplicar la auditoría).
+
 ## v354 — 2026-12-08
 - **PDF de la auditoría: el ajuste del cortado va aparte** (pedido por Dirección: confundía entre los faltantes). Los renglones de cuadre
   (`cuadre`) salen en su propia sección «Ajuste del cortado (no es faltante ni sobrante)» (Color · Cortado en la app · Piezas + retazos ·
