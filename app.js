@@ -291,7 +291,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v353';
+const APP_VERSION = 'v354';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -9633,7 +9633,8 @@ async function actaPDF(id){
     S.vacio(pdfS(d.total+' renglones revisados por Direccion. Debe haber = lo que dice la app. Hay = lo contado (sueltas + lo que traen los muebles armados).'));
     // v309 (pedido por el usuario): al principio, lo que FALTA (diferencia negativa); luego lo que sobra.
     const nombreDif = x => pdfS(String(x.grupo||'').replace(/^Piezas[^·]*· /,'')+' · '+x.n);
-    const neg = (d.difs||[]).filter(x=>!x.sep && x.dif<0).sort((a,b)=>a.dif-b.dif), pos = (d.difs||[]).filter(x=>!x.sep && x.dif>0), sepx = (d.difs||[]).filter(x=>x.sep);
+    // v354: el ajuste del cortado (cuadre) va en su propia sección: no es faltante ni sobrante.
+    const neg = (d.difs||[]).filter(x=>!x.sep && !x.cuadre && x.dif<0).sort((a,b)=>a.dif-b.dif), pos = (d.difs||[]).filter(x=>!x.sep && !x.cuadre && x.dif>0), sepx = (d.difs||[]).filter(x=>x.sep), cua = (d.difs||[]).filter(x=>x.cuadre);
     S.seccion(pdfS('Lo que falta (diferencia negativa)'), pdfS(neg.length?neg.length+' renglon(es) con menos de lo que dice la app':'No falta nada'), ROJ);
     // v324: columna con lo que Dirección decidió (Aceptada / Deuda / Recontar / pendiente).
     const decid = x => { const r = (d.resol||{})[x.k]; return r ? {t:pdfS({ok:'Aceptada', deuda:'Deuda', recontar:'Recontar'}[r.acc]||r.acc), b:true, col:r.acc==='deuda'?ROJ:r.acc==='recontar'?[180,83,9]:VER} : {t:'Por decidir', col:[120,120,120]}; };
@@ -9645,6 +9646,8 @@ async function actaPDF(id){
       S.tabla([{t:'Pieza',w:76},{t:'Cant.',w:16},{t:'Donde',w:58},{t:'Contesto',w:32}], d.sx.map(x=>[pdfS(x.color+' · '+x.n), String(x.q), pdfS(((x.calles||[]).slice(0,2).join(', ')||'-')+(x.dia?' · '+x.dia:'')), pdfS(RSX[x.resp]||'Sin contestar')]), NAR); }
     if(pos.length){ S.seccion(pdfS('Lo que sobra (diferencia positiva)'), pdfS(pos.length+' renglon(es) con mas de lo que dice la app'), [3,105,161]);
       S.tabla([{t:'Articulo',w:104},{t:'Debe haber',w:26},{t:'Hay',w:26},{t:'Sobra',w:26}], pos.map(x=>[nombreDif(x), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:'+'+fmtNum(x.dif), col:[3,105,161], b:true}]), [3,105,161]); }
+    if(cua.length){ const GRI = [71,85,105]; S.seccion(pdfS('Ajuste del cortado (no es faltante ni sobrante)'), pdfS('Deja el cortado igual a las piezas y retazos que se contaron. No se cobra.'), GRI);
+      S.tabla([{t:'Color',w:68},{t:'Cortado en la app',w:38},{t:'Piezas + retazos',w:38},{t:'Ajuste (hojas)',w:38}], cua.map(x=>[pdfS(pzpColor(x.itemId)), String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:(x.dif>0?'+':'')+fmtNum(x.dif), b:true, col:GRI}]), GRI); }
     // v345: retazos medidos en la auditoría (con ellos arranca la lista de retazos y se cuadra el cortado).
     { const RM = d.retMed||{}, ids = Object.keys(RM).filter(id=>(RM[id]||[]).length);
       if(ids.length){ const VRD = [21,128,61]; S.seccion(pdfS('Retazos medidos'), pdfS('Ancho x alto x cuantos, por color. Con esto arranca la lista de retazos.'), VRD);
@@ -10009,21 +10012,26 @@ function hdDifsCargar(mod){
 function hdDifsHtml(mod){
   if(!esAdmin()) return ''; hdDifsCargar(mod); // v299: también las de la Auditoría (verificar) en módulos sin sistema nuevo
   const xs = []; (_hdDifs.mod===mod ? _hdDifs.docs : []).forEach(h=>(h.difs||[]).filter(d=>!(h.resol||{})[d.k]).forEach(d=>xs.push({h, d})));
+  xs.sort((a,b)=>(a.d.cuadre?1:0)-(b.d.cuadre?1:0)); // v354: el ajuste del cortado al final, aparte
   if(!xs.length) return '';
   const q = k => String(k).replace(/'/g,"\\'");
   return `<div class="card" id="hd-difs" style="padding:12px;border:2px solid #ca8a04"><div style="font-size:16px;font-weight:900">💰 Diferencias por decidir (${xs.length})</div><p class="hint" style="margin:2px 0 0">Tú decides cada una. Nada se cobra solo.</p>
-    ${(()=>{ const au = [...new Set(xs.filter(x=>x.h.tipo==='audVerif').map(x=>x.h.id))]; return au.map(id=>{ const ys = xs.filter(x=>x.h.id===id), nF = ys.filter(x=>!x.d.sep && x.d.dif<0).length, nS = ys.filter(x=>!x.d.sep && x.d.dif>0).length;
+    ${(()=>{ const au = [...new Set(xs.filter(x=>x.h.tipo==='audVerif').map(x=>x.h.id))]; return au.map(id=>{ const ys = xs.filter(x=>x.h.id===id), nF = ys.filter(x=>!x.d.sep && !x.d.cuadre && x.d.dif<0).length, nS = ys.filter(x=>!x.d.sep && !x.d.cuadre && x.d.dif>0).length;
       return `<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:linear-gradient(135deg,#0e7490,#155e75)" onclick="hdAplicarAud('${id}')">⚡ Aplicar toda la auditoría<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → 💰 deuda · ${nS} sobrante(s) → ✅ se suman</span></button>
         <button class="btn" style="width:100%;min-height:50px;margin-top:6px;background:#16a34a" onclick="hdAplicarAud('${id}', true)">✅ Aplicar toda SIN COBRAR<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → se dan de baja sin deuda · ${nS} sobrante(s) → se suman</span></button>
         <div class="hint" style="margin:4px 0 0">Los dos dejan el inventario y las piezas como contaste. Si alguna la quieres distinta (cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
-    ${xs.map(({h,d})=>`<div style="margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--line)"><strong>${d.grupo.replace(/^Piezas[^·]*· /,'')} · ${d.n}</strong>
+    ${xs.map(({h,d},i)=>(d.cuadre && !(xs[i-1]||{d:{}}).d.cuadre ? `<div style="margin-top:14px;padding:8px 12px;border-radius:9px;background:#475569;color:#fff;font-weight:900;font-size:15px">⚖️ Ajuste del cortado (no es faltante ni sobrante)<div style="font-weight:600;font-size:12.5px">Deja el cortado igual a las piezas y retazos que contaste. Nunca se cobra.</div></div>` : '')+(d.cuadre ? `<div style="margin-top:8px;padding:10px;border-radius:12px;border:1.5px dashed #64748b"><strong>${pzpColor(d.itemId)} · ajuste del cortado</strong>
+      <div style="font-size:14px">Cortado en la app <strong>${fmtNum(d.teo)}</strong> · piezas + retazos contados <strong>${fmtNum(d.fis)}</strong> · <strong>${d.dif>0?'+':''}${fmtNum(d.dif)} hoja(s)</strong></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
+        <button class="btn small" style="margin:0;padding:2px;background:#16a34a" onclick="hdResolver('${h.id}','${q(d.k)}','ok')">✅ Ajustar</button>
+        <button class="btn small" style="margin:0;padding:2px;background:#3E5CDE" onclick="hdResolver('${h.id}','${q(d.k)}','recontar')">🔁 No ajustar</button></div></div>` : `<div style="margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--line)"><strong>${d.grupo.replace(/^Piezas[^·]*· /,'')} · ${d.n}</strong>
       ${h.tipo==='audVerif'?'<div class="hint" style="margin:0;font-weight:800">🔍 Auditoría</div>':''}<div style="font-size:14px">${d.sep?(d.nota?'“'+d.nota+'”':'No está completo'):`Debía tener <strong>${fmtNum(d.d!=null?d.d:d.teo)}</strong> · tiene <strong>${fmtNum(d.tengo!=null?d.tengo:d.fis)}</strong> · <strong style="color:${d.dif<0?'#dc2626':'#16a34a'}">${d.dif>0?'+':''}${fmtNum(d.dif)}</strong>`}</div>
       <div class="hint" style="margin:2px 0 0">${d.motivo?'“'+d.motivo+'” · ':''}${fCorta(h.dia||diaLocal(h.fecha))}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
         <button class="btn small" style="margin:0;padding:2px;background:#16a34a" onclick="hdResolver('${h.id}','${q(d.k)}','ok')">✅ Aceptar</button>
         <button class="btn small" style="margin:0;padding:2px;background:#ca8a04" ${d.dif>0||d.sep?'disabled':''} onclick="hdResolver('${h.id}','${q(d.k)}','deuda')">💰 Deuda</button>
         <button class="btn small" style="margin:0;padding:2px;background:#3E5CDE" onclick="hdResolver('${h.id}','${q(d.k)}','recontar')">🔁 Recontar</button></div>
-      ${h.tipo==='audVerif' && esAdmin() && !d.sep && !d.cuadre && !String(d.k).startsWith('corr') ? `<button class="btn small" style="width:100%;margin:6px 0 0;background:transparent;color:#0369a1;border:1.5px solid #0369a1;box-shadow:none" onclick="hdCorregirConteo('${h.id}','${q(d.k)}')">✏️ Me equivoqué al contar: corregir lo que hay</button>` : ''}</div>`).join('')}</div>`;
+      ${h.tipo==='audVerif' && esAdmin() && !d.sep && !d.cuadre && !String(d.k).startsWith('corr') ? `<button class="btn small" style="width:100%;margin:6px 0 0;background:transparent;color:#0369a1;border:1.5px solid #0369a1;box-shadow:none" onclick="hdCorregirConteo('${h.id}','${q(d.k)}')">✏️ Me equivoqué al contar: corregir lo que hay</button>` : ''}</div>`)).join('')}</div>`;
 }
 // v324 (pedido por el usuario, como la auditoría de antes): aplica de un jalón lo que quede por decidir de una
 // auditoría: faltantes → deuda del coordinador, sobrantes → se suman, material separado incompleto → recontar.

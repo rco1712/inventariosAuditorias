@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v354 — (en preparación)
+- **El ajuste del cortado va aparte** (pedido por Dirección: confundía entre los faltantes). Los renglones de cuadre (`cuadre`) salen al final
+  de «Diferencias por decidir» bajo «⚖️ Ajuste del cortado (no es faltante ni sobrante)», con «✅ Ajustar» / «🔁 No ajustar» y sin «Deuda»;
+  en el PDF, en su propia sección (Color · Cortado en la app · Piezas + retazos · Ajuste). Ya no cuentan en faltantes ni sobrantes.
+
 ## v353 — 2026-12-08
 - **Puertas separadas en el conteo inicial** (Clavel 639, Saltillo, 5-dic): las piezas a la medida del conteo (puertas, fijos, marcos y
   paredes falsas ya cortadas) entraban como piezas sueltas que nada usaba; al instalar esas puertas la app pedía 5.76 hojas de «retazo sin
