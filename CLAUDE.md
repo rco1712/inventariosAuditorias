@@ -117,6 +117,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Desde v360, en `D` (Por decidir) también sale lo que se corrige con un botón (`_dirCorr`, `dirCorrCargar`, `dirCorrAbrir`): 🔧 cierre que descontó
   de más por datos viejos (`cierreViejoCalc`), ✂️ «No se cortó» del coordinador y 🔍 auditoría con la hoja de corte de un día anterior que llegó tarde
   (`audTardeCalc`). Si agregas otro error que se pueda corregir solo, que salga ahí con su explicación y su botón.
+  Desde v363 («💡 Te recomiendo», `recMerma`, `recSx`, `recHerr`) cada cosa que decide Dirección dice qué haría la app y por qué (solo enseña).
+  Si agregas algo nuevo a «Por decidir», ponle su recomendación; lo que solo se sabe en el taller va como «Pregúntale a …».
   Domingo no se revisa nada del día. Los celulares de cada módulo cuentan solo coordinadores; los demás aparatos van a `A`.
   Desde v344 la hoja del día firmada **con objeción** cuenta como firmada; si sus diferencias siguen sin decidir sale ⚠️ «firmada con objeción».
 - **Inicio del coordinador** (v341, solo coordinadores de módulos con sistema nuevo, `coordNuevoUI()`; los demás ven la app como antes):
@@ -265,6 +267,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `v273: Hoja de corte` | Hoja de corte (`hc*`) |
 | `v341 · Etapa 3b: Inicio del coordinador` | Inicio, menús, 📜 Historial y ☰ Más del coordinador (`coordNuevoUI`) |
 | `v341 · Etapa 5: «❓ ¿Cómo hago…?»` | Ayuda (`AYUDA_DIR`, `AYUDA_COORD`, `AYUDA_PALABRAS`) |
+| `v363 · Te recomiendo` | Recomendación en mermas, piezas sin explicar y herrajes (`recMerma`, `recSx`, `recHerr`) |
 | `v360 · Cierre y hoja de corte al día` | Celular al día, «¿Hiciste el cierre…?», hoja de corte completa y las correcciones de Dirección (`dirCorr*`, `audTarde*`) |
 
 ## 7. Cómo probar (Playwright, fuera del repo)
