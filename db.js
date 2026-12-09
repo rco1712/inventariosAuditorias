@@ -371,6 +371,34 @@ export async function buscarRemotos(collection, ids){
   return data.filter(d => !d.deleted).map(d => ({ ...d.payload, id: d.id }));
 }
 
+// v360 (Saltillo, cierre del lun 7: el celular no tenía el cierre del sábado y descontó dos veces): antes del cierre
+// y de la hoja del día, ¿este celular tiene lo último de su módulo? Sube lo pendiente, baja lo nuevo y le pregunta a
+// la nube por los cierres, movimientos y hojas (de corte y del día) más recientes del módulo: si alguno no está en el
+// celular (o está más viejo), vuelve a bajar y revisa otra vez. Sin internet no se puede saber: {sinSenal:true}.
+async function esperarSync(ms){ const t0 = Date.now(); while (syncing && Date.now() - t0 < ms) await new Promise(r => setTimeout(r, 250)); }
+export async function revisarAlDia(modulo){
+  const sb = getSupabase();
+  if (!sb || !supabaseReady || !navigator.onLine) return { ok: false, sinSenal: true };
+  const revisar = async () => { let n = 0;
+    for (const [c, lim] of [['cierres', 20], ['movimientos', 300], ['piezasPrueba', 40]]) {
+      if (!ddb.tables.some(t => t.name === c)) continue;
+      const { data, error } = await sb.from('docs').select('id,updated_at,deleted').eq('collection', c).eq('modulo', modulo).order('updated_at', { ascending: false }).limit(lim);
+      if (error || !data) throw new Error(error ? error.message : 'sin respuesta');
+      for (const d of data) {
+        const l = await ddb.table(c).get(d.id);
+        if (!l) { if (!d.deleted) n++; continue; }
+        if (!l._dirty && new Date(l._updatedAt || 0).getTime() < new Date(d.updated_at).getTime()) n++;
+      }
+    }
+    return n; };
+  try {
+    await esperarSync(20000); await syncAll();
+    let n = await revisar();
+    if (n) { await esperarSync(20000); await syncAll(); n = await revisar(); }
+    return { ok: !n, faltan: n };
+  } catch (e) { return { ok: false, sinSenal: true, error: e.message }; }
+}
+
 let syncing = false;
 export async function syncAll(){
   if (!supabaseReady || syncing) return;
