@@ -292,7 +292,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v361';
+const APP_VERSION = 'v362';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -20214,6 +20214,11 @@ async function hcMermaVer(mod, f, id, movId){
     const inst = {}; (info.insts||[]).forEach(l=>(l.piezasMel||[]).forEach(pp=>{ if(pp.itemId!==id || /^(Puerta|Marco|Fijo|Pared falsa|Extensi)/i.test(String(pp.n||''))) return; /* lo de puertas sale de las hojas de puertas */ const k = pzpKeyDeDim(id, pp.dim); if(!k) return; inst[k] = (inst[k]||0) + (Number(pp.q)||0); }));
     const faltan = Object.keys(inst).map(k=>({k, n:Math.round(inst[k]-(hoja[k]||0))})).filter(x=>x.n>0).map(x=>({...x, h:hojasDe(x.k, x.n), P:PIEZAS_AUDIT.find(y=>y.key===x.k)})).filter(x=>x.P).sort((a,b)=>b.h-a.h);
     const hFal = faltan.reduce((t,x)=>t+x.h,0);
+    // v362 (Dirección no entendía «no está en la hoja»: parecía que faltaban): cuántas había ya cortadas al empezar ese día.
+    try{ const Rp = pzpCalcular(pzpD, sumarDiasISO(f, -1)), dd = s => String(s||'').split(/[×x]/).map(parseFloat).sort((a,b)=>a-b).join('x');
+      const deRet = {}; (doc.retFilas||[]).filter(r=>r.itemId===id).forEach(rf=>(rf.salio||[]).forEach(z=>{ deRet[z.k] = (deRet[z.k]||0) + (Number(z.q)||0); }));
+      (doc.recortes||[]).filter(r=>r.itemId===id).forEach(rc=>{ deRet[rc.k] = (deRet[rc.k]||0) + (Number(rc.q)||0); });
+      faltan.forEach(x=>{ const tk = Object.keys((Rp && Rp.N)||{}).find(k=>Rp.N[k].itemId===id && dd(Rp.N[k].dim)===dd(x.P.dim)); x.habia = (tk ? Math.max(0, Math.round(Number(Rp.T[tk])||0)) : 0); x.ret = deRet[x.k]||0; }); }catch(e){}
     // Lo normal: mermas del corte de este módulo en los últimos 30 días (las que tienen hojas cortadas).
     const hace30 = new Date(Date.now()-30*864e5).toISOString(); let sq = 0, sh = 0;
     (await db.collection('movimientos').get()).docs.map(x=>({id:x.id, ...x.data()})).forEach(m=>{ if(m.id===movId2 || m.modulo!==mod || m.motivo!=='hojaCorteDesperdicio' || m.anulado || m.estado==='rechazado' || (m.fecha||'')<hace30 || /^mdf/.test(m.itemId||'')!==/^mdf/.test(id)) return; // v359: MDF con MDF, melamina con melamina
@@ -20245,8 +20250,10 @@ async function hcMermaVer(mod, f, id, movId){
       ${H>0?`<div style="font-weight:900;font-size:15px">✂️ Se cortaron ${fmtNum(H)} hoja${H===1?'':'s'} (cierre del turno). Salió:</div>${L.join('') || '<p class="hint">No anotaron ninguna pieza de este color.</p>'}
       ${fila('<b>Total que salió</b> (con el rendimiento de la receta)', fmtNum(salio)+' hojas')}`:''}
       ${otros.length?`<div style="font-weight:900;font-size:15px;margin-top:10px">Además, ese día:</div>${otros.join('')}`:''}
-      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding:10px;border-radius:12px;background:#fef2f2;border:1px solid #fca5a5;font-size:15.5px"><span><b>🗑️ Merma (se tiró)</b>${q>0?`<span class="hint" style="display:block;margin:0">≈ ${q>=1?Math.floor(q)+' hoja'+(Math.floor(q)===1?'':'s')+' completa'+(Math.floor(q)===1?'':'s')+(q-Math.floor(q)>=0.02?' y un pedazo de 122 × '+Math.round((q-Math.floor(q))*244)+' cm':''):'un pedazo de 122 × '+Math.round(q*244)+' cm'}</span>`:''}</span><b>${fmtNum(q)} hoja${q===1?'':'s'}${pct!==null?' · '+Math.round(pct*100)+' %':''}</b></div>${sinMov?`<div class="hint" style="margin:4px 0 0">No llegó a Aprobaciones: es lo que sale de la hoja de corte.</div>`:''}
-      ${faltan.length?`<div style="font-weight:900;font-size:15px;margin-top:12px">🔧 Se instaló ese día y no está en la hoja</div><div class="hint" style="margin:0 0 4px">Pudo salir de lo ya cortado; si no, falta en la hoja de corte.</div>${faltan.map(x=>fila(`${x.n} ${hcNom(x.P)} <span class="hint" style="margin:0">${x.P.dim}</span>`, '≈ '+fmtNum(x.h)+' hojas')).join('')}`:''}
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding:10px;border-radius:12px;background:#fef2f2;border:1px solid #fca5a5;font-size:15.5px;color:#111"><span><b>🗑️ Merma (se tiró)</b>${q>0?`<span class="hint" style="display:block;margin:0">≈ ${q>=1?Math.floor(q)+' hoja'+(Math.floor(q)===1?'':'s')+' completa'+(Math.floor(q)===1?'':'s')+(q-Math.floor(q)>=0.02?' y un pedazo de 122 × '+Math.round((q-Math.floor(q))*244)+' cm':''):'un pedazo de 122 × '+Math.round(q*244)+' cm'}</span>`:''}</span><b>${fmtNum(q)} hoja${q===1?'':'s'}${pct!==null?' · '+Math.round(pct*100)+' %':''}</b></div>${sinMov?`<div class="hint" style="margin:4px 0 0">No llegó a Aprobaciones: es lo que sale de la hoja de corte.</div>`:''}
+      ${faltan.length?`<div style="font-weight:900;font-size:15px;margin-top:12px">📦 Ese día también usaron piezas que ya estaban cortadas</div><div class="hint" style="margin:0 0 4px">Se instalaron y no salieron de las hojas de ese día. No es merma: solo se revisa si ya las tenían.</div>${faltan.map(x=>{ const hay = x.habia==null ? null : x.habia + (x.ret||0), ok = hay==null || hay >= x.n, fal = hay==null ? 0 : x.n - hay;
+        const de = hay==null ? '' : `tenían ${x.habia}${x.ret?` + ${x.ret} de retazo`:''}`;
+        return fila(`${x.n} ${hcNom(x.P)} <span class="hint" style="margin:0">${x.P.dim}</span>`, hay==null ? '' : ok ? `<span style="color:#16a34a">✅ ${de}</span>` : `<span style="color:#dc2626">⚠️ ${de}</span>`, !ok ? `Falta${fal===1?'':'n'} ${fal}: se cortaron ese día y no las anotaron en la hoja de corte.` : ''); }).join('')}`:''}
       <p class="hint" style="margin:10px 0 0">El rendimiento es el de la receta (cuántas piezas salen de una hoja), el mismo con el que se descuentan las instalaciones. Esto solo enseña; no mueve nada.</p>
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" style="background:#0e7490" onclick="document.getElementById('hc-merma-ov').remove();entrarModulo('${mod}','home').then(()=>{ hcFecha='${f}'; hcCap=null; pzpD=null; irA('hcorte'); })">✂️ Abrir la hoja de corte</button></div>`);
   }catch(e){ ov.innerHTML = caja(`<p class="hint">No se pudo revisar: ${e.message}</p>`); }

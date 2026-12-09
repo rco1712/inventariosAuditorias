@@ -4,6 +4,12 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v362 — 8-dic-2026
+Dirección no entendía «🔧 Se instaló ese día y no está en la hoja» en «¿Qué salió de las hojas?» (parecía que faltaban piezas).
+- Ahora dice «📦 Ese día también usaron piezas que ya estaban cortadas» y, de cada pieza, cuántas tenían ya cortadas al empezar ese día
+  (más las que sacaron de un retazo o un recorte): ✅ si alcanzaban; ⚠️ «Faltan N: se cortaron ese día y no las anotaron» si no.
+- El cuadro rosa de la merma se leía mal con el celular en modo oscuro: el texto ya va oscuro.
+
 ## v361 — 8-dic-2026
 Pedido por Dirección (8-dic): «ya saben que se puede sacar el PDF de cierre de turno sin meter la hoja de corte; quiero un bloqueo que no
 deje descargar el PDF de cierre de turno si no han metido su hoja de corte».
