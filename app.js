@@ -292,7 +292,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v363';
+const APP_VERSION = 'v364';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -4032,6 +4032,9 @@ async function registrarMovLote(){
     aplicar.push(mv);
   }
   if(aplicar.length===0) return alert('No escribiste ninguna cantidad. Escribe cuánto en el artículo que quieras anotar.');
+  // v364 (Dirección, 9-dic): merma de herrajes → motivo obligatorio; se guardan y se recogen en la auditoría
+  const mermaRecoger = tipo==='merma' && !esAdmin() && aplicar.some(a=>!esHojaId(a.itemId));
+  if(mermaRecoger && nota.length < 4) return alert('✍️ Escribe en la nota POR QUÉ es merma (obligatorio).\nEj.: venían rayadas de fábrica, se rompieron al instalar.');
   if(tipo==='entrada'){
     if(!movOrigen) return alert('📍 Falta decir de dónde viene el material: de un Proveedor o de Otro módulo.');
     if(movOrigen==='modulo' && !movOrigenMod) return alert('📍 Elige qué módulo mandó el material.');
@@ -4084,8 +4087,10 @@ async function registrarMovLote(){
       if(tipo==='entrada'){ doc.origenTipo = movOrigen; if(movOrigen==='proveedor') doc.proveedor = movProveedor.trim(); else doc.origenModulo = movOrigenMod; }
       if(tipo==='merma' && (fotosTmp.merma||[]).length){ doc.fotos = fotosTmp.merma.length; doc.fotosRef = loteId; }
       if(a.lado) doc.lado = a.lado;
+      if(mermaRecoger && !esHojaId(a.itemId)) doc.recoger = true; // v364: se entrega en la auditoría
       await db.collection('movimientos').doc(cryptoId()).set(doc);
     }
+    if(mermaRecoger) alert('📦 GUÁRDALAS.\n\nEsta merma se recoge en la auditoría. Sepárala y no la tires.\nSi el día de la auditoría no la tienes, sale como FALTANTE.');
     toast(estado==='pendiente'
       ? '✅ Guardado. <br><small>Dirección lo tiene que aprobar para que cuente en el inventario.</small>'
       : '✅ Guardado: '+aplicar.length+' artículo(s).');
@@ -9634,6 +9639,7 @@ async function actaPDF(id){
     S.vacio(pdfS('Lo que firmo que si tengo entra a mi inventario. Lo que no, lo decide Direccion.'));
   } else if(d.tipo==='audVerif'){
     S.vacio(pdfS(d.total+' renglones revisados por Direccion. Debe haber = lo que dice la app. Hay = lo contado (sueltas + lo que traen los muebles armados).'));
+    await audPdfResumen(S, d);
     // v309 (pedido por el usuario): al principio, lo que FALTA (diferencia negativa); luego lo que sobra.
     const nombreDif = x => pdfS(String(x.grupo||'').replace(/^Piezas[^·]*· /,'')+' · '+x.n);
     // v354: el ajuste del cortado (cuadre) va en su propia sección: no es faltante ni sobrante.
@@ -10294,7 +10300,7 @@ function tuDiaCoordHtml(){
 function renderHomeCoordNuevo(o){
   aplicarPermisosUI();
   const ccAcc = (modoCierreConteo() || ccResultadoPendiente().length) ? ccHomeBannerHtml() : '';
-  const acc = [hojaSepHtml(), ccAcc, pzSxHtml(false), o.cpLinea ? `<div class="card" style="padding:12px">${o.cpLinea}</div>` : '', verifCoordHtml(), sepHtml(),
+  const acc = [hojaSepHtml(), ccAcc, garRegCoordHtml(), merRecCoordHtml(), pzSxHtml(false), o.cpLinea ? `<div class="card" style="padding:12px">${o.cpLinea}</div>` : '', verifCoordHtml(), sepHtml(),
     coordConfHtml(), prestHomeHtml(), o.faltoCierre.length ? cierreFaltoHtml(o.faltoCierre) : '', o.destacado].filter(x=>x && String(x).trim()).join('');
   $('#main').innerHTML = `
     <div class="hello">Hola${o.nombre?' '+o.nombre:''} 👋<div class="hint" style="margin:2px 0 0;font-size:14px">📍 <strong>${modulo()}</strong> · tu día: mañana, día y tarde</div></div>
@@ -10310,6 +10316,7 @@ function renderHomeCoordNuevo(o){
   if(t) t.textContent = `⚠️ TE TOCA (${n})`;
   if(p && n) p.innerHTML = `<button onclick="document.getElementById('tetoca').scrollIntoView({behavior:'smooth'})" style="all:unset;cursor:pointer;background:#dc2626;color:#fff;font-weight:900;font-size:12.5px;border-radius:999px;padding:5px 10px;white-space:nowrap">⚠️ Te toca ${n} ⬇️</button>`;
   novedadesCoord();
+  setTimeout(avisoRevisar, 300); // v364: avisos de Dirección
 }
 // v341 · Mensaje de bienvenida (pedido por Dirección, 2-dic: «que les salga a los coordinadores cuando abran la app actualizada,
 // solo una vez»). Explica su Inicio nuevo y la pregunta de las piezas. Sale una sola vez por celular y usuario (`am_nov341_<correo>`)
@@ -12016,14 +12023,14 @@ async function renderGarHistorial(){
   const puede = puedeEscribir() && !esSoloLectura();
   el.innerHTML = logs.map(l=>{
     const r = l.retorno;
-    const retHtml = r ? `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
-        <div class="row" style="justify-content:space-between"><strong>↩️ Regresó el ${new Date(r.fecha).toLocaleDateString('es-MX')}</strong>${r.loteId && (r.devuelto||[]).length?badgeEstado(estadoLote(r.loteId, r.estado)):''}</div>
+    const retHtml = r && r.noRegreso ? `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)"><strong style="color:var(--bad)">❌ No regresó nada</strong> <span class="hint">· ${new Date(r.fecha).toLocaleDateString('es-MX')}</span><div class="hint" style="margin:4px 0 0">${herrEsc(r.porque||'')}</div></div>` : r ? `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
+        <div class="row" style="justify-content:space-between"><strong>↩️ Regresó el ${new Date(r.fecha).toLocaleDateString('es-MX')}${r.antesAud?' <span class="hint">(solo se anotó: de antes de la auditoría)</span>':''}</strong>${r.loteId && (r.devuelto||[]).length?badgeEstado(estadoLote(r.loteId, r.estado)):''}</div>
         ${(r.sirve||[]).length?`<div class="hint" style="margin:4px 0 0"><strong>✅ Sirvió (regresó al inventario):</strong><br>${r.sirve.join('<br>')}</div>`:''}
         ${(r.merma||[]).length?`<div class="hint" style="margin:4px 0 0"><strong>🗑️ Merma:</strong><br>${r.merma.join('<br>')}</div>`:''}
         ${(r.sobrante||[]).length?`<div class="hint" style="margin:4px 0 0"><strong>🧩 A sobrantes:</strong><br>${r.sobrante.join('<br>')}</div>`:''}
         ${r.fotos?`<button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none;margin:4px 0" onclick="verFotos('${r.loteId}',${r.fotos},'Lo que regresó')">📷 Ver fotos (${r.fotos})</button>`:''}
         ${(r.devuelto||[]).length?`<details><summary class="hint">Lo que se sumó al inventario</summary><div class="hint">${r.devuelto.map(c=>{ const it=CATALOGO.find(i=>i.id===c.itemId); return `${it?it.nombre:c.itemId}: +${fmtNum(c.cantidad)} ${it?it.unidad:''}${it&&esHoja(it)?' (cortado)':''}`; }).join('<br>')}</div></details>`:''}
-      </div>` : (puede ? `<button class="btn" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#e0791a,#c2650f)" onclick="iniciarRetornoGarId('${l.id}')">↩️ Registrar lo que regresó</button>` : '<p class="hint" style="margin-top:8px">Todavía no se registra lo que regresó.</p>');
+      </div>` : (puede ? `${garAntesAud(l)?`<div class="hint" style="margin-top:8px;padding:8px;border-radius:10px;background:#f5f3ff;border:1px solid #c4b5fd;color:#4c1d95">Es de antes de tu auditoría del ${pzpFmtDia(garAntesAud(l))}: lo que digas solo se anota (no suma al inventario, la auditoría ya lo contó).</div>`:''}<button class="btn" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#e0791a,#c2650f)" onclick="iniciarRetornoGarId('${l.id}')">↩️ Registrar lo que regresó</button><button class="btn" style="margin-top:6px;width:100%;background:transparent;color:var(--bad);border:2px solid var(--bad);box-shadow:none" onclick="garNoRegreso('${l.id}')">❌ No regresó nada</button>` : '<p class="hint" style="margin-top:8px">Todavía no se registra lo que regresó.</p>');
     return `<div class="card">
       <div class="row" style="justify-content:space-between"><strong>${fechaGarTxt(l)}</strong>${badgeEstado(estadoLote(l.id, l.estado))}</div>
       ${l.cliente||l.motivo?`<p class="hint" style="margin:4px 0">${l.cliente?'Cliente: '+l.cliente:''}${l.cliente&&l.motivo?' · ':''}${l.motivo?'Motivo: '+l.motivo:''}</p>`:''}
@@ -12183,7 +12190,10 @@ async function confirmarRetornoGar(){
   const resumen = (devuelto.length ? 'Regresa al inventario:\n'+devuelto.map(d=>{ const it=CATALOGO.find(i=>i.id===d.itemId); return `• +${fmtNum(d.cantidad)} ${it.unidad} ${it.nombre}${esHoja(it)?' (cortado)':''}`; }).join('\n') : 'Nada regresa al inventario.')
     + (sobr.length ? '\n\nSe aparta en Sobrantes:\n'+sobr.map(x=>'• '+x).join('\n') : '')
     + (merma.length ? '\n\nMerma (solo se anota):\n'+merma.map(x=>'• '+x).join('\n') : '');
-  if(!confirm(resumen+'\n\n¿Guardar?')) return;
+  const antesAud = garAntesAud(log); // v364: de antes de la última auditoría → solo control (la auditoría ya contó lo que había)
+  if(!confirm((antesAud ? `Esta garantía es de antes de tu auditoría del ${pzpFmtDia(antesAud)}: solo se anota, no suma nada al inventario.\n\n`+resumen.replace('Regresa al inventario:', 'Sirve (solo se anota):').replace('Nada regresa al inventario.', 'Nada sirve.') : resumen)+'\n\n¿Guardar?')) return;
+  if(antesAud){ try{ await db.collection('garantiasLog').doc(log.id).update({retorno:{fecha:new Date().toISOString(), lineas:garLineas.map(describirLineaGar), sirve, merma, sobrante:sobr, sobranteId:null, devuelto:[], estado:'aprobado', loteId:null, creadoPor:getCurrentUserEmail?getCurrentUserEmail():'', fotos:0, antesAud, propuesto:devuelto}});
+      toast('✅ Anotado lo que regresó.'); salirRetornoGar(); garSub='regreso'; _garReg.t = 0; renderGar(); window.scrollTo(0,0); }catch(e){ alert('Error al guardar: '+e.message); } return; }
   try{
     const estado = estadoNuevoMovimiento();
     const creadoPor = getCurrentUserEmail?getCurrentUserEmail():'';
@@ -12207,7 +12217,7 @@ async function confirmarRetornoGar(){
     }
     await db.collection('garantiasLog').doc(log.id).update({retorno:{fecha, lineas:garLineas.map(describirLineaGar), sirve, merma, sobrante:sobr, sobranteId, devuelto, estado, loteId, creadoPor, fotos:nFotosRet||0}});
     toast((devuelto.length && estado==='pendiente' ? '✅ Guardado.<br><small>Dirección lo tiene que aprobar para que sume al inventario.</small>' : '✅ Guardado lo que regresó.')+(sobranteId?'<br><small>🧩 Lo de sobrante quedó apartado en Sobrantes.</small>':''));
-    salirRetornoGar(); garSub='regreso'; renderGar(); window.scrollTo(0,0);
+    salirRetornoGar(); garSub='regreso'; _garReg.t = 0; renderGar(); window.scrollTo(0,0);
   }catch(e){ alert('Error al guardar: '+e.message); }
 }
 
@@ -14978,6 +14988,7 @@ async function cargarPendDir(forzar){
     try{ _dirCpz = (await cpzAudsTodos()).filter(cpzPendiente).length; }catch(e){}
     setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 0);
     setTimeout(()=>{ dirCorrCargar().catch(()=>{}); }, 400); // v360
+    setTimeout(()=>{ garDirCargar().catch(()=>{}); }, 600); // v364
     _dirRI = riCalcDir(snapRI.docs.map(d=>({id:d.id,...d.data()})));
     { // reporte de salida de hoy: de los módulos que usan el reporte (uno con direcciones en 7 días) y, desde el 2-dic (decidido por
       // Dirección: «avísame lo de Escobedo»), de todos los módulos con sistema nuevo, aunque no lo hayan usado (a su coordinador ya le sale en «Tu día»).
@@ -15008,6 +15019,8 @@ function pendDirHtml(){
   apr.forEach(k=>mark(k,'rojo','✅ '+_dirAprPorMod[k]+' por aprobar'));
   if(nApr) D.push(fila('✅', `${nApr} captura${nApr===1?'':'s'} por aprobar`, apr.map(k=>k+' '+_dirAprPorMod[k]).join(' · ')+' · mermas, garantías, entradas, salidas…', '#16a34a', 'Aprobar', "irA('apr')"));
   // v360: lo que se corrige con un botón (cierre con datos viejos, «No se cortó», auditoría con datos que llegaron tarde)
+  if((_garDir.xs||[]).length){ const xs = _garDir.xs, nr = xs.filter(l=>l.retorno.noRegreso).length;
+    D.push(fila('🛠️', `${xs.length} garantía(s) ya contestaron si regresó el material`, [...new Set(xs.map(l=>l.modulo))].join(' · ')+(nr?` · ${nr} no regresó`:'')+' · tú solo tocas «Enterado»', '#7c3aed', 'Ver', 'garDirAbrir()')); }
   (_dirCorr||[]).forEach(x=>{ mark(x.mod,'rojo','🔧 por corregir'); const f = dirCorrFila(x); D.push(fila(x.tipo==='noCorte'?'✂️':x.tipo==='aud'?'🔍':'🔧', f.t, f.s, '#dc2626', x.tipo==='noCorte'?'Decidir':'Corregir', `dirCorrAbrir('${x.id}')`)); });
   (_dirRotos||[]).forEach(x=>mark(x.n.modulo,'rojo','🔁 cambio sin terminar'));
   if((_dirRotos||[]).length){ const ms = [...new Set(_dirRotos.map(x=>x.n.modulo))]; D.push(fila('🔁', `Cambio de modelo sin terminar: ${_dirRotos.length}`, _dirRotos.map(x=>x.n.modulo+' · '+(x.n.calle||'')).join(' · ')+' · está descontado dos veces', '#dc2626', 'Ver', `verifDia='';verifMod='${ms[0]}';verifPanel=null;irA('verif')`)); }
@@ -15084,7 +15097,7 @@ function pendDirHtml(){
   const p2 = paso(2, '#dc2626', '✅ Por decidir', D.length ? 'Todo lo que solo tú decides, en una sola lista' : 'No tienes nada por decidir', D.length, D.length ? D.join('') : `<div class="hint" style="margin:8px 0 0">✅ Nada por decidir.</div>`);
   const cuerpo3 = mods.map(m=>{ const L = chk[m.nombre]||[], mal = L.filter(x=>!x.ok).length;
       return `<div id="fluye-${m.nombre}" style="margin-top:10px;border-left:5px solid ${m.color};padding:2px 0 2px 9px"><div style="font-weight:900;font-size:15px">${m.nombre} ${mal?`<span style="color:#ea580c;font-size:13px">· ${mal} por revisar</span>`:'<span style="color:#16a34a;font-size:13px">· todo bien</span>'}</div>
-        ${L.map(x=>`<div ${x.js?`onclick="${x.js}"`:''} style="display:flex;gap:7px;align-items:flex-start;padding:5px 0;${x.js?'cursor:pointer;':''}font-size:14px;${x.ok?'color:var(--sub)':'font-weight:800'}"><span>${x.esp?'⏳':x.ok?'✅':'⚠️'}</span><span style="flex:1">${x.t}</span>${x.ok?'':'<span style="color:var(--brand)">›</span>'}</div>`).join('')}</div>`; }).join('')
+        ${L.map(x=>`<div ${x.js?`onclick="${x.js}"`:''} style="display:flex;gap:7px;align-items:flex-start;padding:5px 0;${x.js?'cursor:pointer;':''}font-size:14px;${x.ok?'color:var(--sub)':'font-weight:800'}"><span>${x.esp?'⏳':x.ok?'✅':'⚠️'}</span><span style="flex:1">${x.t}</span>${x.ok?'':avisoBtn(m.nombre, x.t)+'<span style="color:var(--brand)">›</span>'}</div>`).join('')}</div>`; }).join('')
     + (A.length ? `<div style="margin-top:12px;font-weight:900;font-size:13px;color:var(--sub)">AVISOS GENERALES</div>${A.join('')}` : '')
     + `<p class="hint" style="margin:10px 0 0">La app revisa esto sola cada 10 minutos. Piezas contra cortado: solo salen los colores con 1 hoja o más de diferencia.</p>`;
   const p3 = paso(3, '#ea580c', '🚦 ¿Todo fluye?', nMal ? 'Lo que no está bien en cada módulo' : 'Todos los módulos van bien', nMal, cuerpo3);
@@ -15162,7 +15175,7 @@ function renderHomeModDir(){
   if(sisNuevoMod(mod)){
     if(!_dirChk) { try{ pendDirHtml(); }catch(e){} }
     const L = (_dirChk||{})[mod] || [], ms = (_dirMS||{})[mod];
-    const lin = x => `<div ${x.js?`onclick="${x.js}"`:''} style="display:flex;gap:7px;align-items:flex-start;padding:5px 0;${x.js?'cursor:pointer;':''}font-size:14.5px;${x.ok?'color:var(--sub)':'font-weight:800'}"><span>${x.esp?'⏳':x.ok?'✅':'⚠️'}</span><span style="flex:1">${x.t}</span>${x.ok?'':'<span style="color:var(--brand);font-weight:900">›</span>'}</div>`;
+    const lin = x => `<div ${x.js?`onclick="${x.js}"`:''} style="display:flex;gap:7px;align-items:flex-start;padding:5px 0;${x.js?'cursor:pointer;':''}font-size:14.5px;${x.ok?'color:var(--sub)':'font-weight:800'}"><span>${x.esp?'⏳':x.ok?'✅':'⚠️'}</span><span style="flex:1">${x.t}</span>${x.ok?'':avisoBtn(mod, x.t)+'<span style="color:var(--brand);font-weight:900">›</span>'}</div>`;
     const decide = ms && ms.rojo ? `<div onclick="_dirPasoAbierto[2]=true;volverDireccion()" style="cursor:pointer;margin:2px 0 6px;padding:8px 10px;border-radius:10px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-weight:800;font-size:14px">🔴 Te toca decidir: ${ms.tl.join(' · ')} <span style="float:right">›</span></div>` : '';
     const capt = [
       tile('entrada','Llegó material','Hojas, herrajes, etc. que entraron',"irA('mov',{tipo:'entrada'})",'#2348b5',ENTRA),
@@ -15176,6 +15189,8 @@ function renderHomeModDir(){
     <div class="card" style="padding:12px;border:2px solid ${M.color};background:linear-gradient(0deg,${M.color}1a,${M.color}1a),var(--card)">
       <div style="font-size:17px;font-weight:900">📍 ${mod} hoy</div>
       ${decide}${L.length ? L.map(lin).join('') : '<p class="hint" style="margin:4px 0 0">Abre 🏠 Hoy para que la app revise este módulo.</p>'}
+      <button class="btn" style="width:100%;min-height:46px;margin-top:10px;background:#ea580c" onclick="avisoComponer('${mod}','')">📣 Mandarle un mensaje</button>
+      ${avisosMandadosHtml(mod)}
     </div>
     ${(()=>{ const h = hdDifsHtml(mod); if(!h) return ''; const n = (h.match(/Diferencias por decidir \((\d+)\)/)||[])[1] || ''; return `<details ${_dirPasoAbierto.difs?'open':''} ontoggle="_dirPasoAbierto.difs=this.open" class="card" style="padding:12px;border:2px solid #ca8a04"><summary style="cursor:pointer;font-weight:900;font-size:16px"><div style="flex:1">💰 Diferencias por decidir (${n})<div class="hint" style="font-weight:600;margin:2px 0 0">Toca para verlas y decidir</div></div></summary>${h}</details>`; })()}
     ${cp.length?`<div class="card" style="padding:12px"><div class="pend"><div>✂️ <strong>Corte sin anotar</strong>: ${cp.map(x=>`${fmtNum(x.f.autoCortes)} hoja(s) de ${x.it.nombre.replace('Melamina ','')}`).join(', ')}</div><button class="btn small" onclick="irA('cierre')">Cierre</button></div></div>`:''}
@@ -15253,6 +15268,7 @@ function audDirAbrir(mod){
         <div style="font-weight:900;font-size:17px">🔍 Auditoría de ${k}</div>
         <div style="font-size:14px;line-height:1.6;margin-top:4px"><b>0</b> Antes de contar <span style="color:#0e7490">(ya viene adentro)</span><br><b>1</b> Lo que no se cuenta · <b>2</b> Armados<br><b>3</b> Lo suelto · <b>4</b> Guardar y aplicar</div>${borr}
         <button class="btn" style="margin-top:10px;background:#0e7490" onclick="entrarModulo('${k}','aud')">▶ ${borr?'Seguir':'Empezar'}</button></div>
+      ${card('📦 Por regresar en la auditoría', 'Garantías y mermas de herrajes desde la última auditoría: ✅ regresó · ❌ no regresó · ➖ no aplica', `merRecAbrir('${k}')`, '#b45309')}
       ${card('💰 Diferencias por decidir', 'De la hoja del día y de la auditoría: aplicar con o sin cobrar', `irDifs('${k}')`, '#ca8a04', bdg(nDif))}
       ${card('📄 Auditorías pasadas y su PDF', '', `histTab='aud';entrarModulo('${k}','hist')`)}
       ${card('💸 Faltantes (deuda)', 'Los que cobraste y no se han pagado', `histTab='deuda';entrarModulo('${k}','hist')`, '', bdg(nDeu))}
@@ -22731,3 +22747,186 @@ function recHerr(c){
     return {t:'ojo', tit:'✔ Enterado, y que lo recuenten', txt:`Le falta${mal.filter(h=>dif(h)<0).length>1?'n':''} ${mal.filter(h=>dif(h)<0).map(h=>`${fmtNum(-dif(h))} ${h.nombre}`).join(', ')}. El ajuste lo descontaría: ante la duda no se descuenta. Que ${modCoordNombre(c.modulo)} lo vuelva a contar en su hoja del día; si sigue faltando, ahí lo decides.`};
   }catch(e){ return null; }
 }
+
+
+// ===== v364 · Garantías: ¿regresó el material? (pedido por Dirección, 9-dic) =====
+// «Que ellos metan garantías, yo las apruebo, y que todos los días les salga que tienen pendiente contestar si regresó el material
+// y qué regresó; y a mí que me salga «ya regresó» en otro color». El registro de lo que regresa ya existía (Garantías → ↩️ Regreso);
+// aquí: tarjeta diaria en «Te toca», «❌ No regresó nada» con por qué, las de antes de la última auditoría solo se anotan
+// (no suman al inventario: la auditoría ya contó lo que había) y Dirección lo ve en morado en «Por decidir» con «Enterado».
+const GAR_REG_DESDE = '2026-12-09'; // a Dirección le salen los regresos que se anoten desde aquí (los de antes ya los vio)
+let _garReg = {t:0, mod:'', pend:[], auds:{}};
+function garAntesAud(l){ const a = _garReg.auds[l.modulo||modulo()]; const f = l.fecha || ((l.fechaDia||'')+'T12:00:00'); return a && f < a ? diaLocal(a) : null; }
+async function garRegAuds(){ try{ const sn = await db.collection('piezasPrueba').get(); const a = {};
+  sn.docs.map(x=>x.data()).filter(x=>x.tipo==='audVerif' && x.modulo && Object.keys(x.resol||{}).length).forEach(x=>{ const f = x.tomado || x.fecha; if(f && (!a[x.modulo] || f > a[x.modulo])) a[x.modulo] = f; });
+  _garReg.auds = a; }catch(e){} }
+function garRegPend(logs, mod){ const r = resetMap[mod] || '';
+  const rech = id => { const ms = (movs||[]).filter(m=>m.loteId===id); return ms.length && ms.every(m=>m.estado==='rechazado'); };
+  const pend = id => (movs||[]).some(m=>m.loteId===id && m.estado==='pendiente');
+  return logs.filter(l=>l.modulo===mod && !l.retorno && (!r || (l.fecha||'') > r) && !rech(l.id) && !pend(l.id)); }
+async function garRegCargar(){ const mod = modulo(); if(!mod || esAdmin()) return;
+  if(_garReg.mod===mod && Date.now()-_garReg.t < 120000) return; const primera = _garReg.mod!==mod; _garReg.t = Date.now(); _garReg.mod = mod;
+  try{ await garRegAuds(); const sn = await db.collection('garantiasLog').get(); const p = garRegPend(sn.docs.map(d=>({id:d.id, ...d.data()})), mod);
+    const cambio = p.length !== _garReg.pend.length; _garReg.pend = p; if((cambio || primera) && current==='home') renderHome(); }catch(e){} }
+function garRegCoordHtml(){ setTimeout(garRegCargar, 50); const p = _garReg.mod===modulo() ? _garReg.pend : []; if(!p.length) return '';
+  return `<div class="card" style="padding:12px;border:2px solid #7c3aed"><div style="font-weight:900;font-size:16px;color:#6d28d9">🛠️ Garantías: ¿regresó el material? (${p.length})</div>
+    <div style="font-size:14.5px;margin-top:4px">Dirección ya las aprobó. Anota qué te regresó el cliente de cada una (o «No regresó nada» y por qué). Te sale todos los días hasta que contestes.</div>
+    <div class="hint" style="margin:4px 0 0">${p.slice(0,4).map(l=>`${fechaGarTxt(l)}${l.cliente?' · '+herrEsc(l.cliente):''}`).join('<br>')}${p.length>4?'<br>…':''}</div>
+    <button class="btn" style="width:100%;min-height:48px;margin-top:8px;background:#7c3aed" onclick="garSub='regreso';irA('gar')">Contestar</button></div>`; }
+async function garNoRegreso(id){
+  const l = (garHistLogs||[]).find(x=>x.id===id); if(!l) return;
+  const porque = (prompt('¿Por qué no regresó nada? (obligatorio)\nEj.: el cliente se quedó con las correderas viejas') || '').trim();
+  if(porque.length < 4) return alert('Escribe por qué no regresó.');
+  try{ await db.collection('garantiasLog').doc(id).update({retorno:{fecha:new Date().toISOString(), noRegreso:true, porque, lineas:[], sirve:[], merma:[], sobrante:[], devuelto:[], estado:'aprobado', loteId:null, creadoPor:getCurrentUserEmail?getCurrentUserEmail():'', antesAud:garAntesAud(l)}});
+    toast('✅ Anotado: no regresó nada.'); _garReg.t = 0; renderGar(); }catch(e){ alert('Error: '+e.message); } }
+// Dirección: los regresos anotados (en morado) en «Por decidir», con «Enterado».
+let _garDir = {t:0, xs:[]};
+async function garDirCargar(forzar){ if(!esAdmin() || (!forzar && Date.now()-_garDir.t < 120000)) return; _garDir.t = Date.now();
+  try{ const sn = await db.collection('garantiasLog').get(); const xs = sn.docs.map(d=>({id:d.id, ...d.data()})).filter(l=>l.retorno && !l.retorno.dirVisto && diaLocal(l.retorno.fecha||'') >= GAR_REG_DESDE).sort((a,b)=>(a.retorno.fecha||'').localeCompare(b.retorno.fecha||''));
+    const cambio = xs.length !== _garDir.xs.length; _garDir.xs = xs; if(cambio && current==='home' && typeof enDirModo==='function' && enDirModo()) renderHomeDir(); }catch(e){} }
+function garDirFilaHtml(l){ const r = l.retorno, quien = String(r.creadoPor||'').split('@')[0];
+  const det = r.noRegreso ? `<div style="color:var(--bad);font-weight:800">❌ No regresó nada</div><div>«${herrEsc(r.porque||'')}»</div>`
+    : `${(r.sirve||[]).length?`<div><b>${r.antesAud?'✅ Sirve':'📦 Al inventario'}:</b> ${r.sirve.map(herrEsc).join(' · ')}</div>`:''}${(r.sobrante||[]).length?`<div><b>🧩 Sobrante:</b> ${r.sobrante.map(herrEsc).join(' · ')}</div>`:''}${(r.merma||[]).length?`<div><b>🗑️ Merma:</b> ${r.merma.map(herrEsc).join(' · ')}</div>`:''}`;
+  const lo = (l.lineas||[]).slice(0,3).map(herrEsc).join(' · ');
+  return `<div class="card" style="margin-top:8px;border:2px solid ${r.noRegreso?'#dc2626':'#7c3aed'};background:${r.noRegreso?'#fef2f2':'#f5f3ff'};color:#111">
+    <div style="font-weight:900;font-size:15.5px;color:${r.noRegreso?'#b91c1c':'#6d28d9'}">${r.noRegreso?'❌ No regresó':'📦 Regresó'} · Garantía ${herrEsc(l.cliente||fechaGarTxt(l))}</div>
+    <div style="font-size:12.5px;color:#475569">${l.modulo} · garantía del ${fechaGarTxt(l)} · contestó ${herrEsc(quien)} el ${pzpFmtDia(diaLocal(r.fecha))}</div>
+    ${lo?`<div style="font-size:13px;margin-top:4px;color:#334155">Se mandó: ${lo}</div>`:''}
+    <div style="font-size:14px;margin-top:4px;line-height:1.45">${det}</div>
+    ${r.antesAud?`<div style="font-size:12.5px;margin-top:4px;color:#4c1d95">De antes de la auditoría del ${pzpFmtDia(r.antesAud)}: solo se anotó, no movió el inventario.</div>`:((r.devuelto||[]).length?`<div style="font-size:12.5px;margin-top:4px;color:#4c1d95">Lo que regresa al inventario lo apruebas en Aprobaciones, como siempre.</div>`:'')}
+    <button class="btn" style="width:100%;min-height:44px;margin-top:8px;background:#7c3aed" onclick="garDirVisto('${l.id}')">👍 Enterado</button></div>`; }
+function garDirAbrir(){ const xs = _garDir.xs;
+  v360Ov('gar-dir', `<div style="font-size:19px;font-weight:900;padding:0 4px">🛠️ Garantías que ya contestaron (${xs.length})</div>
+    <div class="hint" style="margin:2px 4px 0">Lo que dijo el coordinador que regresó del cliente. «Enterado» la quita de aquí.</div>
+    ${xs.length ? xs.map(garDirFilaHtml).join('') : '<div class="card" style="margin-top:8px">✅ No hay pendientes.</div>'}`, '#7c3aed'); }
+async function garDirVisto(id){ try{ const l = _garDir.xs.find(x=>x.id===id); if(!l) return;
+  await db.collection('garantiasLog').doc(id).update({retorno:Object.assign({}, l.retorno, {dirVisto:{por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()}})});
+  _garDir.xs = _garDir.xs.filter(x=>x.id!==id); const o = document.getElementById('gar-dir'); if(o) o.remove(); if(_garDir.xs.length) garDirAbrir(); if(typeof renderHomeDir==='function' && current==='home') renderHomeDir(); }catch(e){ alert('Error: '+e.message); } }
+garNoRegreso = unaSolaVez('garNoRegreso', garNoRegreso); garDirVisto = unaSolaVez('garDirVisto', garDirVisto);
+
+// ===== v364 · Mermas de herrajes: se guardan y se recogen en la auditoría (Dirección, 9-dic) =====
+// «Si mandan herrajes a merma hay que decirles que los guarden; en la auditoría se recogen; si no las tiene es faltante, y eso va creando el
+// historial de mermas de herrajes que tengo que recoger». Solo control: la merma ya se descontó; marcar «se recogió» o «no la tiene» no mueve
+// el inventario. La lista empieza de cero en cada auditoría aplicada del módulo.
+function merRecEs(m){ return m && m.tipo==='merma' && !m.anulado && m.estado!=='rechazado' && m.itemId && !esHojaId(m.itemId)
+  && !['hojaDia','audCortado','hojaCorteDesperdicio'].includes(m.motivo||'') && !/^Auditor/i.test(m.nota||''); }
+function merRecLista(mod, ms, desde){ return (ms||[]).filter(m=>m.modulo===mod && merRecEs(m) && (!desde || (m.fecha||'') > desde) && (m.recoger || m.fecha >= '2026-11-24'))
+  .sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')); }
+function merRecCoordHtml(){ const mod = modulo(); const desde = (_garReg.auds||{})[mod] || resetMap[mod] || '';
+  const xs = merRecLista(mod, movs, desde).filter(m=>!(m.recogida && m.recogida.est)); if(!xs.length) return '';
+  return `<div class="card" style="padding:12px;border:2px solid #b45309"><div style="font-weight:900;font-size:16px;color:#b45309">📦 Para entregar en tu auditoría (${xs.length})</div>
+    <div style="font-size:14.5px;margin-top:4px"><b>Sepáralas y guárdalas.</b> Dirección las recoge el día de la auditoría; si no las tienes, salen como faltante.</div>
+    <div style="font-size:14px;margin-top:6px;line-height:1.5">${xs.slice(0,8).map(m=>`· <b>${fmtNum(m.cantidad)} ${herrEsc(m.itemNombre||'')}</b> <span class="hint">(${pzpFmtDia(diaLocal(m.fecha))}${m.nota?' · '+herrEsc(String(m.nota).slice(0,40)):''})</span>`).join('<br>')}${xs.length>8?'<br>…':''}</div></div>`; }
+// Dirección: en la pestaña Auditoría y en «Antes de contar», la lista para recoger con ✅ / ❌.
+// v364 (parte 4): «Por regresar» de auditoría a auditoría: garantías (lo que se mandó y si regresó) y mermas de herrajes.
+// Marcas de Dirección: ✅ regresó · ❌ no regresó · ➖ no aplica. Solo control: no mueve la auditoría ni el inventario.
+const POR_REG_TXT = {si:'✅ Regresó', no:'❌ No regresó', na:'➖ No aplica'}, POR_REG_COL = {si:'#16a34a', no:'#dc2626', na:'#64748b'};
+async function porRegCargar(mod, desde, hasta){
+  let ms = [], gs = []; try{ ms = (await db.collection('movimientos').where('modulo','==',mod).get()).docs.map(d=>({id:d.id, ...d.data()})); }catch(e){}
+  try{ gs = (await db.collection('garantiasLog').get()).docs.map(d=>({id:d.id, ...d.data()})); }catch(e){}
+  const ok = f => (!desde || (f||'') > desde) && (!hasta || (f||'') <= hasta);
+  const rech = id => { const xs = ms.filter(m=>m.loteId===id); return xs.length && xs.every(m=>m.estado==='rechazado' || m.anulado); };
+  const gars = gs.filter(l=>l.modulo===mod && ok(l.fecha) && !rech(l.id)).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
+  const mers = merRecLista(mod, ms, desde).filter(m=>ok(m.fecha));
+  return {gars, mers}; }
+function garRegTxt(l){ const r = l.retorno; if(!r) return 'El coordinador todavía no contesta';
+  if(r.noRegreso) return 'Coordinador: no regresó nada' + (r.porque ? ' («'+r.porque+'»)' : '');
+  const p = []; if((r.sirve||[]).length) p.push(r.sirve.join(', ')); if((r.sobrante||[]).length) p.push('a sobrante: '+r.sobrante.join(', ')); if((r.merma||[]).length) p.push('a merma: '+r.merma.join(', '));
+  return 'Coordinador: regresó ' + (p.join(' · ') || 'algo'); }
+async function merRecAbrir(mod){
+  await garRegAuds(); const desde = (_garReg.auds||{})[mod] || resetMap[mod] || '';
+  const {gars, mers} = await porRegCargar(mod, desde, '');
+  const marcas = (fn, id, cur) => cur && cur.est ? `<div style="margin-top:6px;font-weight:800;color:${POR_REG_COL[cur.est]}">${cur.est==='si'&&fn==='merRecMarcar'?'✅ Se recogió':cur.est==='no'&&fn==='merRecMarcar'?'❌ No la tiene (faltante)':POR_REG_TXT[cur.est]} <span class="hint">· ${pzpFmtDia(diaLocal(cur.en))}</span> <button onclick="${fn}('${id}','${mod}','')" style="all:unset;cursor:pointer;color:var(--brand);font-size:13px;margin-left:6px">cambiar</button></div>`
+    : `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn" style="flex:1;min-height:44px;padding:4px;background:#16a34a" onclick="${fn}('${id}','${mod}','si')">${fn==='merRecMarcar'?'✅ Se recogió':'✅ Regresó'}</button><button class="btn" style="flex:1;min-height:44px;padding:4px;background:#dc2626" onclick="${fn}('${id}','${mod}','no')">${fn==='merRecMarcar'?'❌ No la tiene':'❌ No regresó'}</button><button class="btn" style="flex:none;min-height:44px;padding:4px 10px;background:#64748b" onclick="${fn}('${id}','${mod}','na')">➖ No aplica</button></div>`;
+  const filaM = m => `<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="font-weight:900;font-size:15.5px">${fmtNum(m.cantidad)} ${herrEsc(m.itemNombre||'')}</div>
+      <div class="hint" style="margin:1px 0 0">Merma del ${pzpFmtDia(diaLocal(m.fecha))} · ${herrEsc(String(m.creadoPor||'').split('@')[0])}${m.estado==='pendiente'?' · sin aprobar':''}</div>
+      ${m.nota?`<div style="font-size:14px;margin-top:2px">«${herrEsc(m.nota)}»</div>`:''}${marcas('merRecMarcar', m.id, m.recogida)}</div>`;
+  const filaG = l => `<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="font-weight:900;font-size:15.5px">Garantía ${herrEsc(l.cliente||'')} · ${pzpFmtDia(diaLocal(l.fecha))}</div>
+      <div style="font-size:13.5px;margin-top:2px">Se mandó: ${(l.lineas||[]).slice(0,3).map(herrEsc).join(' · ')}${(l.lineas||[]).length>3?' …':''}</div>
+      <div style="font-size:13.5px;margin-top:2px;color:${l.retorno?(l.retorno.noRegreso?'#b91c1c':'#6d28d9'):'#b45309'};font-weight:700">${herrEsc(garRegTxt(l))}</div>${marcas('garRecMarcar', l.id, l.audRec)}</div>`;
+  v360Ov('merrec-ov', `<div style="font-size:19px;font-weight:900;padding:0 4px">📦 Por regresar · ${mod}</div>
+    <div class="hint" style="margin:2px 4px 0">Desde ${desde ? 'la auditoría del '+pzpFmtDia(diaLocal(desde)) : 'el conteo inicial'}. Solo es control: no cambia la auditoría ni el inventario. Sale en el PDF de la auditoría («Lo que se fue y si regresó»).</div>
+    <div class="card" style="margin-top:8px"><div style="font-weight:900;color:#6d28d9">🛠️ Garantías (${gars.length})</div>${gars.length ? gars.map(filaG).join('') : '<div class="hint">No hubo garantías.</div>'}</div>
+    <div class="card" style="margin-top:8px"><div style="font-weight:900;color:#b45309">🔩 Mermas de herrajes (${mers.length})</div>${mers.length ? mers.map(filaM).join('') : '<div class="hint">No hubo mermas de herrajes.</div>'}</div>`, '#b45309'); }
+async function merRecMarcar(id, mod, est){
+  try{ await db.collection('movimientos').doc(id).update({recogida: est ? {est, por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()} : null}); await merRecAbrir(mod); }catch(e){ alert('Error: '+e.message); } }
+async function garRecMarcar(id, mod, est){
+  try{ await db.collection('garantiasLog').doc(id).update({audRec: est ? {est, por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()} : null}); await merRecAbrir(mod); }catch(e){ alert('Error: '+e.message); } }
+garRecMarcar = unaSolaVez('garRecMarcar', garRecMarcar);
+// v364 (parte 4): «Resumen de faltantes» al principio del PDF de la auditoría: hojas por color (completas + piezas pasadas a hojas),
+// herrajes aparte y «Lo que se fue y si regresó» (garantías y mermas de herrajes entre la auditoría anterior y esta). Solo resume.
+async function audPdfResumen(S, d){ try{
+  const ROJ=[185,28,28], VER=[22,128,74], MOR=[109,40,217], GRI=[100,116,139];
+  const neg = (d.difs||[]).filter(x=>!x.sep && !x.cuadre && Number(x.dif)<0);
+  const col = {}; neg.forEach(x=>{ const id = x.itemId || String(x.k).replace(/^[hp]_/,'').split('|')[0];
+    if(/^h_/.test(x.k)){ (col[id]=col[id]||{c:0,n:0,a:0}).c += -x.dif; } else if(/^p_/.test(x.k)){ const o = col[id]=col[id]||{c:0,n:0,a:0}; o.n += -x.dif; o.a += -x.dif*(Number(x.area)||0); } });
+  const her = neg.filter(x=>/^o_/.test(x.k));
+  S.seccion(pdfS('Resumen de faltantes'), pdfS('Melamina y MDF en hojas por color; los herrajes aparte. Solo lo que falta (lo que sobra va mas abajo).'), ROJ);
+  const ids = Object.keys(col).sort((a,b)=>(col[b].c+col[b].a/PZP_A)-(col[a].c+col[a].a/PZP_A));
+  if(ids.length){ let tc=0, tn=0, ta=0;
+    const rows = ids.map(id=>{ const o = col[id]; tc+=o.c; tn+=o.n; ta+=o.a; return [{t:pdfS(pzpColor(id)), b:true}, o.c?String(fmtNum(o.c)):'-', o.n?String(fmtNum(o.n)):'-', o.a?String(pzpH(o.a)):'-', {t:String(fmtNum(o.c+o.a/PZP_A)), b:true, col:ROJ}]; });
+    rows.push([{t:'TOTAL', b:true}, {t:String(fmtNum(tc)), b:true}, {t:String(fmtNum(tn)), b:true}, {t:String(pzpH(ta)), b:true}, {t:String(fmtNum(tc+ta/PZP_A)), b:true, col:ROJ}]);
+    S.tabla([{t:'Color',w:46},{t:'Hojas completas',w:34},{t:'Piezas',w:30},{t:'Piezas en hojas',w:36},{t:'Total hojas',w:36}], rows, ROJ);
+    // Qué piezas faltaron, por color (mismo orden que arriba), con cuánto es en hojas.
+    const pz = neg.filter(x=>/^p_/.test(x.k)), pzRows = [];
+    ids.forEach(id=>{ pz.filter(x=>(x.itemId||String(x.k).replace(/^p_/,'').split('|')[0])===id).sort((a,b)=>a.dif*(Number(a.area)||0)-b.dif*(Number(b.area)||0))
+      .forEach((x,i)=>pzRows.push([i?'':{t:pdfS(pzpColor(id)), b:true}, pdfS(x.n), {t:String(fmtNum(-x.dif)), b:true, col:ROJ}, String(pzpH(-x.dif*(Number(x.area)||0)))])); });
+    if(pzRows.length) S.tabla([{t:'Color',w:30},{t:'Pieza que falto',w:100},{t:'Faltan',w:24},{t:'En hojas',w:28}], pzRows, ROJ);
+  } else S.vacio(pdfS('Melamina y MDF: no falta nada.'));
+  if(her.length) S.tabla([{t:'Herrajes y otros que faltan',w:146},{t:'Falta',w:36}], her.sort((a,b)=>a.dif-b.dif).map(x=>[pdfS(x.n), {t:String(fmtNum(-x.dif)), b:true, col:ROJ}]), [180,83,9]);
+  else S.vacio(pdfS('Herrajes: no falta nada.'));
+  // Lo que se fue y si regresó
+  let prev = ''; try{ (await db.collection('piezasPrueba').where('modulo','==',d.modulo).get()).docs.map(z=>z.data()).filter(z=>z.tipo==='audVerif' && z.id!==d.id && Object.keys(z.resol||{}).length).forEach(z=>{ const f = z.tomado||z.fecha; if(f && f < (d.tomado||d.fecha) && f > prev) prev = f; }); }catch(e){}
+  const desde = [prev, resetMap[d.modulo]||''].sort().pop(), {gars, mers} = await porRegCargar(d.modulo, desde, d.tomado||d.fecha);
+  const est = (r, merma) => !r || !r.est ? {t:'Sin revisar', col:GRI} : {t:pdfS(merma ? {si:'Se recogio', no:'NO LA TIENE', na:'No aplica'}[r.est] : {si:'Regreso', no:'NO REGRESO', na:'No aplica'}[r.est]), b:true, col:r.est==='si'?VER:r.est==='no'?ROJ:GRI};
+  const rows = gars.map(l=>[pdfS(pzpFmtDia(diaLocal(l.fecha))), pdfS('Garantia '+(l.cliente||'')+': '+(l.lineas||[]).slice(0,2).join(' / ')), pdfS(garRegTxt(l).replace(/^Coordinador: /,'')), est(l.audRec)])
+    .concat(mers.map(m=>[pdfS(pzpFmtDia(diaLocal(m.fecha))), pdfS('Merma: '+fmtNum(m.cantidad)+' '+(m.itemNombre||'')), pdfS(m.nota||''), est(m.recogida, true)]));
+  S.seccion(pdfS('Lo que se fue y si regreso'), pdfS('Garantias y mermas de herrajes desde '+(desde?pzpFmtDia(diaLocal(desde)):'el conteo inicial')+'. Solo control: no cambia la auditoria.'), MOR);
+  if(rows.length) S.tabla([{t:'Dia',w:22},{t:'Que se fue',w:72},{t:'Que dijo el coordinador',w:58},{t:'Regreso',w:30}], rows, MOR);
+  else S.vacio(pdfS('No hubo garantias ni mermas de herrajes.'));
+}catch(e){ console.warn('audPdfResumen', e); } }
+merRecMarcar = unaSolaVez('merRecMarcar', merRecMarcar);
+
+// ===== v364 · 📣 Avisos de Dirección (Dirección, 9-dic) =====
+// «Poder picarle a un botón en cada pendiente y que a ellos les llegue un aviso en la pantalla, que tengan que darle aceptar a fuerza,
+// y yo me dé cuenta de que sí lo leyeron»; y «mandarles un mensaje si ocupo algo que chequen». Docs piezasPrueba tipo 'aviso'
+// (`aviso_<mod>_<ts>`): texto, de, en, leido{por,en}. Al coordinador le sale encima de todo y solo se quita con «Entendido».
+let _avisosDir = {t:0, xs:[]};
+function avisoBtn(mod, t){ return `<button onclick="event.stopPropagation();avisoComponer('${mod}',decodeURIComponent('${encodeURIComponent(String(t).replace(/<[^>]+>/g,'')).replace(/'/g,'%27')}'))" style="all:unset;cursor:pointer;background:#ea580c;color:#fff;border-radius:8px;padding:2px 7px;font-size:12.5px;font-weight:900;white-space:nowrap">📣 Avisar</button>`; }
+function avisoComponer(mod, linea){
+  const quien = modCoordNombre(mod), txt = linea ? `Revisa esto en la app: ${linea}. Corrígelo hoy, por favor.` : '';
+  v360Ov('aviso-ov', `<div style="font-size:19px;font-weight:900;padding:0 4px">📣 Mensaje a ${herrEsc(quien)} · ${mod}</div>
+    <div class="hint" style="margin:2px 4px 0">Le sale en la pantalla en cuanto abra la app y solo se quita con «Entendido». Tú ves cuándo lo leyó.</div>
+    <textarea id="aviso-txt" rows="5" style="width:100%;margin-top:10px;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)" placeholder="Escribe qué tiene que revisar">${herrEsc(txt)}</textarea>
+    <button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#2563eb" onclick="avisoEnviar('${mod}')">Enviar</button>`, '#ea580c');
+  setTimeout(()=>{ const t = document.getElementById('aviso-txt'); if(t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 50); }
+async function avisoEnviar(mod){
+  const t = ((document.getElementById('aviso-txt')||{}).value||'').trim(); if(t.length < 3) return alert('Escribe el mensaje.');
+  const id = 'aviso_'+mod+'_'+Date.now();
+  try{ await db.collection('piezasPrueba').doc(id).set({id, tipo:'aviso', modulo:mod, texto:t, de:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()});
+    const o = document.getElementById('aviso-ov'); if(o) o.remove(); toast('📣 Enviado a '+modCoordNombre(mod)+'. Te avisa aquí cuando lo lea.'); _avisosDir.t = 0; await avisosDirCargar(true); }catch(e){ alert('Error: '+e.message); } }
+async function avisosDirCargar(forzar){ if(!esAdmin() || (!forzar && Date.now()-_avisosDir.t < 60000)) return; _avisosDir.t = Date.now();
+  try{ const sn = await db.collection('piezasPrueba').where('tipo','==','aviso').get(); const hace7 = new Date(Date.now()-7*864e5).toISOString();
+    const xs = sn.docs.map(d=>d.data()).filter(x=>(x.en||'') >= hace7).sort((a,b)=>(b.en||'').localeCompare(a.en||''));
+    const cambio = JSON.stringify(xs.map(x=>x.id+(x.leido?1:0)))!==JSON.stringify(_avisosDir.xs.map(x=>x.id+(x.leido?1:0))); _avisosDir.xs = xs;
+    if(cambio && current==='home' && typeof renderHome==='function') renderHome(); }catch(e){} }
+function avisosMandadosHtml(mod){ setTimeout(()=>avisosDirCargar(), 100); const xs = (_avisosDir.xs||[]).filter(x=>x.modulo===mod).slice(0,5); if(!xs.length) return '';
+  const h = f => new Date(f).toLocaleString('es-MX',{weekday:'short',hour:'numeric',minute:'2-digit'});
+  return `<div style="margin-top:10px;font-weight:900;font-size:13px;color:var(--sub)">📣 MENSAJES QUE LE MANDASTE</div>${xs.map(x=>`<div style="padding:6px 0;border-top:1px solid var(--line);font-size:13.5px">
+    <div style="white-space:pre-wrap">${herrEsc(x.texto)}</div><div style="margin-top:2px;font-weight:800;color:${x.leido?'#16a34a':'#ea580c'}">${x.leido?`✅ Lo leyó ${herrEsc(String(x.leido.por||'').split('@')[0])} · ${h(x.leido.en)}`:'⏳ Todavía no lo lee'} <span class="hint" style="font-weight:400">· enviado ${h(x.en)}</span></div></div>`).join('')}`; }
+// Coordinador: el aviso sin leer le sale encima de todo; solo se quita con «Entendido».
+let _avisoMostrando = false;
+async function avisoRevisar(){ if(esAdmin() || _avisoMostrando || document.getElementById('aviso-coord')) return; const mod = modulo(); if(!mod) return;
+  let xs = []; try{ xs = (await db.collection('piezasPrueba').where('tipo','==','aviso').get()).docs.map(d=>d.data()).filter(x=>x.modulo===mod && !x.leido).sort((a,b)=>(a.en||'').localeCompare(b.en||'')); }catch(e){ return; }
+  const x = xs[0]; if(!x) return; _avisoMostrando = true;
+  const ov = document.createElement('div'); ov.id = 'aviso-coord'; ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML = `<div style="width:100%;max-width:480px;background:#fff;color:#111;border-radius:20px;padding:18px;border:4px solid #ea580c">
+    <div style="font-size:40px;text-align:center">📣</div><div style="font-size:21px;font-weight:900;text-align:center">Dirección te pide revisar esto</div>
+    <div style="margin-top:10px;padding:12px;border-radius:12px;background:#fff7ed;border:2px solid #fdba74;font-size:17px;line-height:1.45;white-space:pre-wrap">${herrEsc(x.texto)}</div>
+    <div style="font-size:13px;color:#64748b;margin-top:6px">Enviado ${new Date(x.en).toLocaleString('es-MX',{weekday:'long',hour:'numeric',minute:'2-digit'})}${xs.length>1?` · tienes ${xs.length} mensajes`:''}</div>
+    <button onclick="avisoLeido('${x.id}')" style="all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;margin-top:14px;background:#16a34a;color:#fff;border-radius:14px;padding:16px;font-size:19px;font-weight:900;cursor:pointer">✅ Entendido</button></div>`;
+  document.body.appendChild(ov); }
+async function avisoLeido(id){ try{ await db.collection('piezasPrueba').doc(id).update({leido:{por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()}}); }catch(e){}
+  const o = document.getElementById('aviso-coord'); if(o) o.remove(); _avisoMostrando = false; setTimeout(avisoRevisar, 300); }
+setInterval(()=>{ try{ if(typeof miPerfil!=='undefined' && miPerfil && miPerfil.rol==='coordinador') avisoRevisar(); }catch(e){} }, 60000);
+avisoEnviar = unaSolaVez('avisoEnviar', avisoEnviar); avisoLeido = unaSolaVez('avisoLeido', avisoLeido);
