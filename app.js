@@ -292,7 +292,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v364';
+const APP_VERSION = 'v365';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -20460,6 +20460,10 @@ function pzSxCorte(D){
 function pzSxAntes(D){
   if(D.antes) return {hecho:true, hasta:D.antes.hasta, items:D.antes.items||[]};
   const hasta = pzSxCorte(D); if(!hasta) return {hecho:false, hasta:null, items:[]};
+  // v365 (Dirección, 9-dic: «eso ya es muy pasado»): si después de ese día ya hubo auditoría, la auditoría las contó y quedaron
+  // como se contaron (igual que v355 con las contestadas): se cierran solas y ya no se le preguntan al coordinador.
+  const dAud = (D.audv||[]).map(a=>diaLocal(a.tomado||a.fecha)).sort().pop() || '';
+  if(dAud && hasta <= dAud) return {hecho:true, porAud:dAud, hasta, items:[]};
   const R = pzpCalcular(pzSxD(D), hasta); if(!R) return {hecho:false, hasta, items:[]};
   const a = pzSxFalta(R);
   const items = Object.keys(a).map(k=>{ const N = R.N[k], ls = pzSxInstsDe(R, k).slice(-4);

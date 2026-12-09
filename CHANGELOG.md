@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v365 — 9-dic-2026
+
+- Piezas sin explicar «de antes» que el coordinador nunca contestó: si después ya hubo auditoría, se cierran solas (la auditoría ya las contó y salen en su PDF). Ya no le salen al coordinador ni a Dirección en ¿Todo fluye? (Escobedo 75 hasta el 30-nov, auditoría 4-dic; Apodaca 17 hasta el 1-dic, auditoría 3-dic). No mueve nada.
+
 ## v364 — 9-dic-2026
 Pedido por Dirección (9-dic): «que les salga todos los días que tienen pendiente contestar si regresó el material de la garantía y qué regresó,
 y a mí que me salga ya regresó, de otro color». Lo de registrar lo que regresa ya existía (Garantías → ↩️ Regreso) pero no se pedía.
