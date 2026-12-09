@@ -199,7 +199,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Hoja de corte** (sección «v273»):
   - El coordinador copia la hoja del cortador.
   - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso. Desde v359, en Aprobaciones «🔍 ¿Qué salió de las hojas?» (`hcMermaVer`) enseña hojas cortadas, piezas con su receta, retazo,
-    lo que se tiró, lo instalado ese día que no está en la hoja y un veredicto (🔴 ≥ 1 hoja sin piezas · 🟠 > 10 % · ✅). Solo consulta. Desde v348 se calcula una a la vez por módulo y día (`_hcSyncCola`) y las copias repetidas se anulan solas (`hcMermaDobleLimpiar`).
+    lo que se tiró, lo instalado ese día que no está en la hoja (desde v362 con cuántas tenían ya cortadas: ✅ alcanzaban / ⚠️ faltan) y un veredicto (🔴 ≥ 1 hoja sin piezas · 🟠 > 10 % · ✅). Solo consulta. Desde v348 se calcula una a la vez por módulo y día (`_hcSyncCola`) y las copias repetidas se anulan solas (`hcMermaDobleLimpiar`).
   - **Piezas sin explicar** (v341, sección «v341 · Piezas sin explicar»): al guardar, `pzSxPreparar` busca lo que falta de nuevo ese día
     (`pzSxNuevas`: total de cada pieza, sin capturas «de más» ni «No se instaló», `pzSxD`) y pregunta ✂️ se cortaron (se anotan; deben
     caber, `pzSxLibre`) · ♻️ retazo (debe alcanzar el retazo anotado, `pzSxRet`) · ❓ no sé (`sinExplicar` en la hoja; deja la pieza en 0).
