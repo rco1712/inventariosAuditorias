@@ -208,7 +208,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     Con «no sé», la merma del corte de ese color no se aprueba sola.
     Desde v345 también pregunta lo «A la medida» que usó retazo sin anotar (renglón `ret|<color>`, `medA`) y existe «🔁 De otra pieza» (recorte `sx`). Las de antes (hasta `pzSxCorte`) se contestan una vez (`pzantes_<mod>`).
     Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
-    guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Desde v355 las de antes de una auditoría se cierran solas (`dec:'auditoria'`). Nada de esto mueve el inventario oficial.
+    guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Desde v355 las de antes de una auditoría se cierran solas (`dec:'auditoria'`). Desde v365 también las de antes que nunca se contestaron (`pzSxAntes` → `porAud`). Nada de esto mueve el inventario oficial.
   - Lo que sobró de las hojas para puertas (v346): ya no se pregunta al coordinador; sale del retazo anotado que no cabe en las demás
     hojas y lo demás se tiró (`puertasSobra.auto`). La tarjeta solo la ve Dirección.
   - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
