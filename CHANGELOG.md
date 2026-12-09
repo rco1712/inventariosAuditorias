@@ -4,6 +4,21 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v363 — 9-dic-2026
+Pedido por Dirección (9-dic): «¿hay manera de que yo pueda solucionarlo sin preguntarte?».
+- **«💡 Te recomiendo»** (sección «v363 · Te recomiendo»): en cada cosa que decide Dirección la app dice qué haría y por qué. Solo enseña; los botones no cambian.
+  - Mermas del corte en Aprobaciones (`recMerma`): ❌ si esas hojas ya están en la merma de otro día (la hoja de ese día dice más hojas de las que
+    cortó su cierre: Escobedo, MDF del lun 7); 🔁 si ya la había rechazado; y el veredicto de «¿Qué salió?» (`hcMermaVer(…, soloVer)`):
+    ✅ Aprobar · 🟠 pregunta por el pedazo / avisa del sobrante de puertas · ❌ no la apruebes.
+  - Piezas sin explicar (`recSx`): No cobrar si la instalación «No se instaló», si una auditoría de ese día o de antes ya las dio de baja, o si es
+    menos de 0.1 hoja; si no, a quién preguntarle (ante la duda no se cobra).
+  - Herrajes (`recHerr`): Enterado si el cierre siguiente ya cuadró o si uno más nuevo trae lo mismo (no dos ajustes); Meter ajuste si solo suma;
+    Enterado y que lo recuenten si falta (ante la duda no se descuenta).
+  - Correcciones de Dirección: «No se cortó» dice cuántas completas hay hoy y cuántas debe haber para cada botón; el cierre y la auditoría, qué hacer.
+- Una merma del corte que Dirección rechazó ya no regresa sola si el coordinador vuelve a guardar la hoja sin cambiarla (Saltillo, Blanco del lun 7).
+- El aviso «el cierre descontó de más» ya no sale cuando la hoja de corte pasó hojas de ese corte a otro día (Escobedo, MDF del mar 8).
+- «Hoy la app dice… · con ✅ quedarían…» se lee en modo oscuro.
+
 ## v362 — 8-dic-2026
 Dirección no entendía «🔧 Se instaló ese día y no está en la hoja» en «¿Qué salió de las hojas?» (parecía que faltaban piezas).
 - Ahora dice «📦 Ese día también usaron piezas que ya estaban cortadas» y, de cada pieza, cuántas tenían ya cortadas al empezar ese día
