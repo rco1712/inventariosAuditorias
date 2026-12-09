@@ -292,7 +292,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v360';
+const APP_VERSION = 'v361';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10286,7 +10286,7 @@ function tuDiaCoordHtml(){
     ${momento('🌙','EN LA TARDE')}
     ${paso(3, e3, 'Reporte de cierre', t3, jsRI)}
     ${paso(4, e4, 'Cierre del turno y hoja de corte', t4, js4)}
-    ${cierre ? `<button class="btn" style="width:100%;margin-top:6px;min-height:48px;background:#0e7490" onclick="repDiaSel=fechaHoyLocal();repAbrir('dia')">📄 PDF del cierre de hoy (para el grupo)</button>` : ''}
+    ${cierre ? (hcF.length ? `<button class="btn" style="width:100%;margin-top:6px;min-height:48px;background:#94a3b8" onclick="${js4}">🔒 PDF del cierre: primero la hoja de corte</button>` : `<button class="btn" style="width:100%;margin-top:6px;min-height:48px;background:#0e7490" onclick="repDiaSel=fechaHoyLocal();repAbrir('dia')">📄 PDF del cierre de hoy (para el grupo)</button>`) : ''}
     ${ayudaBotonHtml()}
   </div>`;
 }
@@ -18259,6 +18259,7 @@ const PDF_CAT_COLOR = {
 const PDF_SWATCH_RGB = {'Blanco':[247,247,244],'Cenizo':[185,178,166],'Beige':[227,211,181],'Durango':[155,107,67],'Gris':[141,145,150],'Lino':[216,207,192],'Bco Mármol':[236,236,236],'Neg Mármol':[45,45,45],'Monarca':[110,74,47],'Negro':[29,29,31],'Nogal':[90,59,38],'Polar':[232,236,239],'Rioja':[138,75,50],'Roble':[179,132,82],'Roble Santana':[166,120,74],'Choco':[74,46,34]};
 function pdfTinte(rgb, t){ return rgb.map(v=>Math.round(v+(255-v)*t)); }
 async function generarReporteDiarioPDF(modo, fechaDia){
+  if(await hcPdfBloqueo(modulo(), fechaDia || fechaHoyLocal())) return; // v361: sin hoja de corte no hay PDF del cierre
   modo = modo || 'completo';
   const soloSinCortar = modo==='sincortar';
   const soloMovs = modo==='movs'; // solo la hoja de entradas y salidas del día (v178)
@@ -19702,18 +19703,30 @@ async function hcDesbloquear(){
   try{ localStorage.setItem(hcDesbKey(modulo()), '1'); }catch(e){}
   const ov = document.getElementById('v360-dia'); // v360: también se pide antes de la hoja del día
   if(ov){ ov.remove(); toast('🔓 Desbloqueado por hoy.'); return hojaDiaAbrir(); }
+  const op = document.getElementById('v361-pdf'); // v361: y antes del PDF del cierre
+  if(op){ op.remove(); toast('🔓 Desbloqueado por hoy. Vuelve a tocar «Descargar PDF».'); return; }
   toast('🔓 Cierre desbloqueado por hoy.'); renderCierre();
 }
-function hcBloqueoHtml(fs, manana){ // v360: también antes de la hoja del día (manana), y dice qué color falta si la hoja está incompleta
-  const det = hcFaltaDet(fs[0]);
-  return `<div class="card" style="background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;border:0"><div style="font-size:12px;font-weight:800;opacity:.9">${manana?'ANTES DE TU HOJA DEL DÍA':'ANTES DE TU CIERRE'}</div>
+function hcBloqueoHtml(fs, manana){ // v360: también antes de la hoja del día (manana), y dice qué color falta si la hoja está incompleta · v361: manana='pdf' antes del PDF del cierre
+  const det = hcFaltaDet(fs[0]), pdf = manana==='pdf', ov = pdf ? 'v361-pdf' : 'v360-dia';
+  return `<div class="card" style="background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;border:0"><div style="font-size:12px;font-weight:800;opacity:.9">${pdf?'ANTES DEL PDF DEL CIERRE':manana?'ANTES DE TU HOJA DEL DÍA':'ANTES DE TU CIERRE'}</div>
     <div style="font-size:19px;font-weight:900;margin-top:3px">✂️ Falta la hoja de corte del ${fs.map(pzpFmtDia).join(', ')}</div>
     ${det?`<div style="font-size:14.5px;margin-top:6px;font-weight:800">Le falta: ${det}</div>`:''}
-    <div style="font-size:14px;margin-top:6px;opacity:.95">Captúrala primero (cópiala del papel del cortador). Después ya puedes ${manana?'empezar tu día':'hacer el cierre de hoy'}.</div>
-    <button onclick="${manana?"const o=document.getElementById('v360-dia');if(o)o.remove();":''}hcFecha='${fs[0]}';hcCap=null;pzpD=null;irA('hcorte')" style="all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;background:#fff;color:#b91c1c;border-radius:12px;padding:13px;text-align:center;font-weight:900;margin-top:12px">Capturar la del ${pzpFmtDia(fs[0])} →</button>
+    <div style="font-size:14px;margin-top:6px;opacity:.95">Captúrala primero (cópiala del papel del cortador). Después ya puedes ${pdf?'sacar el PDF del cierre':manana?'empezar tu día':'hacer el cierre de hoy'}.</div>
+    <button onclick="${manana?`const o=document.getElementById('${ov}');if(o)o.remove();`:''}hcFecha='${fs[0]}';hcCap=null;pzpD=null;irA('hcorte')" style="all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;background:#fff;color:#b91c1c;border-radius:12px;padding:13px;text-align:center;font-weight:900;margin-top:12px">Capturar la del ${pzpFmtDia(fs[0])} →</button>
     <button onclick="hcDesbloquear()" style="all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;border:1px solid rgba(255,255,255,.7);color:#fff;border-radius:12px;padding:10px;text-align:center;font-weight:700;margin-top:8px;font-size:13.5px">🔓 El cortador no entregó la hoja (Dirección desbloquea)</button></div>`;
 }
 function hcActivo(mod){ const c = hcCfgDe(mod||modulo()); return !!(c && c.activo && c.hojaCoord); }
+// v361 (pedido por Dirección, 8-dic: «que no deje descargar el PDF de cierre de turno si no han metido su hoja de corte»): el coordinador
+// no saca el PDF del cierre de un día mientras falte (o esté incompleta) la hoja de corte de ese día o de uno anterior. Lee las hojas
+// de la base en ese momento (no de lo guardado hace un minuto). Dirección sí lo saca; su PIN («el cortador no entregó la hoja») desbloquea.
+async function hcPdfBloqueo(mod, d){
+  if(!esCoordinador() || !hcActivo(mod)) return false;
+  try{ if(localStorage.getItem(hcDesbKey(mod))==='1') return false; }catch(e){}
+  try{ const sn = await db.collection('piezasPrueba').where('modulo','==',mod).get(); const hs = sn.docs.map(x=>x.data()).filter(x=>x.tipo==='dia' && x.hojaCoord), docs = {};
+    hs.forEach(x=>{ docs[x.fecha] = x; }); _hcDias[mod] = {t:Date.now(), fechas:new Set(hs.map(x=>x.fecha)), docs}; }catch(e){}
+  const fs = hcFaltantes(mod).filter(x=>x <= d); if(!fs.length) return false;
+  v360Ov('v361-pdf', hcBloqueoHtml(fs, 'pdf')); return true; }
 const hcBorrKey = (mod, f) => 'hcBorr_'+mod+'_'+f;
 function hcBorrGuardar(){ try{ if(hcCap) localStorage.setItem(hcBorrKey(modulo(), hcCap.fecha), JSON.stringify({ts:new Date().toISOString(), cap:hcCap})); }catch(e){} }
 function hcBorrBorrar(f){ try{ localStorage.removeItem(hcBorrKey(modulo(), f)); }catch(e){} }

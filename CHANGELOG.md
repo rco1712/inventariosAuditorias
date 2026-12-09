@@ -4,6 +4,16 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v361 — 8-dic-2026
+Pedido por Dirección (8-dic): «ya saben que se puede sacar el PDF de cierre de turno sin meter la hoja de corte; quiero un bloqueo que no
+deje descargar el PDF de cierre de turno si no han metido su hoja de corte».
+- El coordinador ya no saca el PDF del cierre (`generarReporteDiarioPDF`, todas las formas de sacarlo) mientras falte o esté incompleta la
+  hoja de corte de ese día o de uno anterior (`hcPdfBloqueo`, lee las hojas de la base en ese momento). Sale el aviso rojo «Antes del PDF del
+  cierre» con lo que le falta y «Capturar la del …». Dirección sí lo saca; su PIN («el cortador no entregó la hoja») desbloquea.
+- En «Tu día», con el cierre hecho y la hoja de corte pendiente, el botón dice «🔒 PDF del cierre: primero la hoja de corte» y lleva a capturarla.
+- Visto en el respaldo del 8-dic, 10:07 pm: Escobedo guardó la hoja del lun 7 sin Roble Santana (2 hojas) y con MDF 3 mm (3 hojas, 42 fondos de
+  cajón) que el cierre del lunes no cortó; la del mar 8 dice 6 hojas y 84 fondos y el cierre del martes cortó 6: parece el mismo MDF dos veces.
+
 ## v360 — 8-dic-2026
 Pedido por Dirección (8-dic): «tengo que poder solucionar todo lo que pasa diario», «ocupo que anoten la hoja de corte diario» y «hay que
 checar las mermas: aún no me sale que se cortó para saber si está bien la merma».

@@ -190,7 +190,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     un color con piezas que el cierre no cortó dice cuántas hojas y se anota ese corte (`motivo:'corteDeHoja'`, `hcColAplicar`); si un cierre posterior
     ya contó esas hojas, se pasan de ese corte (nunca se descuentan dos veces); o «🗑️ las anoté en otro día» (`hcColQuitar`). Desde `V360_DESDE` (lun 7-dic)
     una hoja incompleta cuenta como hoja que falta (`hcFaltantes`, `hcFaltaDet`): bloquea la hoja del día siguiente (`v360AntesHojaDia`) y el cierre.
-    La pantalla de la hoja de corte se puede abrir antes de firmar la hoja del día. Dirección ve ahí «🔍 ¿Qué salió de las hojas?» por color (`hcRevisarHtml`).
+    La pantalla de la hoja de corte se puede abrir antes de firmar la hoja del día. Desde v361 el coordinador tampoco saca el PDF del cierre sin su hoja de corte (`hcPdfBloqueo`). Dirección ve ahí «🔍 ¿Qué salió de las hojas?» por color (`hcRevisarHtml`).
   - Las correcciones de Dirección (cierre de más, «No se cortó», auditoría tardía) nunca cambian el total de hojas por sí solas, salvo regresar lo
     que el cierre descontó de más (renglón por renglón, con palomita; las hojas vienen sin palomita: primero se cuentan); la de la auditoría deja las piezas como se contaron y el cuadre del cortado
     compensa lo mismo (sin piezas a la medida ni lo cobrado).
