@@ -4,6 +4,50 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v360 — 8-dic-2026
+Pedido por Dirección (8-dic): «tengo que poder solucionar todo lo que pasa diario», «ocupo que anoten la hoja de corte diario» y «hay que
+checar las mermas: aún no me sale que se cortó para saber si está bien la merma».
+Visto en los respaldos del 8-dic: el cierre de Saltillo del lun 7 se hizo en un celular que no tenía el cierre del sábado y volvió a
+descontar 661 pijas 2, 100 pijas 1, 127 PVC ébano, 42 PVC nogal, 2 taquetes y 2 emplayes. En MDF 3 mm Dirección contó 53 completas: hubo
+dos cortes de 10 (el del sábado, 40 fondos, anotado; y otro después de la auditoría del lunes que nadie anotó). La hoja del sábado llegó a la
+auditoría un minuto tarde: los 40 fondos quedaron dos veces en piezas. Al guardar la hoja del sábado (el lunes) su merma de MDF no se creó,
+porque ese celular todavía no tenía el corte del sábado.
+- **Antes del cierre y de la hoja del día, la app revisa que el celular tenga lo último** (`revisarAlDia` en `db.js`: sube lo pendiente,
+  baja lo nuevo y le pregunta a la nube por los cierres, movimientos y hojas más recientes del módulo). Sin internet avisa; el cierre
+  guarda cómo salió la revisión (`revision`).
+- **«¿Hiciste el cierre del sáb 5?»** (`cierreSinLlegar`): si un día con trabajo no tiene cierre en ESE celular, el coordinador contesta.
+  «Sí» = no sigue (ni el cierre ni la hoja del día) hasta que llegue: abre el otro celular con internet y «🔄 Revisar otra vez»;
+  Dirección puede desbloquear con PIN. «No» = sigue normal.
+- **Hoja de corte completa** (`hcColRevisar`): al guardarla, cada color que cortó el cierre lleva lo que salió; si no se cortó,
+  «🚫 No se cortó» (lo decide Dirección). Un color con piezas que el cierre no cortó pregunta cuántas hojas se cortaron y anota ese corte
+  (`motivo:'corteDeHoja'`); **si un cierre de después ya contó esas hojas, se pasan de ese corte a este día** (Escobedo: el lun 7 no contó
+  MDF y el mar 8 cortó 6) y no se descuentan dos veces. También «🗑️ Me equivoqué: las anoté en otro día».
+  Desde `V360_DESDE` (lun 7-dic) una hoja incompleta cuenta como hoja que falta: dice qué color le falta y no deja empezar la hoja del día
+  siguiente (ni el cierre, como antes) hasta capturarla; Dirección desbloquea con PIN. Con esto sale la de Saltillo del lun 7 (MDF, 10 hojas)
+  y la de Escobedo del lun 7 (Roble Santana, 2 hojas).
+- **¿Todo fluye?**: la hoja de corte de un día anterior ya sale ⚠️ (antes esperaba un día más); la de hoy, ⏳ hasta las 7 pm.
+- **Dirección corrige con un botón en «✅ Por decidir»** (`dirCorrCargar`, `dirCorrAbrir`):
+  - 🔧 **Cierre que descontó de más** (`cierreViejoCalc`): lo que el celular creía que había contra lo que dicen hoy los movimientos de
+    antes del cierre (solo lo que se descontó por creer que había MÁS). Dice la causa («no tenía el cierre del sáb 5»). **Cada renglón con
+    su palomita** y lo que dice hoy la app contra lo que quedaría: lo que tiene ✅ queda como lo contó el coordinador ese día; lo que no, se queda
+    como está y ya no sale. **Las hojas vienen sin palomita** («cuéntalas: ponle ✅ solo si en el taller hay 63»): ante la duda no se mueven
+    (el MDF de Saltillo: Dirección contó 53, las otras 10 hojas sí se cortaron después de la auditoría).
+  - ✂️ **«No se cortó»** que dijo el coordinador: «🗑️ Quitar ese corte» o «✂️ Sí se cortaron» (le vuelve a salir que anote qué salió).
+  - 🔍 **Auditoría con datos que llegaron tarde** (`audTardeCalc`): si la hoja de corte de un día ANTERIOR llegó después de tomar lo que
+    debía haber, se vuelve a sacar con ella; «✅ Corregir» deja las piezas como se contaron y el cuadre del cortado compensa lo mismo:
+    **en hojas no cambia nada**. Lo cobrado (deuda) no se toca solo; las piezas a la medida (puertas, fijos, marcos) tampoco, porque salen
+    de lo apartado y su cuenta todavía no es firme.
+- **Hoja de corte de Dirección: «🔍 ¿Qué salió de las hojas?» de cada color que cortó el cierre** (`hcRevisarHtml`), aunque no haya merma
+  que aprobar; en rojo si no dice qué salió. Si la merma no llegó a Aprobaciones, el «¿Qué salió?» enseña la que sale de la hoja.
+- Auditoría: al guardar, si cambió lo que debe haber de piezas desde que empezaste, pide «🔄 Actualizar» (`audVRevisarTarde`); al decidir
+  o aplicar una ya guardada, si llegó la hoja de un día anterior, primero corrige sus diferencias (`audTardeAntes`).
+- Probado con el respaldo del 8-dic, 8:52 pm: corregido el cierre del lun 7 sin el MDF, Saltillo queda con 53 completas de MDF 3 mm (las que
+  contó Dirección), Pijas 2 en 0, Pijas 1 en 1,500, PVC ébano en 362, PVC nogal en 135, taquetes 67 y emplaye 4 (lo contado el lunes);
+  corregida la auditoría, los fondos de cajonera de 78 a 38 y sale lo que estaba tapado: ≈ 9.9 hojas de MDF cortadas sin piezas (el corte
+  que no se anotó). El total de hojas no cambia.
+- Decidido por Dirección (8-dic, Saltillo): el cierre del lun 7 se deja como está («No es error») y solo se corrige la auditoría (fondos de
+  cajonera 78 → 38, las 53 hojas de MDF 3 mm igual). Lo que salió de las otras 10 hojas de MDF se lo pide la app a Alexis en la hoja de corte del lun 7.
+
 ## v359 — 8-dic-2026
 - **«🔍 ¿Qué salió de las hojas?» en cada merma del corte** (pedido por Dirección: «quiero poder verificar si están tirando de más»).
   En ✅ Aprobaciones, cada merma de la hoja del cortador trae un botón que enseña (`hcMermaVer`, solo consulta, no mueve nada):

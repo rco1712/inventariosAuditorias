@@ -61,7 +61,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `index.html` | Estructura, CSS, carga de librerías (CDN), registro del service worker, banner «Hay una versión nueva» y recarga sola si no hay captura en curso (`hayCapturaEnCurso`). |
 | `bootstrap.js` | Arranque: importa los módulos y llama a `app.js`. |
 | `app.js` | **Toda la app** (~20 mil líneas, un solo archivo a propósito). Ver el mapa en §6. |
-| `db.js` | Datos **locales primero**: Dexie/IndexedDB, sincronizado con Supabase (tabla `docs`). API tipo Firestore: `db.collection(c).doc(id).set/update/get`, `.where().get()`. Los pendientes se suben solos cuando hay señal. Desde v357 se sube **solo lo que cambió ese celular** (`_campos`) encima de lo que hay en la nube, y un borrado de otro aparato se respeta: un celular atrasado ya no borra lo que otro hizo (p. ej. la verificación). |
+| `db.js` | Datos **locales primero**: Dexie/IndexedDB, sincronizado con Supabase (tabla `docs`). API tipo Firestore: `db.collection(c).doc(id).set/update/get`, `.where().get()`. Los pendientes se suben solos cuando hay señal. Desde v357 se sube **solo lo que cambió ese celular** (`_campos`) encima de lo que hay en la nube, y un borrado de otro aparato se respeta: un celular atrasado ya no borra lo que otro hizo (p. ej. la verificación). Desde v360, `revisarAlDia(modulo)`: sube, baja y compara con la nube los últimos cierres, movimientos y hojas del módulo (se usa antes del cierre y de la hoja del día). |
 | `auth.js` | Sesión y perfil. Desde v332, la sesión espera máximo 4 s y el perfil sale del celular (se actualiza por detrás). |
 | `supabase.js` | Cliente de Supabase (solo la llave pública). |
 | `sw.js` | Service worker. Guarda la app para abrir sin internet. Desde v332, internet con **3 s máximo** y si no, la copia guardada; las librerías del CDN, de la caché primero. |
@@ -112,7 +112,11 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Si agregas un aviso nuevo para Dirección: si ella lo decide, a `D`; si es de un módulo, una línea en `chk`; si es general, a `A`.
   En `chk`, lo que todavía está a tiempo sale ⏳ (`espera`, no pinta el semáforo) y pasa a ⚠️ a su hora (`DIR_HORA`, sacada de los
   respaldos): hoja del día 12 pm, reporte de salida 12 pm (todo módulo con sistema nuevo, decidido 2-dic, y los que lo usaron en 7 días), cierre 6 pm
-  (desde las 4 pm sale ⏳). La hoja de corte de hoy y la del día anterior son ⏳ (la pasan el mismo día o al siguiente); más vieja, ⚠️.
+  (desde las 4 pm sale ⏳). Desde v360 («ocupo que anoten la hoja de corte diario»), la hoja de corte de hoy es ⏳ hasta las 7 pm y la de un día
+  anterior ya es ⚠️ (también si está incompleta).
+  Desde v360, en `D` (Por decidir) también sale lo que se corrige con un botón (`_dirCorr`, `dirCorrCargar`, `dirCorrAbrir`): 🔧 cierre que descontó
+  de más por datos viejos (`cierreViejoCalc`), ✂️ «No se cortó» del coordinador y 🔍 auditoría con la hoja de corte de un día anterior que llegó tarde
+  (`audTardeCalc`). Si agregas otro error que se pueda corregir solo, que salga ahí con su explicación y su botón.
   Domingo no se revisa nada del día. Los celulares de cada módulo cuentan solo coordinadores; los demás aparatos van a `A`.
   Desde v344 la hoja del día firmada **con objeción** cuenta como firmada; si sus diferencias siguen sin decidir sale ⚠️ «firmada con objeción».
 - **Inicio del coordinador** (v341, solo coordinadores de módulos con sistema nuevo, `coordNuevoUI()`; los demás ven la app como antes):
@@ -167,7 +171,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = deuda, sobrante = se suma, recontar = nada). Desde v352,
       «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): los faltantes se dan de baja sin deuda.
   - Desde v353, antes de aplicar se puede corregir lo contado de un renglón: «✏️ Me equivoqué al contar» (`hdCorregirConteo`).
-  - Lo que debe haber se toma al empezar; **🔄 Actualizar** lo recalcula sin borrar lo contado.
+  - Lo que debe haber se toma al empezar; **🔄 Actualizar** lo recalcula sin borrar lo contado. Desde v360, al guardar revisa si cambió (`audVRevisarTarde`)
+    y al decidir o aplicar una guardada corrige primero lo que trajo una hoja de corte de un día anterior que llegó tarde (`audTardeAntes`).
   - El borrador se guarda en el celular 3 días (`audV_<mod>`).
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
     Si falta una media de juegos completos, al aplicar se separan esos juegos (`rompe`).
@@ -177,6 +182,20 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Desde v345 la auditoría es el punto de partida de piezas y cortado:** se miden los retazos por color (`retMed`, también lo
     apartado para puertas); al guardar, el inventario de piezas queda como se contó (`audVAjustePz`) y el renglón de cuadre por color
     (`audVCuadre`, motivo `audCortado`, excluido del inventario de piezas) deja el cortado oficial igual. El cuadre no es deuda automática.
+- **Cierre y hoja de corte al día** (v360, sección «v360 · Cierre y hoja de corte al día»):
+  - Antes del cierre y de la hoja del día, `alDiaRevisar` (usa `revisarAlDia` de `db.js`) y `cierreSinLlegar`: si un día con trabajo no tiene cierre
+    en ESE celular, pregunta «¿Hiciste el cierre del sáb 5?»; si sí, no sigue hasta que llegue (Dirección desbloquea con PIN). Origen: Saltillo, lun 7
+    (el cierre del sábado estaba en otro aparato y el del lunes descontó dos veces 10 hojas de MDF 3 mm, 661 pijas 2…).
+  - Al guardar la hoja de corte (`hcColRevisar`): cada color que cortó el cierre lleva lo que salió o «🚫 No se cortó» (`noCorte`, decide Dirección);
+    un color con piezas que el cierre no cortó dice cuántas hojas y se anota ese corte (`motivo:'corteDeHoja'`, `hcColAplicar`); si un cierre posterior
+    ya contó esas hojas, se pasan de ese corte (nunca se descuentan dos veces); o «🗑️ las anoté en otro día» (`hcColQuitar`). Desde `V360_DESDE` (lun 7-dic)
+    una hoja incompleta cuenta como hoja que falta (`hcFaltantes`, `hcFaltaDet`): bloquea la hoja del día siguiente (`v360AntesHojaDia`) y el cierre.
+    La pantalla de la hoja de corte se puede abrir antes de firmar la hoja del día. Dirección ve ahí «🔍 ¿Qué salió de las hojas?» por color (`hcRevisarHtml`).
+  - Las correcciones de Dirección (cierre de más, «No se cortó», auditoría tardía) nunca cambian el total de hojas por sí solas, salvo regresar lo
+    que el cierre descontó de más (renglón por renglón, con palomita; las hojas vienen sin palomita: primero se cuentan); la de la auditoría deja las piezas como se contaron y el cuadre del cortado
+    compensa lo mismo (sin piezas a la medida ni lo cobrado).
+  - Una merma del corte que se calcula en un celular sin el corte de ese día no se crea (Saltillo, MDF del sáb 5). No se vuelve a crear después de una
+    auditoría: la auditoría ya la contó.
 - **Hoja de corte** (sección «v273»):
   - El coordinador copia la hoja del cortador.
   - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso. Desde v359, en Aprobaciones «🔍 ¿Qué salió de las hojas?» (`hcMermaVer`) enseña hojas cortadas, piezas con su receta, retazo,
@@ -246,6 +265,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `v273: Hoja de corte` | Hoja de corte (`hc*`) |
 | `v341 · Etapa 3b: Inicio del coordinador` | Inicio, menús, 📜 Historial y ☰ Más del coordinador (`coordNuevoUI`) |
 | `v341 · Etapa 5: «❓ ¿Cómo hago…?»` | Ayuda (`AYUDA_DIR`, `AYUDA_COORD`, `AYUDA_PALABRAS`) |
+| `v360 · Cierre y hoja de corte al día` | Celular al día, «¿Hiciste el cierre…?», hoja de corte completa y las correcciones de Dirección (`dirCorr*`, `audTarde*`) |
 
 ## 7. Cómo probar (Playwright, fuera del repo)
 

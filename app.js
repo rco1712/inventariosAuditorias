@@ -292,7 +292,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v359';
+const APP_VERSION = 'v360';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -758,7 +758,8 @@ async function editInicial(itemId){
 
 function setView(v){
   // v310 (detectado con el usuario): la barra de abajo se saltaba el bloqueo del acta; ahora también bloquea.
-  if(!['home','actas','cargando','elegirmod'].includes(v) && typeof actaBloquea==='function' && actaBloquea()){ alert((_actaEnt.doc?'📜 Primero firma el Acta de entrega en tu Inicio.':'📋 Primero firma tu Hoja del día en tu Inicio.')+'\n\nHasta firmarla no se puede capturar nada.'); v = 'home'; }
+  // v360: la hoja de corte de ayer se puede capturar antes de la hoja del día (la hoja del día la pide primero)
+  if(!['home','actas','cargando','elegirmod','hcorte'].includes(v) && typeof actaBloquea==='function' && actaBloquea()){ alert((_actaEnt.doc?'📜 Primero firma el Acta de entrega en tu Inicio.':'📋 Primero firma tu Hoja del día en tu Inicio.')+'\n\nHasta firmarla no se puede capturar nada.'); v = 'home'; }
   if(esSoloReportes() && !(v==='repver' && repSec==='rinstDir')){ repSec = 'rinstDir'; if(!repRiDia) repRiDia = fechaHoyLocal(); v = 'repver'; }
   if(enDirModo() && VISTAS_MODULO.includes(v)) return renderElegirModulo(v); // Dirección: primero ¿de qué módulo?
   // v323: para Dirección, la pestaña 📋 Auditoría abre la auditoría nueva (verificar) en los módulos del sistema nuevo.
@@ -1080,7 +1081,7 @@ function esCoordinador(){ return miPerfil && miPerfil.rol==='coordinador'; }
 // Abre una pantalla con opciones ya elegidas (p. ej. Entradas/Salidas en "Corte" de Melamina).
 function irA(v, opts){
   opts = opts||{};
-  if(v!=='home' && typeof actaBloquea==='function' && actaBloquea()){ alert((_actaEnt.doc?'📜 Primero firma el Acta de entrega en tu Inicio.':'📋 Primero firma tu Hoja del día en tu Inicio.')+'\n\nHasta firmarla no se puede capturar nada.'); v = 'home'; }
+  if(v!=='home' && v!=='hcorte' && typeof actaBloquea==='function' && actaBloquea()){ alert((_actaEnt.doc?'📜 Primero firma el Acta de entrega en tu Inicio.':'📋 Primero firma tu Hoja del día en tu Inicio.')+'\n\nHasta firmarla no se puede capturar nada.'); v = 'home'; }
   if(v==='mov'){ if(opts.tipo && opts.tipo!==movTipo){ movVals={}; movBuscar=''; } if(opts.tipo) movTipo=opts.tipo; if(opts.cat) movCat=opts.cat; else if(opts.tipo==='corte' && !esHoja(CATALOGO.find(i=>i.cat===movCat))) movCat='Melamina'; }
   if(v==='hist' && opts.tab) histTab=opts.tab;
   setView(v);
@@ -9877,6 +9878,8 @@ function hojaDiaToca(){
   return !(H.doc && H.doc.firma);
 }
 async function hojaDiaGenerar(){
+  // v360: la hoja del día se saca con lo último de la nube (el lun 7 salió con 73 hojas de MDF porque faltaba el cierre del sábado).
+  try{ toast('🔄 Revisando que tu celular tenga lo último…'); await alDiaRevisar(modulo()); await alDiaMovs(modulo()); }catch(e){}
   const mod = modulo(), hoy = fechaHoyLocal(), H = _hojaDia;
   const desde = H.previa ? H.previa.firma.en : H.acta.firma.en;
   const desdeConteo = !H.previa;
@@ -9945,6 +9948,8 @@ function hojaDiaHtml(){
     <button class="btn" style="width:100%;min-height:54px;margin-top:10px;background:linear-gradient(135deg,#3E5CDE,#2b44b8)" onclick="hojaDiaAbrir()">📋 ${_hojaDia.doc?'Seguir con':'Hacer'} mi Hoja del día</button></div>`;
 }
 async function hojaDiaAbrir(){
+  // v360: antes de empezar el día, el cierre de los días anteriores en este celular y su hoja de corte completa.
+  if(!_hojaDia.doc && v360AntesHojaDia()) return;
   try{ const d = _hojaDia.doc || await hojaDiaGenerar(); hojaDiaV = {d, no:{}, tengo:{}, mot:{}, firma:false, abiertos:{}, open:null, ciego:{}, verQ:{}}; hojaDiaPintar(); }catch(e){ alert('Error: '+e.message); }
 }
 function hojaDiaNo(k){ const V = hojaDiaV; if(V.no[k]){ delete V.no[k]; delete V.tengo[k]; delete V.mot[k]; } else V.no[k] = true; hojaDiaPintar(); }
@@ -10050,6 +10055,7 @@ async function hdCorregirConteo(hid, k){
 }
 async function hdAplicarAud(hid, sinCobro){ // v352: sinCobro = los faltantes se aceptan (baja sin deuda)
   if(_hdAplicando) return toast('⏳ Ya se está aplicando, espera…');
+  if(await audTardeAntes(hid)) return; // v360: si llegó algo después de contar, primero se actualizan las diferencias
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const ys = (h.difs||[]).filter(d=>!(h.resol||{})[d.k]); if(!ys.length) return;
   const F = ys.filter(d=>!d.sep && d.dif<0 && !d.cuadre), S = ys.filter(d=>!d.sep && (d.dif>0 || (d.cuadre && d.dif<0))), P = ys.filter(d=>d.sep || Math.abs(d.dif||0)<0.0005);
   if(!confirm(`⚡ Aplicar toda la auditoría de ${h.modulo}\n\n${sinCobro?'✅ '+F.length+' faltante(s): se dan de baja SIN deuda':'💰 '+F.length+' faltante(s): se dan de baja y quedan como DEUDA del coordinador'}\n✅ ${S.length} sobrante(s) o cuadre del cortado: se suman o ajustan, sin deuda${P.length?'\n🔁 '+P.length+' de material separado: quedan para recontar':''}\n\n¿Aplicar?`)) return;
@@ -10063,6 +10069,7 @@ async function hdAplicarAud(hid, sinCobro){ // v352: sinCobro = los faltantes se
   toast('✅ Auditoría aplicada · '+n+' renglón(es)'); renderHome();
 }
 async function hdResolver(hid, k, acc, silencio){
+  if(!silencio && await audTardeAntes(hid)) return; // v360
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const d = (h.difs||[]).find(x=>x.k===k); if(!d) return;
   const it = CATALOGO.find(i=>i.id===d.itemId)||{}, quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
   const TXT = {ok:d.sep?'Aceptar: no se mueve nada':(d.cuadre?(d.dif>0?'Aceptar: el cortado sube a lo contado (sin deuda)':'Aceptar: el cortado baja a lo contado (sin deuda)'):(d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja como merma (sin deuda)')), deuda:'Deuda: se da de baja y queda como deuda del coordinador', recontar:'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'};
@@ -10251,7 +10258,10 @@ function tuDiaCoordHtml(){
   let e1, t1, js1 = '';
   if(!hdOk){ e1 = 'next'; t1 = 'Revisando…'; }
   else if(!H.acta){ e1 = 'next'; t1 = 'Empieza después de tu conteo con Dirección'; }
-  else if(hojaDiaToca()){ e1 = 'now'; t1 = 'Revisa tu inventario y fírmala'; js1 = 'hojaDiaAbrir()'; }
+  else if(hojaDiaToca()){ // v360: antes de la hoja del día, el cierre de los días anteriores y su hoja de corte completa
+    const csl = !H.doc ? cierreSinLlegar() : [], hcb = !H.doc && !csl.length ? hcBloqueaCierre() : [];
+    e1 = (csl.length || hcb.length) ? 'late' : 'now'; js1 = 'hojaDiaAbrir()';
+    t1 = csl.length ? '❓ Antes: ¿hiciste el cierre del '+pzpFmtDia(csl[0])+'?' : hcb.length ? '✂️ Antes: copia la hoja de corte del '+pzpFmtDia(hcb[0]) : 'Revisa tu inventario y fírmala'; }
   else { e1 = 'ok'; t1 = hoyActa ? 'Hoy firmaste el Acta de entrega ✓' : (firma && firma.en ? 'Firmada '+hora(firma.en)+' ✓' : 'Firmada ✓'); }
   const sal = ri && ri.enviadoSalida;
   const e2 = !riOk ? 'next' : sal ? 'ok' : (h >= RI_HORA_SALIDA ? 'late' : (e1==='now' ? 'next' : 'now'));
@@ -10385,7 +10395,7 @@ const AYUDA_DIR = [
   ['❌','No se instaló o se instaló otra cosa', ['No se hizo: en 🔍 Verificar toca «❌ No se instaló». El coordinador decide a dónde va el material y firma el Acta de regreso.','Otro modelo o faltó algo: toca «❓ No coincide». El coordinador captura lo que de verdad se instaló y te vuelve a salir.','La merma del acta te llega a ✅ Por decidir.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
   ['✅','Aprobar o rechazar lo pendiente', ['🏠 Hoy → 🧭 Tu día → 2 ✅ Por decidir.','Ahí está, en una sola lista, todo lo que solo tú decides.','Toca el botón de cada renglón.'], "_dirPasoAbierto[2]=true;setView('home');window.scrollTo(0,0)"],
   ['🧩','Piezas sin explicar', ['En ✅ Por decidir toca «🧩 Piezas sin explicar».','Lee lo que contestó el coordinador de cada pieza.','💰 Cobrar = deuda del coordinador (no vuelve a descontar material) · No cobrar = queda anotado.'], 'pzSxDirAbrir()'],
-  ['✏️','Corregir un número mal capturado', ['🏠 Hoy → 4 ✏️ Hacer un movimiento.','Elige el módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
+  ['✏️','Corregir un número mal capturado', ['Si la app ya lo encontró, sale en 2 ✅ Por decidir con su botón «Corregir» (un cierre que descontó de más, «no se cortó» o una auditoría con datos que llegaron tarde).','Si no: 🏠 Hoy → 4 ✏️ Hacer un movimiento → módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
   ['✂️','Corregir la hoja de corte', ['4 ✏️ Hacer un movimiento → módulo → «✂️ Hoja de corte».','Cambia la fecha al día que quieres corregir.','Una pieza anotada con otro nombre: «🔁 Corregir pieza mal anotada», abajo en esa pantalla.'], 'dirMovAbrir()'],
   ['📋','Hacer la auditoría y sacar su PDF', ['Pestaña 📋 Auditoría → escoge el módulo → «▶ Empezar». El 📌 Paso 0 no es para la auditoría: va solo con el conteo inicial («🧮 Arrancar desde cero»).','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','En cada color mide los ♻️ retazos (ancho × alto × cuántos), también lo apartado para puertas. Al aplicar, el renglón «Cortado: cuadre» deja el cortado igual a lo contado (no es deuda).','Luego, en 📋 Auditoría → «💰 Diferencias por decidir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'audDirAbrir()'],
   ['📱','Un celular no tiene la versión nueva', ['En 3 🚦 ¿Todo fluye? sale qué celular está atrasado.','Pídele al coordinador que cierre la app por completo y la vuelva a abrir.','Si le sale «Hay una versión nueva», que toque «Actualizar».'], "_dirPasoAbierto[3]=true;setView('home');window.scrollTo(0,0)"],
@@ -10398,13 +10408,14 @@ const AYUDA_COORD = [
   ['🔄','Mandar o recibir de otro módulo', ['Mandar: 📤 Salió material → «Mandar a otro módulo».','Recibir: 📥 Entró material → «Me mandaron de otro módulo» y confirma lo que llegó.','Si ya lo contaste en tu cierre, elige «YA las conté en mi cierre».'], "irA('trasp')"],
   ['⚠️','Se dañó material (merma)', ['📤 Salió material → «Merma».','Di qué se dañó: hojas completas, piezas cortadas o un mueble armado.','Dirección la aprueba.'], "irA('mov',{tipo:'merma'})"],
   ['➕','Garantía o piezas encontradas', ['Toca ➕ Otro movimiento.','Elige lo que pasó: garantía, piezas encontradas, tubos ahorrados, merma de mueble armado o herramienta.'], "coordMenu('otro')"],
-  ['🌙','Cierre del turno y hoja de corte', ['En la tarde: Inicio → 4 Cierre del turno.','Cuenta las hojas completas y los herrajes que te pide; la app calcula lo que se cortó.','Sigue con la hoja del cortador: cópiala tal cual, todo seguido.'], "irA('cierre')"],
+  ['🌙','Cierre del turno y hoja de corte', ['En la tarde: Inicio → 4 Cierre del turno. Si te pregunta «¿Hiciste el cierre del sáb 5?», contesta la verdad: si lo hiciste en otro celular, ábrelo con internet.','Cuenta las hojas completas y los herrajes que te pide; la app calcula lo que se cortó.','Sigue con la hoja del cortador ese mismo día: cada color que se cortó lleva lo que salió (si no se cortó, «🚫 No se cortó»). Si falta, al otro día no puedes empezar.'], "irA('cierre')"],
   ['🧩','Me salen piezas sin explicar', ['Son piezas que se instalaron y no están en tu hoja de corte.','Contesta de dónde salieron: ✂️ se cortaron · ♻️ de un retazo · ❓ no sé.','Si no se aclaran, salen como faltante en tu auditoría.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
   ['❌','Dirección dice que una instalación no se hizo', ['Te sale en ⚠️ Te toca, en tu Inicio.','Elige a dónde va cada pieza: 📦 regresa al inventario (a tus piezas o a retazos con su medida) o 🗑️ merma, y firma el Acta de regreso.','Una puerta se puede pasar a otro día.'], "setView('home');setTimeout(()=>{ const t=document.getElementById('tetoca'); if(t) t.scrollIntoView({behavior:'smooth'}); },300)"],
   ['✏️','Capturé algo mal', ['📜 Historial → ⏳ Pendientes de aprobar.','Si todavía no se aprueba: bórralo y vuelve a capturarlo bien.','Si ya se aprobó: avísale a Dirección, ella lo corrige.'], "irA('pend')"]
 ];
 const AYUDA_PALABRAS = [
   ['Capturar','Anotar algo en la app (una instalación, una entrada, una merma…).'],
+  ['Celular al día','Que el celular ya tenga todo lo que se anotó en los otros celulares. Antes del cierre y de la hoja del día la app lo revisa sola.'],
   ['Hojas completas','Hojas enteras, sin cortar.'],
   ['Cortado','Lo que ya se cortó de las hojas: piezas y pedazos que sirven. Las instalaciones se descuentan de aquí.'],
   ['Hoja del día','Tu inventario de cada mañana. Al firmarla dices «esto tengo».'],
@@ -10591,9 +10602,9 @@ function audVPrePintar(){
 }
 // v321 (pedido por el usuario): vuelve a tomar lo que debe haber (p. ej. después del cierre del coordinador) sin
 // borrar lo contado. Lo físico no cambia: en cada renglón se guarda cuántas sueltas había y se compara con lo nuevo.
-async function audVActualizar(){
+async function audVActualizar(sinPreguntar){
   const V = audV; if(!V || V._act) return;
-  if(!confirm('🔄 Actualizar lo que debe haber\n\nSe vuelve a tomar lo que dice la app ahora (con el cierre, la hoja de corte y lo aprobado).\n\nLo que ya contaste NO se borra: se queda cuántas sueltas había y se compara con lo nuevo.\n\n¿Actualizar?')) return;
+  if(!sinPreguntar && !confirm('🔄 Actualizar lo que debe haber\n\nSe vuelve a tomar lo que dice la app ahora (con el cierre, la hoja de corte y lo aprobado).\n\nLo que ya contaste NO se borra: se queda cuántas sueltas había y se compara con lo nuevo.\n\n¿Actualizar?')) return;
   V._act = true; toast('Actualizando…');
   try{ audVArmCalc(V); const A0 = Object.assign({}, V.A||{}), suel = {}, gde = {};
     V.G.forEach(g=>g.rows.forEach(r=>{ gde[r.k] = g.t; const e = V.est[r.k]; if(!e || r.sep || r.nota) return; const A = Number(A0[r.k])||0;
@@ -10957,6 +10968,11 @@ function audVIrFalta(){
 async function audVGuardar(){
   const V = audV; if(!V) return; const tot = V.G.reduce((t,g)=>t+g.rows.filter(r=>audVCta(V,r)).length,0), hechos = V.G.reduce((t,g)=>t+g.rows.filter(r=>audVCta(V,r) && V.est[r.k]).length,0);
   if(hechos<tot) return audVIrFalta();
+  // v360 (Saltillo, 7-dic: la hoja de corte del sábado llegó 1 minuto después y salieron 42 fondos «de más»): antes de guardar,
+  // la app baja lo último y revisa si cambió lo que debe haber de piezas desde que empezaste.
+  if(!V._tardeOk){ toast('🔄 Revisando que la app tenga lo último…'); let L = []; try{ L = await audVRevisarTarde(V); }catch(e){}
+    if(L.length && confirm(`⚠️ Mientras contabas cambió lo que debe haber en ${L.length} pieza(s):\n\n${L.slice(0,8).map(x=>`• ${x.g} · ${x.n}: ${fmtNum(x.d0)} → ${fmtNum(x.dN)}`).join('\n')}${L.length>8?'\n…':''}\n\n(Por ejemplo, llegó una hoja de corte que se pasó tarde.)\n\nAceptar = 🔄 Actualizar ahora (lo que contaste no se borra; revisa y vuelve a guardar)\nCancelar = guardar así`)) return audVActualizar(true);
+    V._tardeOk = true; }
   const res = audVResultado(); { const sinN = res.filter(x=>!x.sep && x.fis===null); if(sinN.length) return alert('🔒 En estos renglones con ❌ falta escribir cuánto hay:\n\n'+sinN.slice(0,12).map(x=>'• '+String(x.grupo||'').replace(/^Piezas · /,'')+' · '+x.n).join('\n')); }
   const difs = res.filter(x=>x.sep || Math.abs(x.dif)>0.0005).concat(audVCuadre(V));
   // v341: las piezas sin explicar no se cuentan arriba (la app no las pone en la lista); van en su propia sección del reporte.
@@ -14834,13 +14850,17 @@ async function dirHcCargar(){ // hoja de corte que falta (días anteriores a hoy
     try{ const A = pzSxAntes(pzpD); sx[mod] = {pend:pzSxPend(pzpD).filter(e=>!e.dec), antesSin:A.hecho ? 0 : A.items.reduce((t,e)=>t+e.q,0)}; }catch(e){}
     // Piezas contra cortado. Entre el cierre (que ya sumó el corte de hoy al cortado) y la hoja de corte de hoy (que suma esas
     // piezas) la comparación no sirve: ahí solo se dice que falta la hoja de corte de hoy.
-    try{ const cortesHoy = pzpD.movs.some(m=>m.tipo==='corte' && !m.anulado && m.fecha && diaLocal(m.fecha)===hoy);
+    try{ const cortesHoy = pzpD.movs.some(m=>m.tipo==='corte' && !m.anulado && m.estado!=='rechazado' && m.fecha && diaLocal(m.fecha)===hoy);
       const hcHoy = (pzpD.dias||[]).some(x=>(x.fecha||'')===hoy || String(x.id||'').endsWith('_'+hoy));
-      if(cortesHoy && !hcHoy) pzc[mod] = {espera:true};
+      // v360: la de hoy también espera si le falta un color que cortó el cierre
+      const hcHoyDoc = (pzpD.dias||[]).find(x=>(x.fecha||'')===hoy && x.hojaCoord), incHoy = !!(hcHoyDoc && hoy >= V360_DESDE && hcColoresFaltan(hcHoyDoc, ((R.porDia||{})[hoy]||{}).cortes||{}).length);
+      if(cortesHoy && (!hcHoy || incHoy)) pzc[mod] = {espera:true, inc:incHoy};
       else { const ini = (await db.collection('inicial').where('modulo','==',mod).get()).docs.map(x=>x.data()); pzc[mod] = dirPzcCalc(mod, R, pzpD.movs, ini); } }catch(e){}
     const d0 = resetMap[mod] ? diaLocal(resetMap[mod]) : '';
     const ds = [...new Set((R.avisos||[]).filter(a=>a.falta && a.dia && a.dia < hoy && a.dia >= d0 && Object.keys(((R.porDia||{})[a.dia]||{}).cortes||{}).length).map(a=>a.dia))].sort(); // solo días en que sí se cortó
-    if(ds.length) out[mod] = ds; }catch(e){} }
+    // v360: desde V360_DESDE, una hoja guardada a la que le falta un color que cortó el cierre cuenta como hoja que falta
+    const inc = Object.keys(R.porDia||{}).filter(d=>d >= V360_DESDE && d < hoy && d >= d0 && !ds.includes(d)).filter(d=>{ const doc = (pzpD.dias||[]).find(x=>x.fecha===d && x.hojaCoord); return doc && hcColoresFaltan(doc, (R.porDia[d]||{}).cortes||{}).length; });
+    const todos = [...ds, ...inc].sort(); if(todos.length) out[mod] = todos; }catch(e){} }
   const cambio = JSON.stringify([out, pzc, sx, spz])!==JSON.stringify([_dirHC, _dirPzc, _dirSx, _dirSinPz]); _dirHC = out; _dirPzc = pzc; _dirSx = sx; _dirSinPz = spz;
   if(cambio && current==='home' && enDirModo()) renderHomeDir();
 }
@@ -14957,6 +14977,7 @@ async function cargarPendDir(forzar){
         hh[x.modulo] = pend.length ? {pend:pend.length, nota:x.firma.nota||''} : true; }); _dirHdHoy = hh; }catch(e){}
     try{ _dirCpz = (await cpzAudsTodos()).filter(cpzPendiente).length; }catch(e){}
     setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 0);
+    setTimeout(()=>{ dirCorrCargar().catch(()=>{}); }, 400); // v360
     _dirRI = riCalcDir(snapRI.docs.map(d=>({id:d.id,...d.data()})));
     { // reporte de salida de hoy: de los módulos que usan el reporte (uno con direcciones en 7 días) y, desde el 2-dic (decidido por
       // Dirección: «avísame lo de Escobedo»), de todos los módulos con sistema nuevo, aunque no lo hayan usado (a su coordinador ya le sale en «Tu día»).
@@ -14986,6 +15007,8 @@ function pendDirHtml(){
   const apr = _dirAprPorMod ? Object.keys(_dirAprPorMod).filter(k=>_dirAprPorMod[k]) : [], nApr = apr.reduce((s,k)=>s+_dirAprPorMod[k],0);
   apr.forEach(k=>mark(k,'rojo','✅ '+_dirAprPorMod[k]+' por aprobar'));
   if(nApr) D.push(fila('✅', `${nApr} captura${nApr===1?'':'s'} por aprobar`, apr.map(k=>k+' '+_dirAprPorMod[k]).join(' · ')+' · mermas, garantías, entradas, salidas…', '#16a34a', 'Aprobar', "irA('apr')"));
+  // v360: lo que se corrige con un botón (cierre con datos viejos, «No se cortó», auditoría con datos que llegaron tarde)
+  (_dirCorr||[]).forEach(x=>{ mark(x.mod,'rojo','🔧 por corregir'); const f = dirCorrFila(x); D.push(fila(x.tipo==='noCorte'?'✂️':x.tipo==='aud'?'🔍':'🔧', f.t, f.s, '#dc2626', x.tipo==='noCorte'?'Decidir':'Corregir', `dirCorrAbrir('${x.id}')`)); });
   (_dirRotos||[]).forEach(x=>mark(x.n.modulo,'rojo','🔁 cambio sin terminar'));
   if((_dirRotos||[]).length){ const ms = [...new Set(_dirRotos.map(x=>x.n.modulo))]; D.push(fila('🔁', `Cambio de modelo sin terminar: ${_dirRotos.length}`, _dirRotos.map(x=>x.n.modulo+' · '+(x.n.calle||'')).join(' · ')+' · está descontado dos veces', '#dc2626', 'Ver', `verifDia='';verifMod='${ms[0]}';verifPanel=null;irA('verif')`)); }
   Object.keys(_dirDifs||{}).forEach(k=>{ mark(k,'rojo','💰 '+_dirDifs[k]+(_dirDifs[k]===1?' diferencia':' diferencias')); D.push(fila('💰', `Diferencias por decidir: ${_dirDifs[k]}`, k+' · de la hoja del día o la auditoría · nada se cobra solo', '#ca8a04', 'Decidir', `irDifs('${k}')`)); });
@@ -15026,12 +15049,11 @@ function pendDirHtml(){
       if(tarde){ const c = cierresCache.some(x=>x.modulo===k && x.dia===hoy) || cierresMovHoy[k], jsC = "repCierresDia=fechaHoyLocal();repCierreAbierto='';repCierresCache=null;repAbrir('cierres')";
         if(c) ok(true, 'Cierre del turno hecho', jsC); else if(hora < DIR_HORA.cierre) espera('Todavía no hace el cierre del turno (el turno termina 4:30)', jsC); else ok(false, 'Falta el cierre del turno', jsC); }
     }
-    // Hoja de corte: la pasan el mismo día o al día siguiente (respaldos 21-nov a 1-dic), así que la de hoy y la del día
-    // anterior salen ⏳; solo es ⚠️ si ya pasó más de un día.
-    const hc = (_dirHC||{})[k] || [], pz = (_dirPzc||{})[k], ayerL = diaAnteriorLaboral(hoy), jsHC = `pzpVerMod('${k}')`;
-    const hcEsp = [...hc.filter(d=>d >= ayerL).map(d=>'del '+fCorta(d)), ...(pz && pz.espera ? ['de hoy'] : [])];
-    if(hc.some(d=>d < ayerL)) ok(false, 'Falta la hoja de corte del '+hc.map(fCorta).join(', '), jsHC);
-    else if(hcEsp.length) espera('Esperando la hoja de corte '+hcEsp.join(' y ')+' (la pasan el mismo día o al siguiente)', jsHC);
+    // Hoja de corte. v360 (pedido por Dirección, 8-dic: «ocupo que anoten la hoja de corte diario»): la de un día anterior ya
+    // es ⚠️ (antes esperaba un día más); la de hoy sale ⏳ hasta las 7 pm (se pasa después del cierre). Incompleta = falta.
+    const hc = (_dirHC||{})[k] || [], pz = (_dirPzc||{})[k], jsHC = `pzpVerMod('${k}')`, hcHoyTarde = !!(pz && pz.espera && hora >= 19);
+    if(hc.length || hcHoyTarde) ok(false, 'Falta la hoja de corte del '+[...hc.map(fCorta), ...(hcHoyTarde?['hoy']:[])].join(', ')+(pz && pz.inc && hcHoyTarde?' (le falta un color)':''), jsHC);
+    else if(pz && pz.espera) espera('Esperando la hoja de corte de hoy'+(pz.inc?' (le falta un color)':'')+' · se pasa después del cierre', jsHC);
     else ok(true, 'Hojas de corte al día', jsHC);
     if(pz && !pz.espera && !hc.length) ok(!pz.length, pz.length ? 'Piezas contra cortado: '+pz.slice(0,3).map(x=>x.n+' '+(x.d>0?'+':'')+fmtNum(x.d)).join(', ')+(pz.length>3?' y '+(pz.length-3)+' más':'')+' hojas' : 'Las piezas cuadran con el cortado', `pzpVerMod('${k}')`);
     { const sp = (_dirSinPz||{})[k]||[]; if(sp.length) ok(false, `${sp.length} movimiento${sp.length===1?'':'s'} del cortado sin piezas: ${sp.slice(0,2).map(x=>x.c+' '+(x.q>0?'+':'')+fmtNum(x.q)).join(', ')}${sp.length>2?' y '+(sp.length-2)+' más':''}`, `dirSinPzAbrir('${k}')`); } // v344
@@ -15985,6 +16007,10 @@ function cierreViajesHtml(){
 function cierreViajesPintar(){ const el = document.getElementById('cierre-viajes'); if(el && current==='cierre') el.innerHTML = cierreViajesHtml(); }
 function renderCierre(){
   { const fs = hcBloqueaCierre(); if(fs.length){ current = 'cierre'; $('#main').innerHTML = hcBloqueoHtml(fs); return; } }
+  // v360: si un día con trabajo no tiene cierre en este celular, primero se pregunta (si lo hizo, no sigue hasta que llegue).
+  { const ds = cierreSinLlegar(); if(ds.length){ current = 'cierre'; $('#main').innerHTML = cierreSinLlegarHtml(ds); return; } }
+  // v360: el cierre se hace con lo último de la nube (se revisa al abrir y otra vez al guardar).
+  if(!esSoloLectura() && !esAdmin()){ const x = _alDia[modulo()]; if(!x || (!x.prom && Date.now()-x.t > 90000)) alDiaRevisar(modulo()).then(()=>alDiaMovs(modulo())).then(()=>{ if(current==='cierre') renderCierre(); }); }
   if(!esSoloLectura() && cierreBorradorCargar()) setTimeout(()=>toast('📝 Recuperé lo que llevabas capturado hoy.'), 60);
   corrAutoJuntar();
   if(!cierrePrestOk){ cierrePrestOk = true; cargarPrestamos().then(()=>{ const el = document.getElementById('cierre-movs'); if(el && current==='cierre'){ const t = document.createElement('div'); t.innerHTML = cierreMovsHoyHtml(); el.replaceWith(t.firstElementChild); } }); }
@@ -15996,6 +16022,7 @@ function renderCierre(){
   const visibles = cierreTodasHojas ? hojas : conMaterial;
   $('#main').innerHTML = `${hcFaltaHtml()}${pzSxHtml(true)}<div class="card">
       <div style="font-size:17px;font-weight:800">📝 Cierre del turno · ${modulo()}</div>
+      ${esAdmin() ? '' : alDiaHtml()}
       ${modoCierreConteo() ? cierrePasosHtml() : ''}
       <p class="hint">Tubos, bridas, correderas, jaladeras, bisagras, espejos, rieles, sistemas y bastidores <strong>ya se descontaron solos</strong> con las instalaciones y garantías. Aquí solo va lo demás.</p>
       ${cierreHechoHoy()?'<p class="hint" style="color:var(--ok)">✅ Ya capturaste un cierre hoy. Puedes agregar más si faltó algo.</p>':''}
@@ -16054,7 +16081,15 @@ function cierrePasosHtml(){
 }
 async function guardarCierre(){
   { const fs = hcBloqueaCierre(); if(fs.length) return alert('Falta la hoja de corte del '+fs.map(pzpFmtDia).join(', ')+'. Captúrala primero.'); }
+  { const ds = cierreSinLlegar(); if(ds.length){ renderCierre(); return alert('Antes contesta si hiciste el cierre del '+pzpFmtDia(ds[0])+'.'); } }
   if(!confirmarModuloDir()) return; // Dirección: ¿es el módulo correcto? (v178)
+  // v360 (Saltillo, lun 7: el celular no tenía el cierre del sábado y descontó dos veces): antes de calcular, lo último de la nube.
+  let revision = null;
+  if(!esAdmin()){ const mod0 = modulo(), x0 = _alDia[mod0]; toast('🔄 Revisando que tu celular tenga lo último…');
+    const rv = await alDiaRevisar(mod0, !(x0 && x0.r && Date.now()-x0.t < 60000)); await alDiaMovs(mod0);
+    revision = {ok:!!(rv && rv.ok), sinSenal:!!(rv && rv.sinSenal), faltan:(rv && rv.faltan)||0, en:new Date().toISOString()};
+    { const ds = cierreSinLlegar(); if(ds.length){ renderCierre(); return; } }
+    if(rv && !rv.ok && !confirm((rv.sinSenal ? '📶 No hay internet: no pude revisar que tu celular tenga lo último.' : '⚠️ Tu celular todavía está bajando información.')+'\n\nSi hiciste algo en otro celular, tu cierre puede salir mal (descontar dos veces).\n\nAceptar = hacer el cierre así (Dirección lo revisa)\nCancelar = esperar y revisar otra vez')){ renderCierre(); return; } }
   { try{ await cargarPrestamos(); }catch(e){} const vs = cierreViajesPend();
     if(vs.length){ cierreViajesPintar(); const el = document.getElementById('cierre-viajes'); if(el) el.scrollIntoView({behavior:'smooth'});
       return alert('🚚 Primero recibe lo que te mandaron:\n\n'+vs.map(v=>'• '+v.de+': '+viajeLineasTxt(v)).join('\n')+'\n\nSi todavía no está en tu taller, toca "Todavía no llega".'); } }
@@ -16108,14 +16143,14 @@ async function guardarCierre(){
     for(const c of cortes) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:c.it.id, itemNombre:c.it.nombre, tipo:'corte', cantidad:c.q, nota:`Cierre del turno: quedan ${fmtNum(c.contadas)} completas`+(nota?' · '+nota:''), fecha, estado:'aprobado', loteId:loteC, creadoPor, cierreTurno:true, conteoCompletas:{esperado:c.esp, contado:c.contadas}});
     // Hojas completas de más: no se tocan solas; van a Dirección como ajuste por aprobar.
     const loteA = cryptoId();
-    for(const x of hojasDeMas) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:x.it.id, itemNombre:x.it.nombre, tipo:'ajuste', motivo:'cierreCompletasDeMas', cantidad:x.deMas, completasDelta:x.deMas, cortadoDelta:0, nota:`Cierre del turno: la app esperaba ${fmtNum(x.esp)} completas y contaron ${fmtNum(x.contadas)}`+(nota?' · '+nota:''), fecha, estado:estadoNuevoMovimiento(), loteId:loteA, creadoPor, cierreTurno:true});
+    for(const x of hojasDeMas) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:x.it.id, itemNombre:x.it.nombre, tipo:'ajuste', motivo:'cierreCompletasDeMas', cantidad:x.deMas, completasDelta:x.deMas, cortadoDelta:0, nota:`Cierre del turno: la app esperaba ${fmtNum(x.esp)} completas y contaron ${fmtNum(x.contadas)}`+(nota?' · '+nota:''), fecha, estado:estadoNuevoMovimiento(), loteId:loteA, creadoPor, cierreTurno:true, conteoCompletas:{esperado:x.esp, contado:x.contadas}});
     const estado = 'aprobado'; // Cierre del turno entra directo, sin aprobación (confirmado por el usuario)
     for(const x of salidas) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:x.it.id, itemNombre:x.it.nombre, tipo:'salida', cantidad:x.q, nota:`Cierre del turno: había ${fmtNum(x.esp)}, quedan ${fmtNum(x.hay)}`+(nota?' · '+nota:''), fecha, estado, loteId:loteS, creadoPor, cierreTurno:true, conteoCierre:{esperado:x.esp, contado:x.hay}});
     if(!cortes.length && !salidas.length) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:'_cierre', itemNombre:'Cierre sin movimiento', tipo:'nota', cantidad:0, nota:'Cierre del turno sin movimiento'+(nota?' · '+nota:''), fecha, estado:'aprobado', loteId:cryptoId(), creadoPor, cierreTurno:true});
     // Aviso a Dirección: el módulo ya hizo su cierre del turno.
     try{ await db.collection('cierres').doc(cryptoId()).set({modulo:mod, fecha, dia:fechaHoyLocal(), creadoPor, nota,
       cortes:cortes.map(c=>({nombre:c.it.nombre, q:c.q})), hojasDeMas:hojasDeMas.map(x=>({nombre:x.it.nombre, q:x.deMas})),
-      consumibles:salidas.length, consDeMas:deMas.map(x=>x.it.nombre), hojasContadas:hojasContadas.length, herrajes, herrNo:herrNo.length}); }catch(e){}
+      consumibles:salidas.length, consDeMas:deMas.map(x=>x.it.nombre), hojasContadas:hojasContadas.length, herrajes, herrNo:herrNo.length, ...(revision?{revision}:{})}); }catch(e){}
     cierreVals = {}; cierreBuscar = ''; herrConf = {}; herrHoyLogs = null; corrCalc = {n:{}, e:{}}; cierreBorradorBorrar();
     // v272: en el cierre con conteo no se dice "guardado": sigue el paso 4 como un paso más del cierre.
     _cierreLocal = fechaHoyLocal()+'|'+mod;
@@ -19622,21 +19657,34 @@ let _hcDias = {};
 function hcDiasCon(mod){
   const c = _hcDias[mod];
   if(!c || Date.now()-c.t > 60000){ _hcDias[mod] = Object.assign({}, c||{fechas:null}, {t:Date.now()});
-    db.collection('piezasPrueba').where('modulo','==',mod).get().then(sn=>{ _hcDias[mod] = {t:Date.now(), fechas:new Set(sn.docs.map(d=>d.data()).filter(x=>x.tipo==='dia' && x.hojaCoord).map(x=>x.fecha))}; if(current==='home') renderHome(); if(current==='cierre') renderCierre(); }).catch(()=>{}); }
+    db.collection('piezasPrueba').where('modulo','==',mod).get().then(sn=>{ const hs = sn.docs.map(d=>d.data()).filter(x=>x.tipo==='dia' && x.hojaCoord), docs = {}; hs.forEach(x=>{ docs[x.fecha] = x; });
+      const antes = JSON.stringify(hcFaltantes(mod)); _hcDias[mod] = {t:Date.now(), fechas:new Set(hs.map(x=>x.fecha)), docs}; // v360: las hojas, para saber si están completas
+      if(JSON.stringify(hcFaltantes(mod))===antes && c && c.fechas) return; if(current==='home') renderHome(); if(current==='cierre') renderCierre(); }).catch(()=>{}); }
   return (_hcDias[mod]||{}).fechas || null;
 }
 function hcFaltantes(mod){
   mod = mod || modulo(); const cfg = hcCfgDe(mod); if(!cfg || !cfg.activo || !cfg.hojaCoord) return [];
   const base = (auditorias||[]).find(a=>a.id===cfg.auditoriaId); if(!base) return [];
   const desde = diaLocal(base.fecha), hay = hcDiasCon(mod); if(!hay) return [];
-  const dias = new Set((movs||[]).filter(m=>m.tipo==='corte' && m.modulo===mod && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && m.fecha && diaLocal(m.fecha) > desde).map(m=>diaLocal(m.fecha)));
-  return [...dias].filter(d=>!hay.has(d)).sort();
+  const C = hcCortesPorDia(mod, desde);
+  // v360 (pedido por Dirección: «ocupo que anoten la hoja de corte diario»): desde V360_DESDE, una hoja guardada a la que le falta
+  // un color que cortó el cierre (sin piezas ni «No se cortó») cuenta como hoja que falta.
+  const docs = (_hcDias[mod]||{}).docs || {};
+  return Object.keys(C).filter(d=>!hay.has(d) || (d >= V360_DESDE && hcColoresFaltan(docs[d], C[d]).length)).sort();
 }
+function hcCortesPorDia(mod, desde){ const C = {};
+  (movs||[]).filter(m=>m.tipo==='corte' && m.modulo===mod && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && m.fecha && diaLocal(m.fecha) > desde)
+    .forEach(m=>{ const d = diaLocal(m.fecha); C[d] = C[d] || {}; C[d][m.itemId] = (C[d][m.itemId]||0) + (Number(m.cantidad)||0); });
+  return C; }
+// v360: qué colores le faltan a la hoja de corte de ese día (vacío si no hay hoja: falta toda)
+function hcFaltaDet(d, mod){ mod = mod || modulo(); const doc = ((_hcDias[mod]||{}).docs||{})[d]; if(!doc) return '';
+  const C = hcCortesPorDia(mod, ''); return hcColoresFaltan(doc, C[d]||{}).map(id=>pzpColor(id)+' ('+fmtNum(C[d][id])+' hoja'+(Number(C[d][id])===1?'':'s')+')').join(', '); }
 function hcFaltaHtml(){
   if(!esCoordinador()) return '';
   const fs = hcFaltantes(); if(!fs.length) return '';
   return `<div class="card" style="background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;border:0"><div style="font-size:12px;font-weight:800;opacity:.9">FALTA CAPTURAR</div>
     <div style="font-size:18px;font-weight:900;margin-top:3px">✂️ Hoja de corte del ${fs.map(pzpFmtDia).join(', ')}</div>
+    ${(()=>{ const det = hcFaltaDet(fs[0]); return det ? `<div style="font-size:14.5px;margin-top:5px;font-weight:800">Le falta: ${det}</div>` : ''; })()}
     <div style="font-size:14px;margin-top:5px;opacity:.95">Ese día hubo corte en tu cierre. Copia la hoja del cortador para que tu inventario cuadre.</div>
     <button onclick="hcFecha='${fs[0]}';hcCap=null;pzpD=null;irA('hcorte')" style="all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;background:#fff;color:#b91c1c;border-radius:12px;padding:12px;text-align:center;font-weight:900;margin-top:12px">Capturar la del ${pzpFmtDia(fs[0])} →</button></div>`;
 }
@@ -19652,13 +19700,17 @@ async function hcDesbloquear(){
   const pin = prompt('🔓 Desbloquear el cierre de hoy sin la hoja de corte.\n\nSolo Dirección: escribe tu PIN.'); if(pin===null) return;
   if(String(pin).trim()!==String(await getPinCero())) return alert('PIN incorrecto.');
   try{ localStorage.setItem(hcDesbKey(modulo()), '1'); }catch(e){}
+  const ov = document.getElementById('v360-dia'); // v360: también se pide antes de la hoja del día
+  if(ov){ ov.remove(); toast('🔓 Desbloqueado por hoy.'); return hojaDiaAbrir(); }
   toast('🔓 Cierre desbloqueado por hoy.'); renderCierre();
 }
-function hcBloqueoHtml(fs){
-  return `<div class="card" style="background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;border:0"><div style="font-size:12px;font-weight:800;opacity:.9">ANTES DE TU CIERRE</div>
+function hcBloqueoHtml(fs, manana){ // v360: también antes de la hoja del día (manana), y dice qué color falta si la hoja está incompleta
+  const det = hcFaltaDet(fs[0]);
+  return `<div class="card" style="background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;border:0"><div style="font-size:12px;font-weight:800;opacity:.9">${manana?'ANTES DE TU HOJA DEL DÍA':'ANTES DE TU CIERRE'}</div>
     <div style="font-size:19px;font-weight:900;margin-top:3px">✂️ Falta la hoja de corte del ${fs.map(pzpFmtDia).join(', ')}</div>
-    <div style="font-size:14px;margin-top:6px;opacity:.95">Captúrala primero (cópiala del papel del cortador). Después ya puedes hacer el cierre de hoy.</div>
-    <button onclick="hcFecha='${fs[0]}';hcCap=null;pzpD=null;irA('hcorte')" style="all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;background:#fff;color:#b91c1c;border-radius:12px;padding:13px;text-align:center;font-weight:900;margin-top:12px">Capturar la del ${pzpFmtDia(fs[0])} →</button>
+    ${det?`<div style="font-size:14.5px;margin-top:6px;font-weight:800">Le falta: ${det}</div>`:''}
+    <div style="font-size:14px;margin-top:6px;opacity:.95">Captúrala primero (cópiala del papel del cortador). Después ya puedes ${manana?'empezar tu día':'hacer el cierre de hoy'}.</div>
+    <button onclick="${manana?"const o=document.getElementById('v360-dia');if(o)o.remove();":''}hcFecha='${fs[0]}';hcCap=null;pzpD=null;irA('hcorte')" style="all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;background:#fff;color:#b91c1c;border-radius:12px;padding:13px;text-align:center;font-weight:900;margin-top:12px">Capturar la del ${pzpFmtDia(fs[0])} →</button>
     <button onclick="hcDesbloquear()" style="all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;border:1px solid rgba(255,255,255,.7);color:#fff;border-radius:12px;padding:10px;text-align:center;font-weight:700;margin-top:8px;font-size:13.5px">🔓 El cortador no entregó la hoja (Dirección desbloquea)</button></div>`;
 }
 function hcActivo(mod){ const c = hcCfgDe(mod||modulo()); return !!(c && c.activo && c.hojaCoord); }
@@ -20060,6 +20112,7 @@ function hcRender(){
       ${guardada?`<p class="hint" style="margin:6px 0 0;color:var(--ok)">✔ Hoja de este día guardada ${new Date(guardada.hojaGuardado).toLocaleString('es-MX',{hour:'numeric',minute:'2-digit'})}. Puedes corregirla y volver a guardar.</p>`:'<p class="hint" style="margin:6px 0 0">Copia la hoja del cortador renglón por renglón: mismo orden y mismos colores que el papel.</p>'}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${tabs}</div></div>
     ${esAdmin() ? hcPuertasHtml(hcPuertasPend()) : ''}
+    ${esAdmin() ? hcRevisarHtml() : ''}
     ${cuerpo}
     ${esAdmin()?hcReclasHtml():''}
     <div class="card"><button class="btn" style="width:100%;min-height:54px;font-size:16px;background:#0e7490" onclick="hcGuardar()">💾 Guardar hoja de corte del ${pzpFmtDia(hcFecha)}</button>
@@ -20120,8 +20173,10 @@ async function hcMermaVer(mod, f, id, movId){
     const R = pzpCalcular(pzpD, f), info = (R && R.porDia[f]) || {};
     const it = CATALOGO.find(i=>i.id===id) || {nombre:id}, col = pzpColor(id), grupo = it.cat==='MDF' ? AUD_GRUPO_MDF : col;
     const cc = (doc.corte||{})[id] || {}, H = Number((info.cortes||{})[id]) || 0;
-    const m0 = movId ? await db.collection('movimientos').doc(movId).get() : null, mov = m0 && m0.data ? m0.data() : null;
-    const q = mov ? Number(mov.cantidad)||0 : 0;
+    // v360: abierto desde la hoja de corte (sin merma en la mano): se usa la merma de ese día si existe; si no, la que sale de la hoja.
+    const movId2 = movId || ((doc.desperdicioMov||{})[id]) || null;
+    const m0 = movId2 ? await db.collection('movimientos').doc(movId2).get() : null, mov0 = m0 && m0.data ? m0.data() : null, mov = mov0 && !mov0.anulado && mov0.estado!=='rechazado' ? mov0 : null;
+    let q = mov ? Number(mov.cantidad)||0 : 0;
     const hojasDe = (k, n) => { const P = PIEZAS_AUDIT.find(x=>x.key===k); if(!P || !(n>0)) return 0; let h = 0;
       try{ h = ((piezasAConsumo([{nombre:P.nombre, cantidad:n, dim:P.dim, colorDestino:grupo, estado:'ok', label:P.label, grupo}], grupo)||[]).find(x=>x.itemId===id)||{}).cantidad||0; }catch(e){ h = 0; }
       return h>0 ? Number(h) : n*pzpArea(P.dim)/PZP_A; };
@@ -20148,8 +20203,9 @@ async function hcMermaVer(mod, f, id, movId){
     const hFal = faltan.reduce((t,x)=>t+x.h,0);
     // Lo normal: mermas del corte de este módulo en los últimos 30 días (las que tienen hojas cortadas).
     const hace30 = new Date(Date.now()-30*864e5).toISOString(); let sq = 0, sh = 0;
-    (await db.collection('movimientos').get()).docs.map(x=>({id:x.id, ...x.data()})).forEach(m=>{ if(m.id===movId || m.modulo!==mod || m.motivo!=='hojaCorteDesperdicio' || m.anulado || m.estado==='rechazado' || (m.fecha||'')<hace30 || /^mdf/.test(m.itemId||'')!==/^mdf/.test(id)) return; // v359: MDF con MDF, melamina con melamina
+    (await db.collection('movimientos').get()).docs.map(x=>({id:x.id, ...x.data()})).forEach(m=>{ if(m.id===movId2 || m.modulo!==mod || m.motivo!=='hojaCorteDesperdicio' || m.anulado || m.estado==='rechazado' || (m.fecha||'')<hace30 || /^mdf/.test(m.itemId||'')!==/^mdf/.test(id)) return; // v359: MDF con MDF, melamina con melamina
       const mh = String(m.nota||'').match(/([\d.]+) hoja\(s\) cortadas/); if(!mh) return; sq += Number(m.cantidad)||0; sh += Number(mh[1])||0; });
+    const sinMov = !mov && H>0; if(sinMov) q = fmtNum(Math.max(0, H - salio)); // v360: no llegó merma a Aprobaciones; se enseña la que sale de la hoja
     const normal = sh>0 ? sq/sh : null, pct = H>0 ? q/H : null, sinPz = H>0 ? H - salio : 0;
     // Veredicto (v359, pedido por Dirección: «que diga si la merma es correcta: se cortaron las piezas que deben ser con su rendimiento»).
     // Se acomodan las piezas anotadas como en el taller (hojasParaCortesCombinado: sierra de 5 mm, las chicas en el sobrante de las grandes)
@@ -20176,7 +20232,7 @@ async function hcMermaVer(mod, f, id, movId){
       ${H>0?`<div style="font-weight:900;font-size:15px">✂️ Se cortaron ${fmtNum(H)} hoja${H===1?'':'s'} (cierre del turno). Salió:</div>${L.join('') || '<p class="hint">No anotaron ninguna pieza de este color.</p>'}
       ${fila('<b>Total que salió</b> (con el rendimiento de la receta)', fmtNum(salio)+' hojas')}`:''}
       ${otros.length?`<div style="font-weight:900;font-size:15px;margin-top:10px">Además, ese día:</div>${otros.join('')}`:''}
-      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding:10px;border-radius:12px;background:#fef2f2;border:1px solid #fca5a5;font-size:15.5px"><span><b>🗑️ Merma (se tiró)</b>${q>0?`<span class="hint" style="display:block;margin:0">≈ ${q>=1?Math.floor(q)+' hoja'+(Math.floor(q)===1?'':'s')+' completa'+(Math.floor(q)===1?'':'s')+(q-Math.floor(q)>=0.02?' y un pedazo de 122 × '+Math.round((q-Math.floor(q))*244)+' cm':''):'un pedazo de 122 × '+Math.round(q*244)+' cm'}</span>`:''}</span><b>${fmtNum(q)} hoja${q===1?'':'s'}${pct!==null?' · '+Math.round(pct*100)+' %':''}</b></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding:10px;border-radius:12px;background:#fef2f2;border:1px solid #fca5a5;font-size:15.5px"><span><b>🗑️ Merma (se tiró)</b>${q>0?`<span class="hint" style="display:block;margin:0">≈ ${q>=1?Math.floor(q)+' hoja'+(Math.floor(q)===1?'':'s')+' completa'+(Math.floor(q)===1?'':'s')+(q-Math.floor(q)>=0.02?' y un pedazo de 122 × '+Math.round((q-Math.floor(q))*244)+' cm':''):'un pedazo de 122 × '+Math.round(q*244)+' cm'}</span>`:''}</span><b>${fmtNum(q)} hoja${q===1?'':'s'}${pct!==null?' · '+Math.round(pct*100)+' %':''}</b></div>${sinMov?`<div class="hint" style="margin:4px 0 0">No llegó a Aprobaciones: es lo que sale de la hoja de corte.</div>`:''}
       ${faltan.length?`<div style="font-weight:900;font-size:15px;margin-top:12px">🔧 Se instaló ese día y no está en la hoja</div><div class="hint" style="margin:0 0 4px">Pudo salir de lo ya cortado; si no, falta en la hoja de corte.</div>${faltan.map(x=>fila(`${x.n} ${hcNom(x.P)} <span class="hint" style="margin:0">${x.P.dim}</span>`, '≈ '+fmtNum(x.h)+' hojas')).join('')}`:''}
       <p class="hint" style="margin:10px 0 0">El rendimiento es el de la receta (cuántas piezas salen de una hoja), el mismo con el que se descuentan las instalaciones. Esto solo enseña; no mueve nada.</p>
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" style="background:#0e7490" onclick="document.getElementById('hc-merma-ov').remove();entrarModulo('${mod}','home').then(()=>{ hcFecha='${f}'; hcCap=null; pzpD=null; irA('hcorte'); })">✂️ Abrir la hoja de corte</button></div>`);
@@ -20268,6 +20324,10 @@ async function hcGuardar(){
   if(tiroSin.length) return alert('Se tiró mucho en: '+tiroSin.map(pzpColor).join(', ')+'.\n\nAnota el retazo que sobró o escribe por qué se tiró.');
   const sinResp = Object.keys(corte).filter(id=>!corte[id].sobroRet || (corte[id].sobroRet==='si' && !corte[id].retazos.length));
   if(sinResp.length) return alert('Falta contestar «¿Sobró retazo útil?» en: '+sinResp.map(pzpColor).join(', ')+'\n\nPon No, o Sí con su medida.');
+  // v360 (pedido por Dirección: «ocupo que anoten la hoja de corte diario»; Saltillo sáb 5: se guardó sin el MDF): cada color que
+  // cortó el cierre lleva lo que salió, o «No se cortó» (lo decide Dirección); un color con piezas que el cierre no cortó dice
+  // cuántas hojas se cortaron (se anota ese corte).
+  if(!hcColRevisar(mod, f, corte)) return;
   // v290: lo que sobró de las hojas para puertas
   const PL = hcPuertasPend(), puertasSobra = {};
   for(const x of PL){ const s = (c.puertasSobra||{})[x.id] || {};
@@ -20300,9 +20360,14 @@ async function hcGuardar(){
     const otros = Object.assign({}, prev.otros||{});
     const doc = Object.assign({}, prev, {tipo:'dia', modulo:mod, fecha:f, corte:Object.assign({}, prev.corte||{}, corte), retFilas:c.retFilas||[], recortes:c.recortes||[], mermas:c.mermas||[], otros, puertasSobra, puertasTodo:true, hojaCoord:true, hojaCortador:c.hojaCortador||'', hojaPor:quien, hojaGuardado:ahora, guardado:prev.guardado||ahora, por:prev.por||quien});
     delete doc.id;
+    { // v360: lo que contestó de cada color (no se cortó → Dirección decide; sí se cortaron N hojas → se anota el corte)
+      const A = (hcColA && hcColA.mod===mod && hcColA.f===f) ? hcColA.r : {}, cs = hcCortesCierre(), no = Object.assign({}, prev.noCorte||{}), ch = Object.assign({}, prev.corteDeHoja||{});
+      Object.keys(A).forEach(id=>{ if(A[id]==='no' && !(no[id] && no[id].dec==='si')) no[id] = {q:Number(cs[id])||0, por:quien, en:ahora}; else if(Number(A[id])>0) ch[id] = {q:Number(A[id]), por:quien, en:ahora}; });
+      if(Object.keys(no).length) doc.noCorte = no; if(Object.keys(ch).length) doc.corteDeHoja = ch;
+      await hcColAplicar(mod, f); }
     if(!pzSxPreparar(mod, f, doc)) return; // v341: antes de guardar, ¿de dónde salieron las piezas que se instalaron y no están?
     await db.collection('piezasPrueba').doc('dia_'+mod+'_'+f).set(doc);
-    hcBorrBorrar(f); toast('✅ Hoja de corte guardada'); await pzpCargar(mod); await hcDesperdicioSync(mod, f); hcCap = null; hcRender(); window.scrollTo(0,0);
+    hcBorrBorrar(f); hcColA = null; if(_hcDias[mod]) _hcDias[mod].t = 0; toast('✅ Hoja de corte guardada'); await pzpCargar(mod); await hcDesperdicioSync(mod, f); hcCap = null; hcRender(); window.scrollTo(0,0);
     if(hcSxAviso && hcSxAviso.f===f) pzSxAvisoRojo(hcSxAviso.n); hcSxAviso = null; if(_pzSxC) _pzSxC.t = 0;
   }catch(e){ alert('Error al guardar: '+e.message); }
 }
@@ -22185,3 +22250,361 @@ generarMulPDF = unaSolaVez('generarMulPDF', generarMulPDF);
 mulPagoGuardar = unaSolaVez('mulPagoGuardar', mulPagoGuardar); mulGuardar = unaSolaVez('mulGuardar', mulGuardar); mulImportar = unaSolaVez('mulImportar', mulImportar); mulGuardarPlan = unaSolaVez('mulGuardarPlan', mulGuardarPlan); mulBorrar = unaSolaVez('mulBorrar', mulBorrar); mulAbBorrar = unaSolaVez('mulAbBorrar', mulAbBorrar);
 
 prestCompensar = unaSolaVez('prestCompensar', prestCompensar);
+
+// ===== v360 · Cierre y hoja de corte al día (pedido por Dirección, 8-dic) =====
+// Saltillo: el sábado 5 se cortaron 10 hojas de MDF 3 mm (40 fondos) y el cierre del lunes 7 las volvió a descontar, junto
+// con 661 pijas 2 y más: el celular de Alexis no tenía el cierre del sábado (se hizo en otro aparato que lo subió hasta el
+// lunes). La hoja de corte del sábado se guardó sin el MDF y, cuando la completó, llegó un minuto después de que Dirección
+// guardó la auditoría: los 40 fondos quedaron dos veces en piezas. Dirección: «tengo que poder solucionar todo lo que pasa
+// diario» y «ocupo que anoten la hoja de corte diario».
+//  1) Antes del cierre y de la hoja del día la app sube y baja lo último (revisarAlDia, db.js) y, si un día con trabajo no
+//     tiene cierre en este celular, pregunta «¿Hiciste el cierre del sáb 5?» (si sí: no sigue hasta que llegue).
+//  2) La hoja de corte va completa: cada color que cortó el cierre lleva lo que salió (o «No se cortó», que decide Dirección),
+//     y un color con piezas que el cierre no cortó dice cuántas hojas se cortaron (se anota ese corte). Desde V360_DESDE una
+//     hoja incompleta cuenta como hoja que falta: no deja hacer la hoja del día siguiente ni el cierre (Dirección desbloquea).
+//  3) Dirección corrige con un botón en «Por decidir»: cierre con datos viejos (regresa lo descontado de más), «No se cortó»
+//     (quitar el corte o pedir las piezas) y auditoría con datos que llegaron después de contar (en hojas no cambia nada).
+const V360_DESDE = '2026-12-07'; // desde el lun 7 (pedido por Dirección: ver qué salió de las 10 hojas de MDF de Saltillo de ese día)
+async function v360Pin(que){ const pin = prompt('🔒 Solo Dirección: escribe tu PIN para '+que+'.'); if(pin===null) return false;
+  if(String(pin).trim()!==String(await getPinCero())){ alert('PIN incorrecto. No se cambió nada.'); return false; } return true; }
+function v360Ov(id, html, borde){ let ov = document.getElementById(id);
+  if(!ov){ ov = document.createElement('div'); ov.id = id; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div style="width:100%;max-width:520px;background:var(--bg);color:var(--ink);border-radius:18px;padding:4px 10px 10px;margin-top:12px;${borde?'border:3px solid '+borde:''}"><div style="text-align:right"><button onclick="document.getElementById('${id}').remove()" style="all:unset;cursor:pointer;font-size:22px;color:var(--sub);padding:4px 6px">✕</button></div><div class="v360-body">${html}</div></div>`;
+  return ov; }
+
+// ---- 1 · ¿El celular tiene lo último? ----
+let _alDia = {};
+function alDiaRevisar(mod, forzar){ mod = mod || modulo(); const x = _alDia[mod];
+  if(x && x.prom) return x.prom;
+  if(!forzar && x && x.r && Date.now()-x.t < 90000) return Promise.resolve(x.r);
+  if(typeof revisarAlDia!=='function') return Promise.resolve({ok:true});
+  const prom = revisarAlDia(mod).catch(()=>({ok:false, sinSenal:true})).then(r=>{ _alDia[mod] = {t:Date.now(), r}; return r; });
+  _alDia[mod] = Object.assign({}, x||{}, {prom}); return prom; }
+async function alDiaMovs(mod){ try{ const sn = await db.collection('movimientos').where('modulo','==',mod).get();
+  movs = sn.docs.map(d=>({id:d.id,...d.data()})).filter(m=>m.modulo===mod).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')); }catch(e){} }
+function alDiaHtml(mod){ mod = mod || modulo(); const x = _alDia[mod];
+  if(!x || x.prom) return `<div style="margin-top:8px;padding:9px 11px;border-radius:10px;border:1px solid #2563eb;background:rgba(37,99,235,.08);font-size:14px">🔄 <b>Revisando que tu celular tenga lo último…</b> (para no descontar dos veces)</div>`;
+  const r = x.r || {}; if(r.ok) return `<div class="hint" style="margin:6px 0 0;color:var(--ok)">✅ Tu celular tiene lo último.</div>`;
+  return `<div style="margin-top:8px;padding:9px 11px;border-radius:10px;border:2px solid #ca8a04;background:rgba(202,138,4,.10);font-size:14px"><b>${r.sinSenal?'📶 Sin internet: no pude revisar que tu celular tenga lo último.':'⚠️ Tu celular todavía está bajando información.'}</b><div class="hint" style="margin:2px 0 6px">Si hiciste algo en otro celular, ábrelo con internet. Si puedes, espera a tener señal para tu cierre.</div><button class="btn small" style="margin:0;background:#ca8a04" onclick="alDiaRevisar('', true).then(()=>{ if(current==='cierre') renderCierre(); })">🔄 Revisar otra vez</button></div>`; }
+
+// ---- 1b · «¿Hiciste el cierre del sáb 5?» ----
+const cslKey = (mod, d) => 'amCierreSL_'+mod+'_'+d;
+function cierreSinLlegar(){ // días con trabajo antes de hoy sin cierre en ESTE celular que no se han contestado
+  if(esAdmin() || esSoloLectura() || !sisNuevoMod()) return [];
+  const mod = modulo(); let ds = []; try{ ds = diasSinCierre(); }catch(e){ return []; }
+  const prev = _hojaDia && _hojaDia.mod===mod ? _hojaDia.previa : null;
+  return ds.filter(d=>{ let v = ''; try{ v = localStorage.getItem(cslKey(mod, d))||''; }catch(e){} if(v && v!=='si') return false;
+    return (movs||[]).some(m=>m.fecha && diaLocal(m.fecha)===d && !m.cierreTurno) || !!(prev && prev.dia===d); }); }
+function cierreSinLlegarHtml(ds){ const mod = modulo(), d = ds[0], dia = pzpFmtDia(d); let v = ''; try{ v = localStorage.getItem(cslKey(mod, d))||''; }catch(e){}
+  const box = 'border:3px solid #dc2626;background:linear-gradient(0deg,rgba(220,38,38,.08),rgba(220,38,38,.08)),var(--card)';
+  if(v==='si') return `<div class="card" style="${box}"><div style="font-size:12px;font-weight:900;color:#b91c1c;letter-spacing:.4px">TODAVÍA NO PUEDES SEGUIR</div>
+    <div style="font-size:18px;font-weight:900;margin-top:2px">📵 Tu cierre del ${dia} no ha llegado a este celular</div>
+    <ol style="margin:8px 0 0;padding-left:20px;font-size:14.5px;line-height:1.45"><li>Si lo hiciste en <b>otro celular</b> o en otra app (Chrome o Safari), <b>ábrela con internet</b>: se sube sola.</li><li>Después toca <b>🔄 Revisar otra vez</b>.</li></ol>
+    <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:#2563eb" onclick="cierreSinLlegarRevisar()">🔄 Revisar otra vez</button>
+    <button class="btn" style="width:100%;min-height:44px;margin-top:8px;background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none" onclick="cierreSinLlegarResp('${d}','')">↩️ Me equivoqué: no hice ese cierre</button>
+    <button onclick="cierreSinLlegarDir('${d}')" style="all:unset;cursor:pointer;display:block;width:100%;text-align:center;margin-top:10px;font-size:13px;font-weight:700;color:var(--sub);text-decoration:underline">🔓 Dirección desbloquea (PIN)</button></div>`;
+  return `<div class="card" style="${box}"><div style="font-size:12px;font-weight:900;color:#b91c1c;letter-spacing:.4px">ANTES DE SEGUIR</div>
+    <div style="font-size:19px;font-weight:900;margin-top:2px">❓ ¿Hiciste el cierre del ${dia}?</div>
+    <p style="margin:6px 0 0;font-size:14.5px">Ese día hubo trabajo, pero este celular no tiene su cierre. Si lo hiciste y no está aquí, la app volvería a descontar lo de ese día.</p>
+    <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:#dc2626" onclick="cierreSinLlegarResp('${d}','si')">Sí, sí lo hice</button>
+    <button class="btn" style="width:100%;min-height:48px;margin-top:8px;background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none" onclick="cierreSinLlegarResp('${d}','no')">No, ese día no hice cierre</button></div>`; }
+function cierreSinLlegarResp(d, v){ const mod = modulo(); try{ if(v==='si') localStorage.setItem(cslKey(mod, d), 'si'); else if(v==='no' || v==='') localStorage.setItem(cslKey(mod, d), 'no'); }catch(e){}
+  if(v==='si') return cierreSinLlegarRevisar(); cierreSinLlegarPintar(); }
+async function cierreSinLlegarRevisar(){ const mod = modulo(); toast('🔄 Revisando…'); try{ await alDiaRevisar(mod, true); await alDiaMovs(mod); }catch(e){}
+  const ds = cierreSinLlegar(); toast(ds.length ? '⏳ Todavía no llega.' : '✅ Ya llegó. Puedes seguir.'); cierreSinLlegarPintar(); }
+async function cierreSinLlegarDir(d){ if(!(await v360Pin('seguir sin el cierre del '+pzpFmtDia(d)))) return; try{ localStorage.setItem(cslKey(modulo(), d), 'dir'); }catch(e){} cierreSinLlegarPintar(); }
+function cierreSinLlegarPintar(){ const ov = document.getElementById('v360-dia');
+  if(ov){ const ds = cierreSinLlegar(); if(ds.length) ov.querySelector('.v360-body').innerHTML = cierreSinLlegarHtml(ds); else { ov.remove(); hojaDiaAbrir(); } }
+  if(current==='cierre') renderCierre(); else if(current==='home') renderHome(); }
+// ☀️ Antes de la hoja del día: el cierre de los días anteriores y su hoja de corte completa. Devuelve true si se detuvo.
+function v360AntesHojaDia(){
+  const ds = cierreSinLlegar(); if(ds.length){ v360Ov('v360-dia', cierreSinLlegarHtml(ds)); return true; }
+  const fs = hcBloqueaCierre(); if(fs.length){ v360Ov('v360-dia', hcBloqueoHtml(fs, true)); return true; }
+  return false; }
+
+// ---- 2 · Hoja de corte completa ----
+function hcColorTiene(x){ return !!(x && (((x.piezas||[]).some(r=>Number(r.q)>0)) || ((x.otras||[]).some(r=>Number(r.q)>0)) || Number(x.puertasOtroDia)>0 || (x.sobroRet==='si' && (x.retazos||[]).length))); }
+function hcColoresFaltan(doc, cortesDia){ const c = (doc && doc.corte) || {}, no = (doc && doc.noCorte) || {};
+  return Object.keys(cortesDia||{}).filter(id=>Number(cortesDia[id])>0.0005 && !hcColorTiene(c[id]) && !(no[id] && no[id].dec!=='si')); }
+function hcHayCierre(mod, f){ const D = pzpD && pzpD.mod===mod ? pzpD : null;
+  return !!((D && (D.cierres||[]).some(x=>x.dia===f && !x.tipo)) || ((D ? D.movs : movs)||[]).some(m=>m.cierreTurno && m.fecha && diaLocal(m.fecha)===f && (!m.modulo || m.modulo===mod))); }
+let hcColA = null; // respuestas de la hoja que se está guardando: {mod, f, r:{itemId:'no' | hojas}}
+function hcColRevisar(mod, f, corte){
+  if(f < V360_DESDE) return true;
+  const cortes = hcCortesCierre(), A = (hcColA && hcColA.mod===mod && hcColA.f===f) ? hcColA.r : {};
+  const prevNo = (((pzpD.dias||[]).find(x=>x.fecha===f)||{}).noCorte)||{};
+  const dirSi = id => !!(prevNo[id] && prevNo[id].dec==='si'); // Dirección dijo que sí se cortaron: tiene que anotar qué salió
+  const dijoNo = id => !dirSi(id) && (A[id]==='no' || !!prevNo[id]);
+  const faltan = Object.keys(cortes).filter(id=>Number(cortes[id])>0.0005 && !hcColorTiene(corte[id]) && !dijoNo(id)).map(id=>({id, q:Number(cortes[id]), dirSi:dirSi(id)}));
+  const sinCorte = hcHayCierre(mod, f) ? Object.keys(corte).filter(id=>!(Number(cortes[id])>0.0005) && hcColorTiene(corte[id]) && !(Number(A[id])>0)).map(id=>({id, h:Number(corte[id].hojasPapel)||0})) : [];
+  if(!faltan.length && !sinCorte.length) return true;
+  hcColAbrir(mod, f, faltan, sinCorte); return false; }
+function hcColAbrir(mod, f, faltan, sinCorte){
+  if(!(hcColA && hcColA.mod===mod && hcColA.f===f)) hcColA = {mod, f, r:{}};
+  const sw = id => `<span style="display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-2px;border:1px solid #9ca3af;background:${/^mdf/.test(id)?'#a0785a':(SWATCH_COLOR[pzpColor(id)]||'#ccc')}"></span>`;
+  const dia = pzpFmtDia(f);
+  v360Ov('hc-col-ov', `<div style="font-size:19px;font-weight:900;padding:0 4px">✂️ Antes de guardar tu hoja del ${dia}</div>
+    ${faltan.map(x=>`<div class="card" style="margin-top:10px;border:2px solid #dc2626">
+      <div style="font-weight:900;font-size:17px">${sw(x.id)} ${pzpColor(x.id)}</div>
+      <div style="margin-top:4px;font-size:15px">Tu cierre dice que se cortaron <b>${fmtNum(x.q)} hoja${x.q===1?'':'s'}</b> y no anotaste qué salió de ${x.q===1?'ella':'ellas'}.</div>
+      <button class="btn" style="width:100%;min-height:50px;margin-top:10px;background:#0e7490" onclick="hcColAnotar('${x.id}')">✏️ Anotar lo que salió</button>
+      ${x.dirSi ? `<div class="hint" style="margin:6px 0 0;font-weight:700">Dirección revisó: sí se cortaron. Anota qué salió.</div>` : `<button class="btn" style="width:100%;min-height:46px;margin-top:8px;background:transparent;color:#dc2626;border:2px solid #dc2626;box-shadow:none" onclick="hcColNo('${x.id}',${fmtNum(x.q)})">🚫 No se cortó ${pzpColor(x.id)} ese día</button><div class="hint" style="margin:4px 0 0">Si no se cortó, le llega a Dirección para que quite ese corte.</div>`}</div>`).join('')}
+    ${sinCorte.map(x=>`<div class="card" style="margin-top:10px;border:2px solid #ca8a04">
+      <div style="font-weight:900;font-size:17px">${sw(x.id)} ${pzpColor(x.id)}</div>
+      <div style="margin-top:4px;font-size:15px">Anotaste piezas, pero tu cierre del ${dia} <b>no dice que se cortó ${pzpColor(x.id)}</b>.</div>
+      <label class="hint" style="display:block;margin-top:8px;font-weight:800">¿Cuántas hojas completas de ${pzpColor(x.id)} se cortaron?</label>
+      <div style="display:flex;gap:8px;margin-top:4px"><input id="hccol-${x.id}" type="number" min="0" inputmode="decimal" value="${x.h||''}" style="width:90px;min-width:90px;margin:0;font-size:18px;font-weight:900;text-align:center">
+        <button class="btn" style="flex:1;margin:0;min-height:48px;background:#16a34a" onclick="hcColSi('${x.id}')">✂️ Sí, se cortaron</button></div>
+      <button class="btn" style="width:100%;min-height:44px;margin-top:8px;background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none" onclick="document.getElementById('hccol-ret-${x.id}').hidden=false">♻️ No: salieron de un retazo o de hojas ya cortadas</button>
+      <div id="hccol-ret-${x.id}" hidden style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(14,116,144,.12);font-size:14px">Entonces bórralas de ${pzpColor(x.id)} y anótalas en <b>📄 Hoja 2: retazo y recortada</b>.</div>
+      <button class="btn" style="width:100%;min-height:44px;margin-top:8px;background:transparent;color:#dc2626;border:2px solid #dc2626;box-shadow:none" onclick="hcColQuitar('${x.id}')">🗑️ Me equivoqué: las anoté en otro día (bórralas de aquí)</button></div>`).join('')}`, '#0e7490'); }
+function hcColQuitar(id){ if(!hcCap || !confirm(`🗑️ ${pzpColor(id)}: se borra lo anotado en la hoja del ${pzpFmtDia(hcFecha)}.\n\nÚsalo solo si esas piezas ya están en la hoja de otro día.\n\n¿Borrar?`)) return;
+  delete (hcCap.corte||{})[id]; hcBorrGuardar(); hcColCerrar(); hcRender(); hcGuardar(); }
+// v360 (pedido por Dirección: «aún no me sale que se cortó para saber si está bien la merma»): en la hoja de corte, cada color que cortó
+// el cierre con su «🔍 ¿Qué salió?» (hcMermaVer), aunque no haya merma que aprobar; en rojo si no se anotó qué salió.
+function hcRevisarHtml(){ const cs = hcCortesCierre(), ids = Object.keys(cs).filter(id=>Number(cs[id])>0.0005); if(!ids.length) return '';
+  const doc = (pzpD.dias||[]).find(x=>x.fecha===hcFecha) || {};
+  return `<div class="card" style="border:2px solid #b45309"><b>🔍 ¿Qué salió de las hojas? · ${pzpFmtDia(hcFecha)}</b><div class="hint" style="margin:2px 0 4px">Cada color que cortó el cierre: lo que salió y si la merma es correcta (aunque no haya merma que aprobar).</div>
+    ${ids.map(id=>{ const falta = !hcColorTiene((doc.corte||{})[id]); return `<button class="btn small" style="margin:4px 6px 0 0;background:${falta?'#dc2626':'#b45309'}" onclick="hcMermaVer('${modulo()}','${hcFecha}','${id}',null)">${pzpColor(id)} · ${fmtNum(cs[id])} hoja${Number(cs[id])===1?'':'s'}${falta?' · ⚠️ no dice qué salió':''}</button>`; }).join('')}</div>`; }
+function hcColCerrar(){ const ov = document.getElementById('hc-col-ov'); if(ov) ov.remove(); }
+function hcColAnotar(id){ hcColCerrar(); hcTab = /^mdf/.test(id) ? 'mdf' : 'mel'; hcColor = id; hcOtra = null; hcRender(); window.scrollTo(0,0); }
+function hcColNo(id, q){ if(!hcColA) return; if(!confirm(`🚫 ${pzpColor(id)}: ¿seguro que NO se cortó ese día?\n\nEl cierre dice ${fmtNum(q)} hoja(s). Le llega a Dirección para que quite ese corte.`)) return;
+  hcColA.r[id] = 'no'; hcColCerrar(); hcGuardar(); }
+function hcColSi(id){ if(!hcColA) return; const v = Number(String((document.getElementById('hccol-'+id)||{}).value||'').replace(',','.'));
+  if(!(v>0) || v>200) return alert('Escribe cuántas hojas completas se cortaron (más de 0).');
+  if(!confirm(`✂️ ${pzpColor(id)}: se anota que se cortaron ${fmtNum(v)} hoja(s) completas el ${pzpFmtDia(hcColA.f)}.\n\nPasan de completas a cortado (el total no cambia). Si un cierre de después ya las contó, se pasan de ese corte a este día: no se descuentan dos veces.\n\n¿Seguir?`)) return;
+  hcColA.r[id] = v; hcColCerrar(); hcGuardar(); }
+// Anota los cortes que dijo el coordinador (una sola vez por color y día) y devuelve cuántos se anotaron.
+async function hcColAplicar(mod, f){ const A = (hcColA && hcColA.mod===mod && hcColA.f===f) ? hcColA.r : {}; let n = 0;
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
+  const ci = ((pzpD && pzpD.cierres)||[]).filter(x=>x.dia===f && !x.tipo).map(x=>x.fecha).sort().pop();
+  const fecha = f===fechaHoyLocal() ? ahora : (ci || new Date(f+'T23:00:00').toISOString());
+  for(const id of Object.keys(A)){ const q = Number(A[id]); if(!(q>0)) continue;
+    const ya = ((pzpD && pzpD.movs)||[]).some(m=>m.tipo==='corte' && m.motivo==='corteDeHoja' && m.itemId===id && !m.anulado && m.estado!=='rechazado' && m.fecha && diaLocal(m.fecha)===f); if(ya) continue;
+    const it = CATALOGO.find(i=>i.id===id); if(!it) continue;
+    // Lo que un cierre no contó sale en el corte del siguiente cierre que sí contó ese color (Escobedo: el lun 7 no contó MDF y el
+    // mar 8 cortó 6). Si ya pasó, esas hojas se PASAN de ese corte a este día: las completas no bajan otra vez.
+    const sig = ((pzpD && pzpD.movs)||[]).filter(m=>m.tipo==='corte' && m.cierreTurno && m.itemId===id && !m.anulado && m.estado!=='rechazado' && m.fecha && diaLocal(m.fecha) > f).sort((a,b)=>a.fecha.localeCompare(b.fecha))[0];
+    let pasa = 0;
+    if(sig){ pasa = Math.min(q, Number(sig.cantidad)||0); const queda = fmtNum((Number(sig.cantidad)||0) - pasa);
+      await db.collection('movimientos').doc(sig.id).update(Object.assign({nota:(sig.nota||'')+` · ${fmtNum(pasa)} de estas hojas se cortaron el ${pzpFmtDia(f)} (hoja de corte)`, correcciones:(sig.correcciones||[]).concat([{en:ahora, por:quien, antes:Number(sig.cantidad), ahora:queda, nota:'Se pasaron al '+f+' (hoja de corte)'}])},
+        queda > 0.0005 ? {cantidad:queda} : {estado:'rechazado', anulado:true}));
+      try{ hcDesperdicioSync(mod, diaLocal(sig.fecha)); }catch(e){} }
+    await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:id, itemNombre:it.nombre, tipo:'corte', cantidad:q, motivo:'corteDeHoja', hojaCorte:{fecha:f}, fecha, estado:'aprobado', loteId:cryptoId(), creadoPor:quien,
+      ...(pasa ? {pasadoDe:{movId:sig.id, q:pasa}} : {}),
+      nota:`Hoja de corte del ${pzpFmtDia(f)}: se cortaron ${fmtNum(q)} hoja(s) y el cierre no lo tenía (lo anotó ${String(quien).split('@')[0]})${pasa?` · ${fmtNum(pasa)} se pasaron del corte del ${pzpFmtDia(diaLocal(sig.fecha))}`:''}`}); n++; }
+  if(n) await pzpCargar(mod); return n; }
+
+// ---- 3 · Dirección corrige con un botón ----
+let _dirCorr = [], _dirCorrT = 0;
+// Cierre con datos viejos: lo que el celular creía que había contra lo que dicen hoy los movimientos de antes del cierre.
+// Solo sale si el cierre descontó DE MÁS (lo de menos se arregla solo en el siguiente cierre).
+function cierreViejoCalc(mod, movsMod, iniDocs){
+  const r = resetMap[mod] || null, desde = sumarDiasISO(fechaHoyLocal(), -14), out = [];
+  const L = movsMod.filter(m=>m.cierreTurno && m.estado!=='rechazado' && !m.anulado && !m.revDatos && m.fecha && (!r || m.fecha > r) && diaLocal(m.fecha) >= desde
+    && ((m.tipo==='salida' && m.conteoCierre) || (m.tipo==='corte' && m.conteoCompletas) || (m.tipo==='ajuste' && m.motivo==='cierreCompletasDeMas')));
+  const porT = {}, porItem = {}; L.forEach(m=>{ (porT[m.fecha] = porT[m.fecha]||[]).push(m); }); movsMod.forEach(m=>{ (porItem[m.itemId] = porItem[m.itemId]||[]).push(m); });
+  // lo que dice HOY el inventario oficial de ese artículo (para comparar con lo que hay en el taller)
+  const hoyDe = (id, b) => { try{ const x = calcularFormula(id, b.inicial, b.inicialCortado, (porItem[id]||[]).filter(y=>(!b.desde || (y.fecha||'') > b.desde) && cuentaEnInventario(y))); return {final:fmtNum(x.final), completas:fmtNum(x.completas)}; }catch(e){ return {}; } };
+  Object.keys(porT).sort().forEach(T=>{ const filas = [];
+    porT[T].forEach(m=>{ const id = m.itemId, it = CATALOGO.find(i=>i.id===id); if(!it) return;
+      const d = (iniDocs||[]).find(x=>x.itemId===id), b = lineaBase(r, d ? {cantidad:d.cantidad, cortado:d.cortado, fecha:d.fecha} : null);
+      const antes = (porItem[id]||[]).filter(x=>(!b.desde || (x.fecha||'') > b.desde) && (x.fecha||'') < T);
+      if(m.tipo==='salida'){
+        let q = calcularFormula(id, b.inicial, b.inicialCortado, antes.filter(cuentaEnInventario)).final;
+        antes.forEach(x=>{ if(x.estado==='pendiente' && !cuentaEnInventario(x) && ['salida','merma','garantia','instalacion'].includes(x.tipo)) q -= Number(x.cantidad)||0; });
+        // Solo lo que se descontó por creer que había MÁS de lo que había (datos viejos); nada más.
+        const esp = fmtNum(q), e0 = Number(m.conteoCierre.esperado), cont = Number(m.conteoCierre.contado), de = fmtNum(Math.min(Number(m.cantidad), e0 - esp));
+        if(de >= Math.max(1, 0.01*Math.max(Math.abs(e0), Math.abs(esp)))) filas.push({m, id, n:it.nombre, u:it.unidad||'', e0, esp, cont, antes:Number(m.cantidad), ahora:fmtNum(Number(m.cantidad) - de), hoy:hoyDe(id, b).final});
+        return; }
+      const sim = calcularFormula(id, b.inicial, b.inicialCortado, antes.filter(x=>x.estado!=='rechazado')), esp = fmtNum(sim.completas);
+      let cc = m.conteoCompletas; if(!cc){ const x = /esperaba ([\d.]+) completas y contaron ([\d.]+)/.exec(m.nota||''); if(x) cc = {esperado:Number(x[1]), contado:Number(x[2])}; } if(!cc) return;
+      const e0 = Number(cc.esperado), cont = Number(cc.contado);
+      // corte: creía que había más completas (cortó de más) · hojas de más: creía que había menos (sobraron de más)
+      const de = fmtNum(Math.min(Number(m.cantidad), m.tipo==='corte' ? e0 - esp : esp - e0));
+      if(de >= 0.5) filas.push({m, id, n:it.nombre, u:'hojas', e0, esp, cont, antes:Number(m.cantidad), ahora:fmtNum(Number(m.cantidad) - de), hoja:true, deMas:m.tipo==='ajuste', hoy:hoyDe(id, b).completas}); });
+    if(!filas.length) return;
+    // ¿Le faltaba el cierre anterior? Si lo de más es justo lo que ya había descontado ese cierre, se dice cuál.
+    const prevT = [...new Set(movsMod.filter(m=>m.cierreTurno && m.fecha && m.fecha < T && m.estado!=='rechazado').map(m=>m.fecha))].sort().pop();
+    let causa = '';
+    if(prevT){ const pm = movsMod.filter(m=>m.fecha===prevT && m.cierreTurno && (m.tipo==='salida' || m.tipo==='corte'));
+      const ok = filas.filter(f=>{ const x = pm.find(p=>p.itemId===f.id); return x && Math.abs((f.e0 - f.esp) - Number(x.cantidad)) < 0.6; }).length;
+      if(ok >= Math.ceil(filas.length/2)) causa = 'El celular no tenía el cierre del '+fCorta(diaLocal(prevT))+': volvió a descontar lo que ese cierre ya había descontado.'; }
+    out.push({tipo:'cierre', id:'cv_'+mod+'_'+T, mod, T, dia:diaLocal(T), por:String(porT[T][0].creadoPor||'').split('@')[0], causa:causa || 'Cuando se hizo, el celular no tenía todo lo que ya se había anotado antes (o algo de antes se corrigió después).', filas}); });
+  return out; }
+// Auditoría ya aplicada cuyo «debe haber» de piezas cambió con algo que llegó después de contar (p. ej. una hoja de corte).
+// Solo cuenta lo que trajo una hoja de corte de un día ANTERIOR a la auditoría que llegó tarde (guardada 15 min antes de tomar lo
+// que debe haber, o después), y solo en sus colores. La hoja del mismo día no: el corte pudo ser después de contar (Escobedo, 4-dic).
+function audTardeHojas(D, h){ const t = h.tomado || h.fecha, t0 = new Date(new Date(t).getTime() - 15*60000).toISOString(), dia = diaLocal(t);
+  return (D.dias||[]).filter(x=>x.hojaCoord && (x.fecha||'') < dia && (x.hojaGuardado||'') >= t0); }
+// Las piezas a la medida (puertas, fijos, marcos, paredes falsas) no: salen de lo apartado y su cuenta todavía no es firme (Saltillo, 8-dic:
+// de un respaldo a otro dejaron de salir en negativo y corregirlas habría sumado 7.8 hojas de Nogal).
+function audTardeMedida(n){ return /^(Puerta|Marco|Fijo|Pared falsa|Extensión de fijo) \d/.test(String(n||'')); } // «Puerta de zapatera» o «Marco de espejo» sí entran
+function audTardeColores(L){ const s = new Set(); L.forEach(x=>{ Object.keys(x.corte||{}).forEach(id=>s.add(id)); (x.retFilas||[]).forEach(r=>r.itemId && s.add(r.itemId)); (x.recortes||[]).forEach(r=>r.itemId && s.add(r.itemId)); }); return s; }
+function audTardeCalc(D, h){
+  const tarde = audTardeHojas(D, h); if(!tarde.length) return null; const cols = audTardeColores(tarde);
+  const D2 = Object.assign({}, D, {audv:(D.audv||[]).filter(a=>a.id!==h.id)}), R = pzpCalcular(D2, h.tomado || h.fecha); if(!R) return null;
+  const difs = h.difs||[], resol = h.resol||{}, filas = [];
+  (h.grupos||[]).forEach(g=>(g.rows||[]).forEach(r=>{ if(!String(r.k).startsWith('p_') || !r.itemId || !cols.has(r.itemId) || audTardeMedida(r.n)) return;
+    const key = String(r.k).slice(2), dOld = Number(r.d)||0, dNew = fmtNum(Math.max(0, Number(R.T[key])||0)); if(Math.abs(dNew - dOld) < 1) return;
+    const df = difs.find(x=>x.k===r.k); if(df && !resol[r.k]) return; // aún sin aplicar: se corrige al aplicar
+    const difOld = df ? Number(df.dif)||0 : 0, cont = fmtNum(dOld + difOld), difNew = fmtNum(cont - dNew), rs = resol[r.k];
+    // Se corrige para que las piezas queden como se contaron (la auditoría es el punto de partida, v345). En hojas no cambia nada:
+    // el cuadre del cortado compensa lo mismo. Lo que se cobró (deuda) no se toca solo.
+    const auto = !(rs && rs.acc==='deuda');
+    filas.push({k:r.k, itemId:r.itemId, n:r.n, pk:r.pk || (df && df.pk) || null, area:Number(r.area) || Number(df && df.area) || pzpArea(key.split('|')[1]), dOld, dNew, cont, difOld, difNew, auto}); }));
+  return filas.length ? {tipo:'aud', id:'at_'+h.id, mod:h.modulo, audId:h.id, dia:diaLocal(h.fecha), hojas:tarde.map(x=>x.fecha).sort(), filas} : null; }
+async function dirCorrCargar(forzar){
+  if(!esAdmin() || (!forzar && Date.now()-_dirCorrT < 300000)) return; _dirCorrT = Date.now();
+  const out = [], hace14 = sumarDiasISO(fechaHoyLocal(), -14);
+  try{ const [sm, si, sp] = await Promise.all([db.collection('movimientos').get(), db.collection('inicial').get(), db.collection('piezasPrueba').get()]);
+    const M = sm.docs.map(d=>({id:d.id, ...d.data()})), I = si.docs.map(d=>d.data()), P = sp.docs.map(d=>({id:d.id, ...d.data()}));
+    for(const md of MODULOS){ const mod = md.nombre; if(!sisNuevoMod(mod)) continue; const mm = M.filter(x=>x.modulo===mod);
+      try{ cierreViejoCalc(mod, mm, I.filter(x=>x.modulo===mod)).forEach(x=>out.push(x)); }catch(e){ console.warn('cierre viejo', e); }
+      P.filter(x=>x.tipo==='dia' && x.modulo===mod && x.noCorte).forEach(doc=>Object.keys(doc.noCorte).forEach(id=>{ const n = doc.noCorte[id]; if(!n || n.dec) return;
+        const cs = mm.filter(x=>x.tipo==='corte' && x.itemId===id && x.estado!=='rechazado' && !x.anulado && x.fecha && diaLocal(x.fecha)===doc.fecha); if(!cs.length) return;
+        out.push({tipo:'noCorte', id:'nc_'+mod+'_'+doc.fecha+'_'+id, mod, dia:doc.fecha, itemId:id, q:fmtNum(cs.reduce((t,x)=>t+(Number(x.cantidad)||0),0)), por:String(n.por||'').split('@')[0], movIds:cs.map(x=>x.id)}); }));
+      const hs = P.filter(x=>x.tipo==='audVerif' && x.modulo===mod && !x.tardeRev && (x.fecha||'') >= hace14 && Object.keys(x.resol||{}).length);
+      if(hs.length){ try{ const D = await pzpLeer(mod); hs.forEach(h=>{ const r = audTardeCalc(D, h); if(r) out.push(r); }); }catch(e){ console.warn('auditoría tarde', e); } } }
+  }catch(e){ console.warn('dirCorr', e); return; }
+  const firma = xs => JSON.stringify(xs.map(x=>x.id+'|'+((x.filas||[]).length)));
+  const cambio = firma(out)!==firma(_dirCorr); _dirCorr = out; if(cambio && current==='home' && typeof enDirModo==='function' && enDirModo()) renderHomeDir(); }
+function dirCorrFila(x){ // renglón de «Por decidir»
+  if(x.tipo==='cierre') return {t:`${x.mod}: el cierre del ${fCorta(x.dia)} descontó de más`, s:x.filas.slice().sort((a,b)=>(b.hoja?1:0)-(a.hoja?1:0) || (b.antes-b.ahora)-(a.antes-a.ahora)).slice(0,3).map(f=>`${fmtNum(f.antes - f.ahora)} ${f.hoja?(f.deMas?'hojas de más de ':'hojas cortadas de ')+f.n.replace(/^Melamina /,''):f.u+' de '+f.n}`).join(' · ')+(x.filas.length>3?` y ${x.filas.length-3} más`:'')+' · el celular no tenía lo último'};
+  if(x.tipo==='noCorte') return {t:`${x.mod}: dice que no cortó ${pzpColor(x.itemId)} el ${fCorta(x.dia)}`, s:`El cierre marcó ${fmtNum(x.q)} hoja(s) · tú decides si se quita el corte`};
+  return {t:`${x.mod}: auditoría del ${fCorta(x.dia)} con datos que llegaron después`, s:x.filas.slice(0,2).map(f=>`${f.n}: debía haber ${fmtNum(f.dNew)}, no ${fmtNum(f.dOld)}`).join(' · ')+' · en hojas no cambia nada'}; }
+function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return toast('Ya no está pendiente.');
+  const botNo = `<button class="btn" style="width:100%;min-height:44px;margin-top:8px;background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none" onclick="dirCorrNoEs('${x.id}')">No es error (dejarlo así)</button>`;
+  const renglon = (t, l1, l2) => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="font-weight:900;font-size:15px">${t}</div><div class="hint" style="margin:1px 0 0;font-size:13.5px">${l1}</div><div style="font-size:14.5px;margin-top:1px">${l2}</div></div>`;
+  const nom = n => herrEsc(String(n||'').replace(/^Melamina /,''));
+  let html;
+  if(x.tipo==='cierre'){
+    const fs = x.filas.map((f,i)=>Object.assign({i}, f)).sort((a,b)=>(b.hoja?1:0)-(a.hoja?1:0) || (b.antes-b.ahora)-(a.antes-a.ahora));
+    const casilla = f => `<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="dcsel-${f.i}" ${f.hoja?'':'checked'} style="width:24px;height:24px;min-width:24px;margin:10px 0 0;accent-color:#16a34a"><div style="flex:1;min-width:0">`;
+    // Hoy y con ✅: las hojas se pueden contar; si al contarlas ya cuadra con «hoy», no se toca (Saltillo, 8-dic: el MDF sí se cortó después).
+    const hoyTxt = f => { if(f.hoy==null || isNaN(f.hoy)) return ''; const r = fmtNum(f.antes - f.ahora), q = fmtNum(f.hoy + (f.deMas ? -r : r));
+      return `<div style="font-size:13.5px;margin-top:3px;padding:4px 8px;border-radius:8px;background:${f.hoja?'#fef9c3':'#f1f5f9'}">Hoy la app dice <b>${fmtNum(f.hoy)}</b>${f.hoja?' completas':''} · con ✅ quedarían <b>${q}</b>${f.hoja?`<br><b>Cuéntalas:</b> ponle ✅ solo si en el taller hay ${q}.`:''}</div>`; };
+    html = `<div style="font-size:19px;font-weight:900;padding:0 4px">🔧 ${x.mod} · cierre del ${fCorta(x.dia)}${x.por?' ('+herrEsc(x.por)+')':''}</div>
+      <div class="card" style="margin-top:8px;border:2px solid #dc2626"><b>Qué pasó</b><div style="margin-top:3px;font-size:14.5px">${x.causa}</div>
+      <div class="hint" style="margin:6px 0 0;font-weight:700">✅ = se corrige. Quítale la palomita a lo que ya está bien. Las hojas vienen sin palomita: cuéntalas primero.</div>
+      <div style="margin-top:4px">${fs.map(f=>casilla(f)+renglon(nom(f.n)+(f.hoja?(f.deMas?' · hojas de más':' · hojas cortadas'):''),
+        `El celular creía que había ${fmtNum(f.e0)} · había <b>${fmtNum(f.esp)}</b> · contó ${fmtNum(f.cont)}`,
+        `${f.hoja&&!f.deMas?'Se cortaron':'Se descontó'} ${fmtNum(f.antes)} → <b style="color:#16a34a">debió ser ${fmtNum(f.ahora)}</b> · regresan <b>${fmtNum(f.antes - f.ahora)}</b>${f.hoja?(f.deMas?' (no entran)':' a completas'):' '+herrEsc(f.u)}`)+hoyTxt(f)+'</div></label>').join('')}</div></div>
+      <div class="card" style="margin-top:8px;border:2px solid #16a34a"><b>✅ Al corregir</b><div style="margin-top:3px;font-size:14.5px">Lo que tiene ✅ queda como «debió ser»: igual a lo que contó ese día. Lo que no, se queda como está y ya no te sale. Queda anotado quién lo corrigió y qué decía antes.</div>
+      <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:#16a34a" onclick="dirCorrCierre('${x.id}')">✅ Corregir el cierre</button>${botNo}</div>`; }
+  else if(x.tipo==='noCorte'){
+    html = `<div style="font-size:19px;font-weight:900;padding:0 4px">✂️ ${x.mod} · ${pzpColor(x.itemId)} · ${fCorta(x.dia)}</div>
+      <div class="card" style="margin-top:8px;border:2px solid #ca8a04;font-size:15px">El cierre dice que se cortaron <b>${fmtNum(x.q)} hoja(s)</b> y ${herrEsc(x.por||'el coordinador')} dice en su hoja de corte que <b>no se cortaron</b>.</div>
+      <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:#dc2626" onclick="dirCorrNoCorte('${x.id}','quitar')">🗑️ Quitar ese corte (las ${fmtNum(x.q)} hojas regresan a completas)</button>
+      <button class="btn" style="width:100%;min-height:48px;margin-top:8px;background:#0e7490" onclick="dirCorrNoCorte('${x.id}','si')">✂️ Sí se cortaron: que anote qué salió</button>`; }
+  else { const A = x.filas.filter(f=>f.auto), B = x.filas.filter(f=>!f.auto);
+    const lista = fs => fs.map(f=>renglon(`${herrEsc(pzpColor(f.itemId))} · ${herrEsc(f.n)}`, `Contaste ${fmtNum(f.cont)}`,
+      `Debía haber ${fmtNum(f.dOld)} → <b>${fmtNum(f.dNew)}</b> · diferencia ${f.difOld>0?'+':''}${fmtNum(f.difOld)} → <b>${f.difNew>0?'+':''}${fmtNum(f.difNew)}</b>`)).join('');
+    html = `<div style="font-size:19px;font-weight:900;padding:0 4px">🔍 ${x.mod} · auditoría del ${fCorta(x.dia)}</div>
+      <div class="card" style="margin-top:8px;border:2px solid #ca8a04"><b>Qué pasó</b><div style="margin-top:3px;font-size:14.5px">La hoja de corte del ${(x.hojas||[]).map(fCorta).join(' y ')} llegó a tu celular después de que tomaste lo que debía haber. Con ella cambia lo que debía haber.</div>
+      ${A.length?`<div style="margin-top:6px">${lista(A)}</div>`:''}</div>
+      ${A.length?`<div class="card" style="margin-top:8px;border:2px solid #16a34a"><b>✅ Al corregir</b><div style="margin-top:3px;font-size:14.5px">Las piezas quedan como las contaste. <b>En hojas no cambia nada</b>: lo que cambia en piezas se compensa en el cuadre del cortado.</div>
+      <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:#16a34a" onclick="dirCorrAud('${x.id}')">✅ Corregir la auditoría</button>${B.length?'':botNo}</div>`:''}
+      ${B.length?`<div class="card" style="margin-top:8px;border:2px solid #94a3b8"><b>Para revisar (no se corrige solo)</b><div class="hint" style="margin:2px 0 0">Esas se cobraron (deuda): revísalas antes de cambiarlas.</div>${lista(B)}${botNo}</div>`:''}`; }
+  v360Ov('dir-corr', html); }
+async function dirCorrCierre(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return;
+  // casillas: lo que Dirección dejó sin palomita está bien (p. ej. contó las hojas y cuadran): solo se marca como revisado
+  const sel = x.filas.map((f,i)=>{ const el = document.getElementById('dcsel-'+i); return el ? !!el.checked : true; });
+  if(!sel.some(Boolean)) return dirCorrNoEs(id);
+  if(!(await v360Pin('corregir el cierre del '+fCorta(x.dia)))) return;
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
+  try{ for(const [i, f] of x.filas.entries()){ const m = f.m, cero = f.ahora < 0.0005;
+      if(!sel[i]){ await db.collection('movimientos').doc(m.id).update({revDatos:{acc:'ok', por:quien, en:ahora}}); continue; }
+      const nota = `✏️ Corregido por Dirección (el celular no tenía lo último): había ${fmtNum(f.esp)}, no ${fmtNum(f.e0)}; ${f.deMas?'de más':(m.tipo==='corte'?'se cortaron':'se usó')} ${fmtNum(f.ahora)}, no ${fmtNum(f.antes)}`;
+      const upd = {correccion:{fecha:ahora, por:quien, motivo:'Cierre con datos viejos', antes:{itemId:m.itemId, itemNombre:m.itemNombre, cantidad:m.cantidad}}, revDatos:{acc:'corregido', por:quien, en:ahora, antes:f.antes, ahora:f.ahora}, nota:(m.nota?m.nota+' · ':'')+nota};
+      if(cero) Object.assign(upd, {estado:'rechazado', anulado:true}); else Object.assign(upd, {cantidad:f.ahora}, m.tipo==='ajuste'?{completasDelta:f.ahora}:{});
+      await db.collection('movimientos').doc(m.id).update(upd); }
+    if(x.filas.some((f,i)=>sel[i] && f.m.tipo==='corte')){ try{ if(hcActivo(x.mod)){ pzpD = null; await hcDesperdicioSync(x.mod, x.dia); } }catch(e){} }
+  }catch(e){ return alert('Error: '+e.message); }
+  const ov = document.getElementById('dir-corr'); if(ov) ov.remove(); toast('✅ Cierre corregido'); _dirCorrT = 0; _dirHCT = 0; await dirCorrCargar(true); if(current==='home') renderHome(); }
+async function dirCorrNoEs(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return; if(!confirm('¿Dejarlo así? Ya no te vuelve a salir.')) return;
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
+  try{ if(x.tipo==='cierre'){ for(const f of x.filas) await db.collection('movimientos').doc(f.m.id).update({revDatos:{acc:'ok', por:quien, en:ahora}}); }
+    else if(x.tipo==='aud') await db.collection('piezasPrueba').doc(x.audId).update({tardeRev:{por:quien, en:ahora}}); }catch(e){ return alert('Error: '+e.message); }
+  const ov = document.getElementById('dir-corr'); if(ov) ov.remove(); _dirCorr = _dirCorr.filter(y=>y.id!==id); if(current==='home') renderHome(); }
+async function dirCorrNoCorte(id, acc){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return;
+  if(acc==='quitar' && !(await v360Pin('quitar el corte de '+pzpColor(x.itemId)+' del '+fCorta(x.dia)))) return;
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
+  try{ if(acc==='quitar') for(const mid of x.movIds){ const g = await db.collection('movimientos').doc(mid).get(); const m = g && g.data ? g.data() : null; if(!m || m.anulado) continue;
+        await db.collection('movimientos').doc(mid).update({estado:'rechazado', anulado:true, correccion:{fecha:ahora, por:quien, anulado:true, motivo:'El coordinador dice que no se cortó', antes:{itemId:m.itemId, itemNombre:m.itemNombre, cantidad:m.cantidad}}, nota:(m.nota?m.nota+' · ':'')+'🗑️ Quitado por Dirección: no se cortó (lo dijo el coordinador en su hoja de corte)'}); }
+    const g = await db.collection('piezasPrueba').doc('dia_'+x.mod+'_'+x.dia).get(); const doc = g && g.data ? g.data() : null;
+    if(doc){ const no = Object.assign({}, doc.noCorte||{}); no[x.itemId] = Object.assign({}, no[x.itemId]||{}, {dec:acc, decPor:quien, decEn:ahora}); await db.collection('piezasPrueba').doc('dia_'+x.mod+'_'+x.dia).update({noCorte:no}); }
+    if(acc==='quitar'){ try{ if(hcActivo(x.mod)){ pzpD = null; await hcDesperdicioSync(x.mod, x.dia); } }catch(e){} }
+  }catch(e){ return alert('Error: '+e.message); }
+  const ov = document.getElementById('dir-corr'); if(ov) ov.remove(); toast(acc==='quitar'?'🗑️ Corte quitado':'✂️ Le sale que anote qué salió'); _dirCorrT = 0; _dirHCT = 0; await dirCorrCargar(true); if(current==='home') renderHome(); }
+async function dirCorrAud(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return; const filas = x.filas.filter(f=>f.auto); if(!filas.length) return;
+  if(!(await v360Pin('corregir la auditoría del '+fCorta(x.dia)))) return;
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
+  try{ const g = await db.collection('piezasPrueba').doc(x.audId).get(); const h = g && g.data ? g.data() : null; if(!h) return alert('No encontré la auditoría.');
+    const M = (await db.collection('movimientos').where('modulo','==',x.mod).get()).docs.map(d=>({id:d.id, ...d.data()}));
+    const act = m => m.hojaDiaId===x.audId && m.estado!=='rechazado' && !m.anulado, nota0 = 'Auditoría '+fCorta(x.dia), porColor = {};
+    const anular = (m, por) => db.collection('movimientos').doc(m.id).update({estado:'rechazado', anulado:true, correccion:{fecha:ahora, por:quien, anulado:true, motivo:'Auditoría con datos que llegaron después de contar', antes:{itemId:m.itemId, itemNombre:m.itemNombre, cantidad:m.cantidad}}, nota:(m.nota?m.nota+' · ':'')+'🔁 '+por});
+    for(const f of filas){ const it = CATALOGO.find(i=>i.id===f.itemId)||{};
+      for(const m of M.filter(m=>act(m) && m.difK===f.k)) await anular(m, `Corregida: debía haber ${fmtNum(f.dNew)}, no ${fmtNum(f.dOld)} (llegó después de contar)`);
+      const dimK = String(f.k).slice(2).split('|')[1], hEq = q => Math.round(Math.abs(q)*f.area/HD_HOJA*10000)/10000;
+      const pzL = q => f.pk ? [{k:f.pk, q}] : [{k:null, dim:dimK, n:String(f.n||'Pieza').replace(/\s*\d+(\.\d+)?×\d+(\.\d+)?.*$/,''), q}];
+      const base = {modulo:x.mod, itemId:f.itemId, itemNombre:it.nombre||f.n, fecha:ahora, estado:'aprobado', creadoPor:quien, hojaDiaId:x.audId, difK:f.k, nota:`${nota0} · ${f.n} · corregida: debía haber ${fmtNum(f.dNew)} (llegó después de contar)`};
+      if(f.difNew > 0.0005) await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'devolucion', motivo:'piezasEncontradas', cantidad:hEq(f.difNew), piezasDetalle:[fmtNum(f.difNew)+' '+f.n], piezasPz:pzL(fmtNum(f.difNew))}));
+      else if(f.difNew < -0.0005) await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'merma', motivo:'hojaDia', lado:'cortado', cantidad:hEq(f.difNew), piezasPz:pzL(fmtNum(-f.difNew))}));
+      porColor[f.itemId] = (porColor[f.itemId]||0) + (hEq(f.difNew)*Math.sign(f.difNew) - hEq(f.difOld)*Math.sign(f.difOld)); }
+    // el cuadre del cortado de cada color compensa lo mismo: en hojas no cambia nada
+    const cuad = {};
+    for(const id of Object.keys(porColor)){ const it = CATALOGO.find(i=>i.id===id)||{}, k = 'c_'+id, mv = M.filter(m=>act(m) && m.difK===k);
+      const vOld = mv.reduce((t,m)=>t + (m.tipo==='merma' ? -(Number(m.cantidad)||0) : (Number(m.cortadoDelta)||0)), 0), vNew = Math.round((vOld - porColor[id])*10000)/10000; cuad[id] = {vOld, vNew};
+      for(const m of mv) await anular(m, 'Corregido: el cuadre cambia lo mismo que las piezas (llegó después de contar)');
+      const base = {modulo:x.mod, itemId:id, itemNombre:it.nombre||id, fecha:ahora, estado:'aprobado', creadoPor:quien, hojaDiaId:x.audId, difK:k, motivo:'audCortado', nota:`${nota0} · Cortado: cuadre con las piezas y retazos contados · corregido (llegó después de contar)`};
+      if(vNew < -0.0005) await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'merma', lado:'cortado', cantidad:-vNew}));
+      else if(vNew > 0.0005) await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'ajuste', cantidad:vNew, completasDelta:0, cortadoDelta:vNew})); }
+    // la auditoría guarda lo corregido (su PDF sale con lo nuevo)
+    const difs = (h.difs||[]).map(d=>{ const f = filas.find(z=>z.k===d.k); if(f) return Object.assign({}, d, {teo:f.dNew, dif:f.difNew});
+      const c = String(d.k).startsWith('c_') && cuad[d.itemId]; return c ? Object.assign({}, d, {dif:fmtNum(c.vNew), fis:fmtNum((Number(d.teo)||0)+c.vNew)}) : d; });
+    const grupos = (h.grupos||[]).map(g=>Object.assign({}, g, {rows:(g.rows||[]).map(r=>{ const f = filas.find(z=>z.k===r.k); return f ? Object.assign({}, r, {d:f.dNew}) : r; })}));
+    await db.collection('piezasPrueba').doc(x.audId).update({difs, grupos, tardeCorr:(h.tardeCorr||[]).concat([{en:ahora, por:quien, filas:filas.map(f=>({k:f.k, n:f.n, dOld:f.dOld, dNew:f.dNew, difOld:f.difOld, difNew:f.difNew}))}])});
+  }catch(e){ return alert('Error: '+e.message); }
+  const ov = document.getElementById('dir-corr'); if(ov) ov.remove(); toast('✅ Auditoría corregida'); _dirCorrT = 0; _dirHCT = 0; await dirCorrCargar(true); if(current==='home') renderHome(); }
+
+// ---- 4 · Auditoría: lo que llega después de contar ----
+// Al guardar: ¿cambió lo que debe haber de piezas desde que empezaste? (Saltillo, 7-dic: la hoja del sábado llegó 1 minuto después)
+async function audVRevisarTarde(V){ try{ if(typeof syncAll==='function') await syncAll(); }catch(e){}
+  const D = await pzpLeer(V.mod), R = pzpCalcular(D); if(!R) return []; const out = [];
+  V.G.forEach(g=>g.rows.forEach(r=>{ if(!String(r.k).startsWith('p_')) return; const dN = fmtNum(Math.max(0, Number(R.T[String(r.k).slice(2)])||0)), d0 = Number(r.d)||0;
+    if(Math.abs(dN - d0) >= 1) out.push({g:pzpColor(r.itemId), n:r.n, d0, dN}); }));
+  return out; }
+// Al aplicar (puede ser otro día): las diferencias de piezas que todavía no se aplican se vuelven a sacar con lo que llegó después.
+// El cuadre del cortado cambia lo mismo al revés: en hojas no cambia nada.
+async function audTardePend(h){ const D = await pzpLeer(h.modulo), tarde = audTardeHojas(D, h); if(!tarde.length) return []; const cols = audTardeColores(tarde);
+  const D2 = Object.assign({}, D, {audv:(D.audv||[]).filter(a=>a.id!==h.id)}), R = pzpCalcular(D2, h.tomado || h.fecha); if(!R) return [];
+  const resol = h.resol||{}, out = [];
+  (h.grupos||[]).forEach(g=>(g.rows||[]).forEach(r=>{ if(!String(r.k).startsWith('p_') || !r.itemId || resol[r.k] || !cols.has(r.itemId) || audTardeMedida(r.n)) return;
+    const key = String(r.k).slice(2), d0 = Number(r.d)||0, dN = fmtNum(Math.max(0, Number(R.T[key])||0)); if(Math.abs(dN - d0) < 1) return;
+    const df = (h.difs||[]).find(x=>x.k===r.k), difOld = df ? Number(df.dif)||0 : 0, cont = fmtNum(d0 + difOld);
+    out.push({k:r.k, g:g.t, itemId:r.itemId, n:r.n, pk:r.pk||null, area:Number(r.area)||pzpArea(key.split('|')[1]), d0, dN, cont, difOld, difNew:fmtNum(cont - dN)}); }));
+  return out; }
+async function audTardeRecalcPend(hid, L){
+  const g = await db.collection('piezasPrueba').doc(hid).get(); const h = g && g.data ? g.data() : null; if(!h) return;
+  let difs = (h.difs||[]).slice(); const porColor = {};
+  L.forEach(f=>{ const i = difs.findIndex(d=>d.k===f.k), base = i>=0 ? difs[i] : {grupo:f.g, k:f.k, itemId:f.itemId, pk:f.pk, area:f.area, lado:null, n:f.n, u:'pzas'};
+    const nuevo = Object.assign({}, base, {teo:f.dN, fis:f.cont, dif:f.difNew, tarde:{antes:f.d0}});
+    if(i>=0){ if(Math.abs(f.difNew) < 0.0005) difs.splice(i,1); else difs[i] = nuevo; } else if(Math.abs(f.difNew) >= 0.0005) difs.push(nuevo);
+    porColor[f.itemId] = (porColor[f.itemId]||0) + (f.difNew - f.difOld)*f.area/HD_HOJA; });
+  Object.keys(porColor).forEach(id=>{ const i = difs.findIndex(d=>d.k==='c_'+id && !(h.resol||{})[d.k]);
+    if(i>=0){ const v = fmtNum((Number(difs[i].dif)||0) - porColor[id]); if(Math.abs(v) < 0.005) difs.splice(i,1); else difs[i] = Object.assign({}, difs[i], {dif:v, fis:fmtNum((Number(difs[i].teo)||0)+v)}); }
+    else { const v = fmtNum(-porColor[id]); let teo = 0; try{ teo = fmtNum(calcFormulaHasta(id, h.tomado || h.fecha).cortado); }catch(e){}
+      if(Math.abs(v) >= 0.005) difs.push({grupo:'Piezas · '+pzpColor(id), k:'c_'+id, itemId:id, n:'Cortado: cuadre con las piezas y retazos contados', u:'hojas', lado:'cortado', teo, fis:fmtNum(teo + v), dif:v, cuadre:true}); } });
+  const grupos = (h.grupos||[]).map(gr=>Object.assign({}, gr, {rows:(gr.rows||[]).map(r=>{ const f = L.find(z=>z.k===r.k); return f ? Object.assign({}, r, {d:f.dN}) : r; })}));
+  await db.collection('piezasPrueba').doc(hid).update({difs, grupos, tardePend:(h.tardePend||[]).concat([{en:new Date().toISOString(), por:getCurrentUserEmail?getCurrentUserEmail():'', filas:L.map(f=>({k:f.k, n:f.n, d0:f.d0, dN:f.dN, difOld:f.difOld, difNew:f.difNew}))}])}); }
+// Antes de decidir o aplicar una auditoría guardada: si llegó algo después de contar, primero se actualizan sus diferencias.
+async function audTardeAntes(hid){ const h = (_hdDifs.docs||[]).find(x=>x.id===hid); if(!h || h.tipo!=='audVerif' || h._tardeOk) return false;
+  let L = []; try{ toast('🔄 Revisando si llegó algo después de contar…'); L = await audTardePend(h); }catch(e){ return false; }
+  if(!L.length){ h._tardeOk = true; return false; }
+  if(!confirm(`⚠️ Después de contar llegó algo que ya había pasado (por ejemplo, una hoja de corte que se pasó tarde).\n\nCambia lo que debía haber en ${L.length} pieza(s):\n\n${L.slice(0,8).map(f=>`• ${pzpColor(f.itemId)} · ${f.n}: debía haber ${fmtNum(f.dN)}, no ${fmtNum(f.d0)} → diferencia ${f.difNew>0?'+':''}${fmtNum(f.difNew)}`).join('\n')}${L.length>8?'\n…':''}\n\nAceptar = la app corrige esas diferencias (en hojas no cambia nada) y luego decides\nCancelar = no hacer nada todavía`)) return true;
+  try{ await audTardeRecalcPend(hid, L);
+    const sn = await db.collection('piezasPrueba').where('modulo','==',h.modulo).get(); _hdDifs.docs = sn.docs.map(x=>({id:x.id, ...x.data()})).filter(x=>(x.tipo==='hojaDia' || x.tipo==='audVerif') && (x.difs||[]).some(d=>!(x.resol||{})[d.k])); _hdDifs.t = Date.now();
+    const h2 = _hdDifs.docs.find(x=>x.id===hid); if(h2) h2._tardeOk = true; }catch(e){ alert('Error: '+e.message); return true; }
+  toast('✅ Diferencias actualizadas con lo que llegó después. Revísalas y decide.'); renderHome(); return true; }
+dirCorrCierre = unaSolaVez('dirCorrCierre', dirCorrCierre); dirCorrNoCorte = unaSolaVez('dirCorrNoCorte', dirCorrNoCorte); dirCorrAud = unaSolaVez('dirCorrAud', dirCorrAud); dirCorrNoEs = unaSolaVez('dirCorrNoEs', dirCorrNoEs);
