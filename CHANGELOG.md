@@ -4,6 +4,24 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v364 — 9-dic-2026
+Pedido por Dirección (9-dic): «que les salga todos los días que tienen pendiente contestar si regresó el material de la garantía y qué regresó,
+y a mí que me salga ya regresó, de otro color». Lo de registrar lo que regresa ya existía (Garantías → ↩️ Regreso) pero no se pedía.
+- Coordinador: tarjeta morada «🛠️ Garantías: ¿regresó el material? (N)» en «Te toca», todos los días, para cada garantía aprobada desde su conteo
+  inicial que no tenga regreso anotado (`garRegCoordHtml`, `garRegPend`). En ↩️ Regreso, nuevo «❌ No regresó nada» con por qué obligatorio (`garNoRegreso`).
+- Una garantía de antes de la última auditoría aplicada del módulo (`garAntesAud`) se contesta igual pero **solo se anota**: no crea devoluciones ni
+  sobrantes (la auditoría ya contó lo que había).
+- Dirección: en «Por decidir», en morado, «🛠️ N garantía(s) ya contestaron» (`garDirCargar`, `garDirAbrir`): lo que regresó y a dónde (inventario,
+  sobrante, merma) o «No regresó» en rojo, con «👍 Enterado» (`retorno.dirVisto`). Lo que regresa al inventario se sigue aprobando en Aprobaciones.
+  Salen los regresos anotados desde el 9-dic (`GAR_REG_DESDE`).
+- **Mermas de herrajes** («que los guarden, en la auditoría se recogen; si no los tiene es faltante»): al anotar una merma de herrajes o cajones el
+  coordinador escribe por qué (obligatorio) y le sale «📦 GUÁRDALAS: se recoge en la auditoría» (`recoger:true`). En «Te toca» ve «📦 Para entregar en tu
+  auditoría» (`merRecCoordHtml`). Dirección, en 📋 Auditoría → «📦 Por recoger en la auditoría» (`merRecAbrir`): cada merma desde la última auditoría con
+  ✅ Se recogió / ❌ No la tiene (`recogida`). Solo control: no mueve el inventario (la merma ya se descontó). No entran las de la auditoría, la hoja del día ni el corte.
+- 📣 Avisos de Dirección: botón «📣 Avisar» en cada ⚠️ de ¿Todo fluye? y de «📍 Módulo hoy» (mensaje ya escrito, se puede cambiar) y «📣 Mandarle un mensaje» libre. Al coordinador le sale encima de todo y solo se quita con «✅ Entendido»; Dirección ve «✅ Lo leyó + hora» o «⏳ Todavía no lo lee» (docs `piezasPrueba` tipo `aviso`).
+- 📦 Por regresar (pestaña 📋 Auditoría): garantías y mermas de herrajes desde la última auditoría, con ✅ Regresó · ❌ No regresó · ➖ No aplica (`garantiasLog.audRec`, `movimientos.recogida`). Solo control.
+- PDF de la auditoría: al principio «Resumen de faltantes» (hojas por color: completas + piezas pasadas a hojas; qué piezas faltaron, por color; herrajes aparte) y «Lo que se fue y si regresó» (`audPdfResumen`).
+
 ## v363 — 9-dic-2026
 Pedido por Dirección (9-dic): «¿hay manera de que yo pueda solucionarlo sin preguntarte?».
 - **«💡 Te recomiendo»** (sección «v363 · Te recomiendo»): en cada cosa que decide Dirección la app dice qué haría y por qué. Solo enseña; los botones no cambian.

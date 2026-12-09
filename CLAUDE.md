@@ -233,6 +233,15 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - Primero se acomodan puertas y paredes falsas. Marcos, fijos y extensiones van en los sobrantes de esas hojas;
     si no caben, se cobran proporcional, nunca una hoja completa.
   - Un pedazo de 10 cm × 27 cm o más queda en cortado; de menos de 10 cm es merma.
+- **Regreso de garantías** (v364, sección «v364 · Garantías: ¿regresó el material?»): el coordinador anota lo que regresó (↩️ Regreso) o «No regresó»;
+  le sale diario en «Te toca» (`garRegCoordHtml`). Las de antes de la última auditoría solo se anotan (`garAntesAud`). Dirección: morado en Por decidir (`garDirAbrir`).
+- **Mermas de herrajes por recoger** (v364): motivo obligatorio y «guárdalas»; lista del coordinador (`merRecCoordHtml`) y de Dirección en 📋 Auditoría
+  (`merRecAbrir`, `recogida`). Solo control, empieza de cero en cada auditoría aplicada.
+  «📦 Por regresar» (`merRecAbrir`, `porRegCargar`) junta garantías (`audRec`) y mermas con ✅ / ❌ / ➖ No aplica. El PDF de la auditoría
+  empieza con «Resumen de faltantes» y «Lo que se fue y si regresó» (`audPdfResumen`, entre la auditoría anterior y esta).
+- **📣 Avisos** (v364, sección «v364 · 📣 Avisos de Dirección»): `avisoBtn` en cada ⚠️ de ¿Todo fluye? y «Módulo hoy», `avisoComponer`/`avisoEnviar`
+  (doc `aviso_<mod>_<ts>`, tipo `aviso`). Coordinador: `avisoRevisar` al pintar su Inicio y cada minuto; pantalla completa, solo «Entendido» (`avisoLeido`, guarda `leido`).
+  Dirección: «Mensajes que le mandaste» (`avisosMandadosHtml`, últimos 7 días).
 - **Garantías** (v349): tipos 🚪 Puertas · 🧩 Pieza (lista por grupos, `GAR_PZ_GRUPOS`) · 📐 A medida · 📦 Cajonera o cajón · 🗄️ Mueble
   (zapatera, entrepañera o modelo completo, `garMueblePiezas`, misma receta que la instalación) · 🔩 Herraje.
 - **Herramienta:** el stock del módulo es un fondo (v328). Funciones: `herrEsStock`, `stockFuera` y el movimiento `stockQueda`.
@@ -267,6 +276,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `v273: Hoja de corte` | Hoja de corte (`hc*`) |
 | `v341 · Etapa 3b: Inicio del coordinador` | Inicio, menús, 📜 Historial y ☰ Más del coordinador (`coordNuevoUI`) |
 | `v341 · Etapa 5: «❓ ¿Cómo hago…?»` | Ayuda (`AYUDA_DIR`, `AYUDA_COORD`, `AYUDA_PALABRAS`) |
+| `v364 · Garantías: ¿regresó el material?` | Te toca del coordinador, «No regresó nada», regresos en Por decidir (`garReg*`, `garDir*`) |
+| `v364 · 📣 Avisos de Dirección` | Avisos con «Entendido» obligatorio (`aviso*`) |
 | `v363 · Te recomiendo` | Recomendación en mermas, piezas sin explicar y herrajes (`recMerma`, `recSx`, `recHerr`) |
 | `v360 · Cierre y hoja de corte al día` | Celular al día, «¿Hiciste el cierre…?», hoja de corte completa y las correcciones de Dirección (`dirCorr*`, `audTarde*`) |
 
