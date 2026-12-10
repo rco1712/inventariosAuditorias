@@ -244,6 +244,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Dirección: «Mensajes que le mandaste» (`avisosMandadosHtml`, últimos 7 días).
 - **Garantías** (v349): tipos 🚪 Puertas · 🧩 Pieza (lista por grupos, `GAR_PZ_GRUPOS`) · 📐 A medida · 📦 Cajonera o cajón · 🗄️ Mueble
   (zapatera, entrepañera o modelo completo, `garMueblePiezas`, misma receta que la instalación) · 🔩 Herraje.
+- **Artículo nuevo** (v367, `PRIMER_CONTEO`, `primerConteoCierre`): empieza en 0; el primer conteo en el cierre es con lo que empieza (ajuste `primerConteo`). Para otro artículo nuevo, agrégalo al catálogo y a `PRIMER_CONTEO`.
 - **Herramienta:** el stock del módulo es un fondo (v328). Funciones: `herrEsStock`, `stockFuera` y el movimiento `stockQueda`.
 - **Traspasos y deudas entre módulos:**
   - Lo que se manda queda «en camino» y se suma hasta que el que recibe confirma.

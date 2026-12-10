@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v367 — 10-dic-2026
+
+- Artículo nuevo (Thinner): la primera vez que el coordinador lo cuenta en su cierre, eso es con lo que empieza (ajuste aprobado, motivo `primerConteo`; «🆕 Primera vez: empieza con…»). Sale en el cierre aunque esté en 0. Desde el segundo cierre, lo que baje se descuenta como siempre. Solo suma; nunca descuenta.
+
 ## v366 — 10-dic-2026
 
 - Artículo nuevo: **Thinner** (Herrajes, en litros). No lo lleva ningún mueble: entra y sale a mano y en el cierre del turno se cuenta lo que queda (como la pintura). Empieza en 0 en todos los módulos.

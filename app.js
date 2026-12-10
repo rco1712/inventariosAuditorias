@@ -294,7 +294,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v366';
+const APP_VERSION = 'v367';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -1562,6 +1562,7 @@ function etiquetaTipoMov(m){
   if(m.motivo==='correccionDireccion') return '✏️ Corrección de Dirección';
   if(m.motivo==='ajusteValuacion') return '🔧 Ajuste de valuación (conteo inicial)';
   if(m.motivo==='cierreCompletasDeMas') return 'Hojas completas de más (cierre)';
+  if(m.motivo==='primerConteo') return '🆕 Primer conteo (cierre)';
   if(m.motivo==='armarJuegos') return 'Armado de juegos';
   if(m.motivo==='autoJuntar') return 'Se juntaron solos (correderas)';
   if(m.motivo==='ajusteCierreHerrajes') return 'Ajuste de herrajes (cierre)';
@@ -15711,6 +15712,11 @@ function herrConfHtml(){
 }
 function herrConfPintar(){ const el = document.getElementById('herrconf-card'); if(el) el.outerHTML = herrConfHtml(); ['n','e'].forEach(corrPintarRes); }
 function esConsumibleCierre(it){ return CATS_CONSUMIBLES.includes(it.cat) || (it.cat==='Herrajes' && !HERRAJES_AUTOMATICOS.includes(it.nombre)); }
+// v367 (Dirección, 10-dic): un artículo nuevo empieza en 0. La primera vez que el coordinador lo cuenta en su cierre,
+// lo que escribe es con lo que empieza (entra como ajuste aprobado, motivo 'primerConteo'). Solo suma; nunca descuenta.
+const PRIMER_CONTEO = ['Thinner'];
+function primerConteoCierre(it){ if(!it || !PRIMER_CONTEO.includes(it.nombre)) return false;
+  const f = calcFormula(it.id); return !(f.entradas||f.salidas||f.ajustes||f.mermas||f.instalaciones||f.garantias) && Math.abs(f.final||0) < 1e-9; }
 const CIERRE_CATS = ['Cintilla','PVC','Pegamento','Stickers','Herrajes'];
 const HORA_RECORDATORIO_CIERRE = 16; // el turno termina 4:30 pm: desde las 4 pm se recuerda el cierre (confirmado por el usuario)
 // Se trabaja de lunes a sábado; el domingo no se recuerda.
@@ -15833,7 +15839,8 @@ function vacioCierre(v){ return v===undefined || v===null || String(v).trim()===
 function filaCierreConteo(it){
   const esp = stockEsperadoCierre(it.id); const v = cierreVals[it.id];
   let dif = '';
-  if(!vacioCierre(v)){ const d = fmtNum(esp - Number(v)), raro = d>0 ? usoRaroCierre(it.id, d, esp) : null;
+  if(!vacioCierre(v) && primerConteoCierre(it) && Number(v)>0) dif = `<span style="display:block;margin-top:3px;color:#16a34a;font-weight:800">🆕 Primera vez: empieza con ${fmtNum(Number(v))} ${it.unidad}</span>`;
+  else if(!vacioCierre(v)){ const d = fmtNum(esp - Number(v)), raro = d>0 ? usoRaroCierre(it.id, d, esp) : null;
     dif = d>0 ? (raro ? `<span style="display:block;margin-top:3px;color:#f59e0b;font-weight:700">⚠️ Se usó ${fmtNum(d)} ${it.unidad} — <b>es mucho para un día</b>. ${raro.txt}. ¿Se anotó doble una entrada o salió material sin anotar?</span>` : `<span class="neg"> → se usó ${fmtNum(d)}</span>`) : (d<0 ? `<span style="color:#b3742c"> → tienes ${fmtNum(-d)} de más</span>` : '<span class="pos"> → sin cambio</span>'); }
   return `<label class="movitem"><span style="min-width:0"><span class="invname">${it.nombre}</span><span class="hint" style="display:block;margin:2px 0 0" id="cdif-${it.id}">La app dice: ${fmtNum(esp)} ${it.unidad}${dif}</span>${pendAprobTxt(it.id, it.unidad)}</span>
     <input type="number" min="0" inputmode="decimal" placeholder="Hay" value="${vacioCierre(v)?'':v}" oninput="cierreVals['${it.id}']=this.value;refrescarDifCierre('${it.id}')"></label>`;
@@ -16082,7 +16089,7 @@ function renderCierreConsumibles(){
   const el = document.getElementById('cierre-cons'); if(!el) return;
   const q = cierreBuscar.trim();
   const delCat = CATALOGO.filter(i=>esConsumibleCierre(i) && (q ? coincide(i.nombre, q) : i.cat===cierreCat));
-  const cons = (q || cierreTodosCons) ? delCat : delCat.filter(i=>stockEsperadoCierre(i.id)>0.0005 || !vacioCierre(cierreVals[i.id]));
+  const cons = (q || cierreTodosCons) ? delCat : delCat.filter(i=>stockEsperadoCierre(i.id)>0.0005 || !vacioCierre(cierreVals[i.id]) || primerConteoCierre(i)); // v367: el artículo nuevo sale aunque esté en 0
   const nombreCat = cierreCat==='Herrajes' ? 'pijas y demás' : cierreCat.toLowerCase();
   const boton = !q && delCat.length>cons.length ? `<button class="btn small" style="margin-top:8px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="cierreTodosCons=true;renderCierreConsumibles()">Ver todos (${delCat.length}) · ¿no ves alguno?</button>`
     : (!q && cierreTodosCons && delCat.some(i=>!(stockEsperadoCierre(i.id)>0.0005))) ? `<button class="btn small" style="margin-top:8px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="cierreTodosCons=false;renderCierreConsumibles()">Ver solo los que tienen material</button>` : '';
@@ -16134,9 +16141,10 @@ async function guardarCierre(){
   const contados = CATALOGO.filter(i=>esConsumibleCierre(i) && !vacioCierre(cierreVals[i.id]));
   for(const it of contados){ const v=Number(cierreVals[it.id]); if(!(v>=0)) return alert(`Revisa lo que escribiste en ${it.nombre}.`); }
   for(const it of contados){ const v = ajustarCajas(it.nombre, it.unidad, cierreVals[it.id]); if(v===null) return; cierreVals[it.id] = v; }
-  const salidas = [], deMas = [], iguales = [];
+  const salidas = [], deMas = [], iguales = [], primeros = [];
   contados.forEach(it=>{ const esp = stockEsperadoCierre(it.id), hay = Number(cierreVals[it.id]); const d = fmtNum(esp - hay);
-    if(d>0) salidas.push({it, q:d, esp, hay}); else if(d<0) deMas.push({it, esp, hay}); else iguales.push(it); });
+    if(d<0 && primerConteoCierre(it)) primeros.push({it, q:fmtNum(hay)}); // v367
+    else if(d>0) salidas.push({it, q:d, esp, hay}); else if(d<0) deMas.push({it, esp, hay}); else iguales.push(it); });
   const repsHoy = entradasRepetidasHoy(modulo());
   if(repsHoy.length && !confirm(`🔁 Hoy hay ${repsHoy.length} entrada(s) que parecen anotadas dos veces (${repsHoy.slice(0,3).map(xs=>xs[0].itemNombre).join(', ')}${repsHoy.length>3?'…':''}).\n\nSi haces el cierre así, lo repetido se toma como gastado.\n\n¿Hacer el cierre de todos modos?`)) return;
   const raros = salidas.map(x=>Object.assign({}, x, {raro:usoRaroCierre(x.it.id, x.q, x.esp)})).filter(x=>x.raro);
@@ -16149,6 +16157,7 @@ async function guardarCierre(){
       + (cortes.length ? '✂️ Se cortaron (pasan de completas a cortado):\n'+cortes.map(c=>`• ${fmtNum(c.q)} ${c.it.nombre} (quedan ${fmtNum(c.contadas)} completas)`).join('\n')+'\n\n' : '')
       + (hojasDeMas.length ? '⚠️ Hay MÁS hojas completas de las que dice la app (se avisa a Dirección para que lo revise):\n'+hojasDeMas.map(x=>`• ${x.it.nombre}: app ${fmtNum(x.esp)}, tú ${fmtNum(x.contadas)}`).join('\n')+'\n\n' : '')
       + (salidas.length ? '📤 Se usó (se descuenta):\n'+salidas.map(x=>`• ${fmtNum(x.q)} ${x.it.unidad} ${x.it.nombre} (había ${fmtNum(x.esp)}, quedan ${fmtNum(x.hay)})`).join('\n')+'\n\n' : '')
+      + (primeros.length ? '🆕 Primera vez que lo cuentas (empieza con esto):\n'+primeros.map(x=>`• ${x.it.nombre}: ${fmtNum(x.q)} ${x.it.unidad}`).join('\n')+'\n\n' : '')
       + (iguales.length ? `✔️ Sin cambio: ${iguales.length} artículo(s)\n\n` : '')
       + (deMas.length ? '⚠️ Tienes MÁS de lo que dice la app (no se toca; si llegó material, anótalo en "Llegó material"):\n'+deMas.map(x=>`• ${x.it.nombre}: app ${fmtNum(x.esp)}, tú ${fmtNum(x.hay)}`).join('\n')+'\n\n' : '')
       + (herrNo.length ? '🔩 Herrajes que NO cuadran (le llega a Dirección, no cambia el inventario):\n'+herrNo.map(h=>`• ${h.nombre}: inventario ${h.esperado}, tienes ${h.tiene}`).join('\n')+'\n\n' : '')
@@ -16165,7 +16174,8 @@ async function guardarCierre(){
     for(const x of hojasDeMas) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:x.it.id, itemNombre:x.it.nombre, tipo:'ajuste', motivo:'cierreCompletasDeMas', cantidad:x.deMas, completasDelta:x.deMas, cortadoDelta:0, nota:`Cierre del turno: la app esperaba ${fmtNum(x.esp)} completas y contaron ${fmtNum(x.contadas)}`+(nota?' · '+nota:''), fecha, estado:estadoNuevoMovimiento(), loteId:loteA, creadoPor, cierreTurno:true, conteoCompletas:{esperado:x.esp, contado:x.contadas}});
     const estado = 'aprobado'; // Cierre del turno entra directo, sin aprobación (confirmado por el usuario)
     for(const x of salidas) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:x.it.id, itemNombre:x.it.nombre, tipo:'salida', cantidad:x.q, nota:`Cierre del turno: había ${fmtNum(x.esp)}, quedan ${fmtNum(x.hay)}`+(nota?' · '+nota:''), fecha, estado, loteId:loteS, creadoPor, cierreTurno:true, conteoCierre:{esperado:x.esp, contado:x.hay}});
-    if(!cortes.length && !salidas.length) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:'_cierre', itemNombre:'Cierre sin movimiento', tipo:'nota', cantidad:0, nota:'Cierre del turno sin movimiento'+(nota?' · '+nota:''), fecha, estado:'aprobado', loteId:cryptoId(), creadoPor, cierreTurno:true});
+    for(const x of primeros) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:x.it.id, itemNombre:x.it.nombre, tipo:'ajuste', motivo:'primerConteo', cantidad:x.q, nota:`Primer conteo en el cierre del turno: empieza con ${fmtNum(x.q)} ${x.it.unidad}`+(nota?' · '+nota:''), fecha, estado:'aprobado', loteId:loteS, creadoPor, cierreTurno:true}); // v367
+    if(!cortes.length && !salidas.length && !primeros.length) await db.collection('movimientos').doc(cryptoId()).set({modulo:mod, itemId:'_cierre', itemNombre:'Cierre sin movimiento', tipo:'nota', cantidad:0, nota:'Cierre del turno sin movimiento'+(nota?' · '+nota:''), fecha, estado:'aprobado', loteId:cryptoId(), creadoPor, cierreTurno:true});
     // Aviso a Dirección: el módulo ya hizo su cierre del turno.
     try{ await db.collection('cierres').doc(cryptoId()).set({modulo:mod, fecha, dia:fechaHoyLocal(), creadoPor, nota,
       cortes:cortes.map(c=>({nombre:c.it.nombre, q:c.q})), hojasDeMas:hojasDeMas.map(x=>({nombre:x.it.nombre, q:x.deMas})),
