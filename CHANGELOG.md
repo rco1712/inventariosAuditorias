@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v366 — 10-dic-2026
+
+- Artículo nuevo: **Thinner** (Herrajes, en litros). No lo lleva ningún mueble: entra y sale a mano y en el cierre del turno se cuenta lo que queda (como la pintura). Empieza en 0 en todos los módulos.
+
 ## v365 — 9-dic-2026
 
 - Piezas sin explicar «de antes» que el coordinador nunca contestó: si después ya hubo auditoría, se cierran solas (la auditoría ya las contó y salen en su PDF). Ya no le salen al coordinador ni a Dirección en ¿Todo fluye? (Escobedo 75 hasta el 30-nov, auditoría 4-dic; Apodaca 17 hasta el 1-dic, auditoría 3-dic). No mueve nada.

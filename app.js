@@ -202,6 +202,8 @@ const CATALOGO = [];
   const tq = CATALOGO.find(x=>x.nombre==='Taquetes'); if(tq) tq.unidad = 'cajas de 100';
   // v282 (confirmado por el usuario): los clavos se cuentan por cajitas, no por pieza.
   ['Clavo 25','Clavo 30'].forEach(n=>{ const c = CATALOGO.find(x=>x.nombre===n); if(c) c.unidad = 'cajitas'; });
+  // v366 (Dirección, 10-dic): Thinner, en litros. No lo lleva ningún mueble: entra y sale a mano y en el cierre se cuenta lo que queda.
+  CATALOGO.push({cat:'Herrajes',nombre:'Thinner',unidad:'litros'});
   CATALOGO.forEach(it=>it.id = slug(it.nombre));
 })();
 function slug(s){return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_');}
@@ -292,7 +294,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v365';
+const APP_VERSION = 'v366';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
