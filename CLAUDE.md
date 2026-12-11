@@ -218,7 +218,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Piezas y cortado (etapa 1, v344):** en módulos del sistema nuevo el cortado se corrige solo con piezas («Piezas encontradas» /
   «Merma de piezas»); «Corregir un artículo» solo cambia completas. Todo movimiento que mueve el cortado debe decir qué piezas son
   (`piezasPz`, o un modo en `pzpOtroAuto`); si no, queda «sin acomodar» y sale en ¿Todo fluye? («movimientos del cortado sin piezas»,
-  `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; desde v345 una garantía mixta baja sus piezas y solo lo de medida va a `puertaSob` (`porCortarQ`); lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra`. Corregir o borrar un corte
+  `_dirSinPz`, `dirSinPzAbrir`). Garantías sin lista de piezas → `puertaSob`; desde v345 una garantía mixta baja sus piezas y solo lo de medida va a `puertaSob` (`porCortarQ`); lo que regresa de una garantía → `garRetPiezas`. Cambio de modelo → `pzSobra` (desde v368 las piezas a la medida que no son de puertas, como repisas, salen por su medida `{k:null, dim, n, q}`; los de antes se buscan en las «otras» de la hoja de corte por área exacta). Corregir o borrar un corte
   vuelve a calcular la merma de su hoja (`hcDesperdicioSync`). Si agregas un movimiento nuevo que toque el cortado, dale sus piezas.
 - **Lista de retazos** (`pzpRetLista`, v345/v356): auditoría (`retMed`), corte («¿sobró retazo?»), puertas y lo que regresó (devoluciones con
   `retMed`). Sale con «Hoja 2» (`retFilas`), cuando se tira, con la auditoría o cuando la misma puerta se vuelve a instalar. Al capturar una

@@ -294,7 +294,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v367';
+const APP_VERSION = 'v368';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -8456,9 +8456,11 @@ async function guardarCambioModelo(n){
   const pzSobra = id => { const tp = String(id).startsWith('mdf_') ? 'mdf' : 'mel', o = {}, out = []; let extraA = 0;
     // Se junta por pieza de la lista (misma medida = misma pieza, p. ej. pared y maletero chico); lo demás, por medida.
     const cuenta = (ls, s) => (ls||[]).filter(p=>p.itemId===id && Number(p.q)>0).forEach(p=>{ const P = !PZP_A_LA_MEDIDA.includes(p.n) && PIEZAS_AUDIT.find(z=>z.tipo===tp && pzpNorm(z.dim)===pzpNormPz(p.dim)); // v356
-      const k = P ? 'k:'+P.key : 'a:'+pzpNorm(p.dim); o[k] = o[k] || {P, dim:p.dim, q:0}; o[k].q += s*Number(p.q); });
+      const k = P ? 'k:'+P.key : 'a:'+pzpNorm(p.dim)+'|'+(PZP_A_LA_MEDIDA.includes(p.n)?'m':'p'); o[k] = o[k] || {P, dim:p.dim, n:p.n, q:0}; o[k].q += s*Number(p.q); });
     try{ cuenta(L.piezasMel, 1); cuenta(n.piezasMel, -1); }catch(e){ return null; }
-    Object.values(o).forEach(x=>{ if(!(x.q>0)) return; if(x.P) out.push({k:x.P.key, q:x.q}); else extraA += x.q*pzpArea(x.dim); });
+    // v368: una pieza que no es de la lista pero tampoco de puertas (p. ej. repisa 139×40) sale por su medida, igual que la descuenta la instalación;
+    // antes se restaba del retazo y la pieza se quedaba en el inventario de piezas (Escobedo, Lázaro Cárdenas 1126, 5 repisas Cenizo).
+    Object.values(o).forEach(x=>{ if(!(x.q>0)) return; if(x.P) out.push({k:x.P.key, q:x.q}); else if(x.n && !PZP_A_LA_MEDIDA.includes(x.n)) out.push({k:null, dim:pzpNormPz(x.dim), n:x.n, q:x.q}); else extraA += x.q*pzpArea(x.dim); });
     return (out.length || extraA>0) ? {piezasPz:out, extraRetA:Math.round(extraA)} : null; };
   const apartarSobrante = async () => {
     const sobs = hojasSob.filter(x=>destinos[x.itemId]==='sob'), merm = hojasSob.filter(x=>destinos[x.itemId]==='merma');
@@ -20840,14 +20842,22 @@ function pzpOtroAuto(D, m){
   if(m && m.tipo==='garantia' && !Array.isArray(m.piezasPz)) return {modo:'puertaSob', auto:true, gar:true};
   // v344: lo que sobró de un cambio de modelo (a merma o a Sobrantes) son las piezas que tenía la instalación vieja y ya no lleva la nueva.
   // Desde v344 el movimiento ya trae sus piezas; los de antes se sacan de los dos registros, si todavía existen.
-  if(m && (m.motivo==='cambioMerma' || m.motivo==='cambioSobrante') && (Array.isArray(m.piezasPz) || Number(m.extraRetA)>0)) return {modo:'piezas', piezas:(m.piezasPz||[]).map(r=>({k:r.k, q:Number(r.q)||0})), extraRet:Number(m.extraRetA)||0, auto:true};
+  if(m && (m.motivo==='cambioMerma' || m.motivo==='cambioSobrante') && (Array.isArray(m.piezasPz) || Number(m.extraRetA)>0)){
+    const piezas = (m.piezasPz||[]).map(r=>({k:r.k, dim:r.dim, n:r.n, q:Number(r.q)||0})); let extraRet = Number(m.extraRetA)||0;
+    // v368: los guardados antes de v368 mandaban al retazo la medida de piezas como repisas. Si esa medida es exactamente una pieza
+    // «otra» (nombre y medida) de la hoja de corte de ese color en los 3 días antes, se quita esa pieza en lugar del retazo.
+    if(!piezas.length && extraRet>0 && D && D.dias){ const f = diaLocal(m.fecha), f3 = sumarDiasISO(f, -3);
+      const ot = []; D.dias.filter(x=>x.fecha>=f3 && x.fecha<=f).forEach(x=>((((x.corte||{})[m.itemId])||{}).otras||[]).forEach(r=>{ if(r && r.n && !PZP_A_LA_MEDIDA.includes(r.n) && Number(r.q)>0 && Number(r.w)>0 && Number(r.h)>0) ot.push(r); }));
+      const r = ot.find(r=>Math.abs(Number(r.q)*Number(r.w)*Number(r.h) - extraRet) < 1);
+      if(r){ piezas.push({k:null, dim:pzpNormPz(r.w+'×'+r.h), n:r.n, q:Number(r.q)}); extraRet = 0; } }
+    return {modo:'piezas', piezas, extraRet, auto:true}; }
   if(m && m.instalacionId && (m.motivo==='cambioMerma' || m.motivo==='cambioSobrante')){
     const L = ((D && D.logs) || []).find(x=>x.id===m.instalacionId), N = L && ((D && D.logs) || []).find(x=>(x.id===m.loteId || x.cambioDe===L.id) && x.estado!=='rechazado');
     if(!L || !N) return null;
     const tp = String(m.itemId||'').startsWith('mdf_') ? 'mdf' : 'mel';
-    const cuenta = l => { const o = {}; (pzpInstPiezas(l)||[]).filter(p=>p.itemId===m.itemId && Number(p.q)>0).forEach(p=>{ const P = !PZP_A_LA_MEDIDA.includes(p.n) && PIEZAS_AUDIT.find(x=>x.tipo===tp && pzpNorm(x.dim)===pzpNorm(p.dim)); const k = P ? 'k:'+P.key : 'a:'+pzpNorm(p.dim); o[k] = o[k] || {P, dim:p.dim, q:0}; o[k].q += Number(p.q); }); return o; };
+    const cuenta = l => { const o = {}; (pzpInstPiezas(l)||[]).filter(p=>p.itemId===m.itemId && Number(p.q)>0).forEach(p=>{ const P = !PZP_A_LA_MEDIDA.includes(p.n) && PIEZAS_AUDIT.find(x=>x.tipo===tp && pzpNorm(x.dim)===pzpNorm(p.dim)); const k = P ? 'k:'+P.key : 'a:'+pzpNorm(p.dim)+'|'+(PZP_A_LA_MEDIDA.includes(p.n)?'m':'p'); o[k] = o[k] || {P, dim:p.dim, n:p.n, q:0}; o[k].q += Number(p.q); }); return o; };
     const a = cuenta(L), b = cuenta(N), piezas = []; let extraRet = 0;
-    Object.keys(a).forEach(k=>{ const q = a[k].q - ((b[k]||{}).q||0); if(!(q>0)) return; if(a[k].P) piezas.push({k:a[k].P.key, q}); else extraRet += q*pzpArea(a[k].dim); });
+    Object.keys(a).forEach(k=>{ const q = a[k].q - ((b[k]||{}).q||0); if(!(q>0)) return; if(a[k].P) piezas.push({k:a[k].P.key, q}); else if(a[k].n && !PZP_A_LA_MEDIDA.includes(a[k].n)) piezas.push({k:null, dim:pzpNormPz(a[k].dim), n:a[k].n, q}); else extraRet += q*pzpArea(a[k].dim); }); // v368
     if(!piezas.length && !(extraRet>0)) return null;
     return {modo:'piezas', piezas, extraRet, auto:true, calle:L.calle||''};
   }

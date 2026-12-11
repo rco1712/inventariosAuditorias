@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v368 — 11-dic-2026
+
+- Cambio de modelo: lo que sobró y va a merma o a Sobrantes ahora quita también las piezas a la medida que no son de puertas (p. ej. repisas) por su medida, igual que las descuenta la instalación. Antes se restaba del retazo y la pieza se quedaba en el inventario de piezas.
+- Los guardados antes: si lo que se mandó al retazo es exactamente una pieza «otra» de la hoja de corte de ese color (3 días antes), se quita esa pieza. Escobedo: las 5 repisas 139×40 Cenizo de Lázaro Cárdenas 1126 ya no salen en la hoja del día y el retazo de Cenizo deja de estar en negativo. Solo inventario de piezas; las hojas no se mueven.
+
 ## v367 — 10-dic-2026
 
 - Artículo nuevo (Thinner): la primera vez que el coordinador lo cuenta en su cierre, eso es con lo que empieza (ajuste aprobado, motivo `primerConteo`; «🆕 Primera vez: empieza con…»). Sale en el cierre aunque esté en 0. Desde el segundo cierre, lo que baje se descuenta como siempre. Solo suma; nunca descuenta.
