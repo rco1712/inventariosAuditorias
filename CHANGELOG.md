@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v369 — 14-dic-2026
+
+- Velocidad («siento que la app está más lenta»): cada consulta leía del celular la tabla completa (movimientos: ~18 mil documentos, 8 MB); al abrir el Inicio de Dirección se leía ~370 veces y el del coordinador ~240, y cada 30 s y con cada cambio de otro celular se leían todas las tablas para contar lo pendiente. Ahora `db.js` lee cada tabla una vez y la reusa hasta que algo la cambia (escritura local o lo que baja de la nube) o pasan 2 minutos (`leerTabla`, `tocar`). Cada consulta sigue recibiendo su propia copia. Medido con el respaldo del 14-dic: Dirección 372 → 33 lecturas (754 mil → 23 mil documentos), coordinador 242 → 28. No cambia ninguna regla ni ningún número.
+
 ## v368 — 11-dic-2026
 
 - Cambio de modelo: lo que sobró y va a merma o a Sobrantes ahora quita también las piezas a la medida que no son de puertas (p. ej. repisas) por su medida, igual que las descuenta la instalación. Antes se restaba del retazo y la pieza se quedaba en el inventario de piezas.
