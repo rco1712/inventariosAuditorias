@@ -58,6 +58,26 @@ ddb.version(15).stores(storesDe(COLLECTIONS));
 
 const listeners = {}; // collection -> [{where:[field,op,val]|null, cb}]
 
+// v369 (Dirección, 14-dic: «siento que la app está más lenta»): cada consulta leía la tabla COMPLETA del disco
+// (movimientos: ~18 mil documentos, 8 MB) y al abrir el Inicio de Dirección se leía ~30 veces; además, cada 30 s y con
+// cada cambio de otro celular se leían TODAS las tablas para contar lo pendiente. Ahora cada tabla se lee del disco una
+// vez y se reusa hasta que algo la cambia (escritura en este celular o lo que baja de la nube) o pasan 2 minutos.
+// Cada consulta sigue recibiendo su propia copia (structuredClone), igual que antes: nadie comparte objetos.
+const _tabla = {};            // name -> { ver, en, p: Promise<filas crudas (incluye borradas)> }
+const _ver = {};              // name -> contador de cambios
+const TABLA_TTL = 120000;
+function tocar(name){ _ver[name] = (_ver[name] || 0) + 1; delete _tabla[name]; }
+function leerTabla(name){
+  const v = _ver[name] || 0, c = _tabla[name];
+  if (c && c.ver === v && Date.now() - c.en < TABLA_TTL) return c.p;
+  const p = ddb.table(name).toArray();
+  _tabla[name] = { ver: v, en: Date.now(), p };
+  p.catch(() => { if (_tabla[name] && _tabla[name].p === p) delete _tabla[name]; });
+  return p;
+}
+const copiar = typeof structuredClone === 'function' ? structuredClone : (x => JSON.parse(JSON.stringify(x)));
+function aDocs(rows){ return { docs: rows.map(r => { let c = null; return { id: r.id, data: () => stripMeta(c || (c = copiar(r))) }; }) }; }
+
 function stripMeta(row){
   const { _dirty, _updatedAt, _deleted, _synced, _campos, ...rest } = row;
   return rest;
@@ -79,18 +99,9 @@ function camposCambiados(existing, nuevo, soloEstos){
 }
 
 async function emit(name, listener){
-  let rows;
-  if (listener.where && listener.where[0] === 'modulo') {
-    // 'modulo' está indexado: solo se leen los documentos de ese módulo (más rápido con mucho historial).
-    rows = (await ddb.table(name).where('modulo').equals(listener.where[2]).toArray()).filter(r => !r._deleted);
-  } else {
-    rows = (await ddb.table(name).toArray()).filter(r => !r._deleted);
-    if (listener.where) {
-      const [field, , val] = listener.where;
-      rows = rows.filter(r => r[field] === val);
-    }
-  }
-  listener.cb({ docs: rows.map(r => ({ id: r.id, data: () => stripMeta(r) })) });
+  let rows = (await leerTabla(name)).filter(r => !r._deleted);
+  if (listener.where) { const [field, , val] = listener.where; rows = rows.filter(r => r[field] === val); }
+  listener.cb(aDocs(rows));
 }
 
 function notify(name){
@@ -105,7 +116,7 @@ function makeDocRef(name, id){
       const merged = (opts && opts.merge) ? { ...(existing || {}), ...data } : { ...data };
       const row = { ...merged, id, modulo: merged.modulo ?? existing?.modulo ?? null, _dirty: true, _updatedAt: new Date().toISOString(), _deleted: false };
       row._campos = camposCambiados(existing, row, (opts && opts.merge) ? data : null);
-      await ddb.table(name).put(row);
+      await ddb.table(name).put(row); tocar(name);
       notify(name);
       kickSync();
     },
@@ -114,7 +125,7 @@ function makeDocRef(name, id){
       const existing = ex || {};
       const row = { ...existing, ...data, id, _dirty: true, _updatedAt: new Date().toISOString() };
       row._campos = camposCambiados(ex, row, data);
-      await ddb.table(name).put(row);
+      await ddb.table(name).put(row); tocar(name);
       notify(name);
       kickSync();
     },
@@ -129,7 +140,7 @@ function makeDocRef(name, id){
     async delete(){
       const existing = await ddb.table(name).get(id);
       if (existing) {
-        await ddb.table(name).put({ ...existing, _deleted: true, _dirty: true, _updatedAt: new Date().toISOString(), _campos: '*' });
+        await ddb.table(name).put({ ...existing, _deleted: true, _dirty: true, _updatedAt: new Date().toISOString(), _campos: '*' }); tocar(name);
         notify(name);
         kickSync();
       }
@@ -143,8 +154,8 @@ function makeCollectionRef(name){
     where(field, op, val){
       return {
         async get(){
-          const rows = (await ddb.table(name).toArray()).filter(r => !r._deleted && r[field] === val);
-          return { docs: rows.map(r => ({ id: r.id, data: () => stripMeta(r) })) };
+          const rows = (await leerTabla(name)).filter(r => !r._deleted && r[field] === val);
+          return aDocs(rows);
         },
         onSnapshot(cb){
           listeners[name] = listeners[name] || [];
@@ -156,8 +167,8 @@ function makeCollectionRef(name){
       };
     },
     async get(){
-      const rows = (await ddb.table(name).toArray()).filter(r => !r._deleted);
-      return { docs: rows.map(r => ({ id: r.id, data: () => stripMeta(r) })) };
+      const rows = (await leerTabla(name)).filter(r => !r._deleted);
+      return aDocs(rows);
     },
     onSnapshot(cb){
       listeners[name] = listeners[name] || [];
@@ -189,7 +200,7 @@ export async function pendientesDetalle(){
   const out = [];
   for (const c of COLLECTIONS) {
     if (!ddb.tables.some(t => t.name === c)) continue;
-    const rows = (await ddb.table(c).toArray()).filter(r => r._dirty);
+    const rows = (await leerTabla(c)).filter(r => r._dirty);
     rows.forEach(r => out.push({ collection: c, id: r.id, modulo: r.modulo ?? null, cuando: r._updatedAt || '', borrado: !!r._deleted,
       error: syncErrores[c + '/' + r.id] || '',
       resumen: [r.tipo, r.itemNombre, r.cantidad, r.descripcion, r.calle, r.nota, r.nombre].filter(x => x !== undefined && x !== null && x !== '').join(' · ').slice(0, 160) }));
@@ -200,15 +211,17 @@ async function countPendingSafe(){
   let n = 0;
   for (const c of COLLECTIONS) {
     if (!ddb.tables.some(t => t.name === c)) continue;
-    const rows = await ddb.table(c).toArray();
+    const rows = await leerTabla(c);
     n += rows.filter(r => r._dirty).length;
   }
   return n;
 }
 
 let syncTimer = null;
+let contarTimer = null;
 function kickSync(){
-  countPendingSafe().then(n => touchSyncState({ pendientes: n }));
+  if (contarTimer) clearTimeout(contarTimer); // v369: varias escrituras seguidas se cuentan una sola vez
+  contarTimer = setTimeout(() => countPendingSafe().then(n => touchSyncState({ pendientes: n })), 400);
   if (!supabaseReady) return;
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = setTimeout(syncAll, 600); // agrupa varias escrituras seguidas en una sola sincronización
@@ -223,7 +236,7 @@ async function marcarLimpio(name, x, ts){
   const actual = await ddb.table(name).get(row.id);
   // Si mientras se subía alguien volvió a cambiar el documento, se deja pendiente para la próxima vuelta.
   if (actual && actual._updatedAt !== row._updatedAt) return;
-  await ddb.table(name).put({ ...x.payload, id: row.id, modulo: x.modulo, _dirty: false, _synced: true, _deleted: !!row._deleted, _updatedAt: ts });
+  await ddb.table(name).put({ ...x.payload, id: row.id, modulo: x.modulo, _dirty: false, _synced: true, _deleted: !!row._deleted, _updatedAt: ts }); tocar(name);
 }
 // v357: para cada documento con campos cambiados, se trae lo que hay en la nube y solo se ponen encima esos campos.
 // Si otro aparato lo borró mientras, se respeta el borrado (no se revive: podría volver a descontar material).
@@ -242,7 +255,7 @@ async function prepararLote(sb, name, lote){
     if (r && r.deleted) {
       const actual = await ddb.table(name).get(row.id);
       if (actual && actual._updatedAt === row._updatedAt) {
-        await ddb.table(name).put({ ...(r.payload || {}), id: r.id, modulo: r.modulo ?? null, _dirty: false, _synced: true, _deleted: true, _updatedAt: r.updated_at });
+        await ddb.table(name).put({ ...(r.payload || {}), id: r.id, modulo: r.modulo ?? null, _dirty: false, _synced: true, _deleted: true, _updatedAt: r.updated_at }); tocar(name);
         cambioLocal = true;
       }
       continue;
@@ -262,7 +275,7 @@ async function pushDirty(){
   if (!sb) return;
   for (const name of COLLECTIONS) {
     if (!ddb.tables.some(t => t.name === name)) continue;
-    const rows = await ddb.table(name).toArray();
+    const rows = await leerTabla(name);
     const dirty = rows.filter(r => r._dirty);
     for (let k = 0; k < dirty.length; k += 200) {
       const lote = dirty.slice(k, k + 200);
@@ -328,7 +341,7 @@ async function pullRemote(){
           _synced: true,
           _deleted: !!remote.deleted,
           _updatedAt: remote.updated_at
-        });
+        }); tocar(remote.collection);
         touched.add(remote.collection);
       }
     }
@@ -346,7 +359,7 @@ async function pullRemote(){
           if (!ddb.tables.some(t => t.name === remote.collection) || NO_DESCARGAR.has(remote.collection)) continue;
           const local = await ddb.table(remote.collection).get(remote.id);
           if (local && (local._dirty || new Date(local._updatedAt || 0).getTime() > new Date(remote.updated_at).getTime())) continue;
-          await ddb.table(remote.collection).put({ ...remote.payload, id: remote.id, modulo: remote.modulo, _dirty: false, _synced: true, _deleted: !!remote.deleted, _updatedAt: remote.updated_at });
+          await ddb.table(remote.collection).put({ ...remote.payload, id: remote.id, modulo: remote.modulo, _dirty: false, _synced: true, _deleted: !!remote.deleted, _updatedAt: remote.updated_at }); tocar(remote.collection);
           touched.add(remote.collection);
         }
         cursor = ultimo;
