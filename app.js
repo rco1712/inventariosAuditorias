@@ -144,6 +144,9 @@ const MUEBLE_TIPO_OPCIONES = [
   {value:'entrepanera_max', label:'Entrepañera Max'},
   {value:'cajonera_otra', label:'Cajonera (otra cantidad)'},
   {value:'zapatera', label:'Zapatera (en vez de entrepañera; solo Lateral y Central)'},
+  // v373 (pedido por Dirección, 15-dic): Lateral o Central con zapatera CON PUERTA. Misma receta que la zapatera
+  // con puerta de Extras; colores como la cajonera: cuerpo del color de la cajonera, puerta y zóclos del frente.
+  {value:'zapatera_puerta', label:'Zapatera con puerta (en vez de entrepañera; solo Lateral y Central)'},
   // v231 (pedido por el usuario): zapatera grande dentro del modelo, sin tapa.
   {value:'zapatera_grande', label:'Zapatera grande (en vez de entrepañera; solo Lateral y Central)'}
 ];
@@ -294,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v372';
+const APP_VERSION = 'v373';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -7582,7 +7585,8 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
     // mueble en Lateral y Central (en vez de entrepañera).
     add('Pared',2,'191×40 cm',color,'ok','Adicional: zapatera (2 paredes + 8 entrepaños + 2 zóclos)');
     add('Entrepaño zapatera',7,'27×40 cm',color,'ok','Confirmado: entrepaños de zapatera, 24 por hoja');
-    add('Entrepaño zapatera',1,'30×40 cm',color,'ok','Confirmado: mismo rendimiento que el de 27×40 (24 por hoja)');
+    // v373 (Dirección, 15-dic): dentro del modelo (zapatera lateral, en vez de entrepañera) lleva solo los 7 de 27×40.
+    if(!(extra && extra.enModelo)) add('Entrepaño zapatera',1,'30×40 cm',color,'ok','Confirmado: mismo rendimiento que el de 27×40 (24 por hoja)');
     add('Zóclo zapatera',2,'27×10 cm',color,'ok','Confirmado por el usuario');
     if(conPuerta){
       // Confirmado por el usuario: "zapatera con puerta" agrega 1 zóclo extra de 12×27 y la
@@ -7676,6 +7680,8 @@ function buildMueblePiezasComp(value, cajonesManual, color, correderaExt){
   if(value==='cajonera_otra') return buildAdicionalPiezas('cajonera', cajonesManual, color, correderaExt);
   if(value==='cajonera_emma') return buildAdicionalPiezas('cajonera_emma', 4, color, correderaExt);
   if(value==='zapatera_grande') return buildAdicionalPiezas('zapatera_grande', null, color, false, false, {sinTapa:true}); // v231: dentro del modelo no lleva tapa
+  if(value==='zapatera_puerta') return buildAdicionalPiezas('zapatera', null, color, false, true, {enModelo:true}); // v373: con puerta (puerta y zóclos al frente en buildComposicion)
+  if(value==='zapatera') return buildAdicionalPiezas('zapatera', null, color, false, false, {enModelo:true}); // v373: dentro del modelo, sin el entrepaño de 30×40
   return buildAdicionalPiezas(value, cajonesManual, color); // entrepanera, cajonera_espejo, cajonera_max
 }
 

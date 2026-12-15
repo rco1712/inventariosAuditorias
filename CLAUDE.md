@@ -161,6 +161,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Zóclos 10×52** (`buildDespiece`): 2 por mueble (el de espejo lleva los suyos). La cajonera, los 2 del color del frente. Desde v344 la
     **entrepañera** lleva 1 del frente y 1 del color de la estructura (todo blanco = 2 blancos; «todo de un color» = 2 de ese color).
     Ej.: Doble 3 Cajones Durango = 3 Durango + 1 Blanco. Igual en combinaciones (`buildComposicion`) y en la entrepañera extra con frente.
+  - Zapatera dentro del modelo (Lateral y Central, «por muebles»): `zapatera`, `zapatera_grande` (v231, sin tapa) y desde v373 `zapatera_puerta` (con puerta;  dentro del modelo, con o sin puerta, solo 7 entrepaños 27×40, sin el de 30×40, `enModelo`; cuerpo del color de la cajonera, puerta y zóclos del frente, `PIEZAS_ZAPATERA_FRENTE`).
   - Extras sueltos (v337): «Puertita suelta (de cajonera)» (cada una con 1 bisagra y 1 jaladera; Max 1 push por par) y «Puerta de zapatera suelta» (1.5 bisagras y 1 jaladera).
   - **Reagendar (v334):** solo las **puertas** (`reagendable(l)`). Al apartar una puerta para otro día, solo quedan apartadas
     las puertas; los herrajes regresan al inventario y se descuentan otra vez en «🚚 Sale». Un **mueble** que no se instaló

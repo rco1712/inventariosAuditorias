@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v373 — 15-dic-2026
+
+- Modelo **Lateral (o Central) con zapatera con puerta**: en «por muebles», «Mueble 1: Zapatera con puerta (en vez de entrepañera)» (`zapatera_puerta`). Receta de la zapatera con puerta de Extras, pero **dentro del modelo lleva solo 7 entrepaños de 27×40** (sin el de 30×40; también la zapatera sin puerta dentro del modelo, `enModelo`): 2 paredes, 7 entrepaños de zapatera, 2 zóclos 27×10, 1 zóclo 12×27, puerta 172×30, 1.5 bisagras, 1 jaladera) más lo del Lateral. Colores como en la cajonera: paredes y entrepaños del «Color de la cajonera»; puerta, zóclos y jaladera del color del frente (todo Durango = «El cliente pidió todo del mismo color»).
+
 ## v372 — 15-dic-2026
 
 - **La verificación ya no se pierde.** Saltillo, 15-dic: Isabel de Mallorca 212, Julia 264 y Silvestre revuelta 798 se aprobaron, pero su ✅ se perdió y volvieron a salir en Verificar. Pasaba cuando el celular subía o bajaba datos en el mismo instante en que se guardaba: la sincronización revisaba el documento y después lo escribía, y en medio la app guardaba la ✅, que quedaba debajo. En `db.js` (`enTx`), revisar y escribir un documento ahora es **una sola transacción**: en `set`, `update`, `delete`, `marcarLimpio`, el borrado de `prepararLote` y `pullRemote`. Prueba de carrera con tiempos forzados: antes se perdieron 34 de 60; ahora 0.
