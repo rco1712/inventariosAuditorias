@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v372 — 15-dic-2026
+
+- **La verificación ya no se pierde.** Saltillo, 15-dic: Isabel de Mallorca 212, Julia 264 y Silvestre revuelta 798 se aprobaron, pero su ✅ se perdió y volvieron a salir en Verificar. Pasaba cuando el celular subía o bajaba datos en el mismo instante en que se guardaba: la sincronización revisaba el documento y después lo escribía, y en medio la app guardaba la ✅, que quedaba debajo. En `db.js` (`enTx`), revisar y escribir un documento ahora es **una sola transacción**: en `set`, `update`, `delete`, `marcarLimpio`, el borrado de `prepararLote` y `pullRemote`. Prueba de carrera con tiempos forzados: antes se perdieron 34 de 60; ahora 0.
+- 📄 Ficha de la instalación: si una captura se marcó «Captura repetida» (el material no regresa) y era la misma instalación, Dirección toca «↩️ Era la misma instalación: regresar el material» (`verifRepetidaRegresa`, anula sus descuentos como `verifRepetida(id, true)`). No se deja si una auditoría aplicada es de después de esa captura.
+
 ## v371 — 14-dic-2026
 
 - «✏️ Me equivoqué al contar (ya aplicada)»: en «¿Un mueble armado se capturó con otro color?» ahora se cambia el **cuadro/mueble** y también el **frente** (Saltillo 14-dic: las cajoneras de 5 «cuadros Negro, frentes Bco Mármol» eran cuadro Blanco con frentes Negros). Solo cambia cómo sale en el PDF; las piezas se corrigen en sus renglones.

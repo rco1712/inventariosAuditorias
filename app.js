@@ -294,7 +294,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v371';
+const APP_VERSION = 'v372';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -8861,8 +8861,22 @@ async function instFicha(id){
     <div style="margin-top:12px;font-weight:900">📦 Material (cada movimiento)</div>
     ${mov.length ? mov.map(m=>{ const t = TIP[m.tipo]||['•',m.tipo]; return `<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px;${m.anulado||m.estado==='rechazado'?'opacity:.55;text-decoration:line-through':''}"><span>${t[0]}</span><span style="flex:1;min-width:0">${t[1]} · <strong>${fmtNum(m.cantidad)}</strong> ${nom(m.itemId)}</span><span style="white-space:nowrap">${est(m)}</span></div>`; }).join('') : '<div class="hint">Sin movimientos.</div>'}
     <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(14,116,144,.10);font-size:14px"><strong>Neto que salió del inventario:</strong> ${netoTxt || 'nada (todo regresó)'}</div>
-    <p class="hint" style="margin:8px 0 0">Solo consulta: aquí no se mueve nada.</p></div>`;
+    ${esAdmin() && l.registroDuplicado && !l.registroDuplicado.regresa && mov.some(m=>m.tipo==='instalacion' && !m.anulado && m.estado!=='rechazado') ? `<button class="btn" style="width:100%;margin-top:10px;background:linear-gradient(135deg,#0e7490,#155e75)" onclick="document.getElementById('inst-ficha').remove();verifRepetidaRegresa('${l.id}')">↩️ Era la misma instalación: regresar el material</button>` : ''}
+    <p class="hint" style="margin:8px 0 0">Solo consulta: aquí no se mueve nada${esAdmin() && l.registroDuplicado && !l.registroDuplicado.regresa ? ' (salvo el botón de arriba)' : ''}.</p></div>`;
 }
+// v372 (Saltillo 15-dic, Silvestre revuelta 798): se marcó «Captura repetida» (el material NO regresa) y era la misma
+// instalación que otra: el mueble quedó descontado dos veces. Desde la ficha, Dirección lo pasa a «se capturó dos veces»
+// (anula sus descuentos, igual que verifRepetida(id, true)). No se deja si una auditoría aplicada ya contó ese material.
+async function verifRepetidaRegresa(id){
+  if(!esAdmin()) return;
+  const L = (verifLogs && verifLogs.length) ? verifLogs : (instLog||[]); const l = L.find(x=>x.id===id); if(!l) return;
+  try{ const sn = await db.collection('piezasPrueba').get(); const f = l.fecha || ((l.fechaDia||'')+'T12:00:00');
+    const aud = sn.docs.map(x=>x.data()).filter(a=>a.tipo==='audVerif' && a.modulo===l.modulo && Object.keys(a.resol||{}).length && (a.tomado||a.fecha) > f).sort((a,b)=>String(b.tomado||b.fecha).localeCompare(String(a.tomado||a.fecha)))[0];
+    if(aud) return alert(`No se puede: la auditoría del ${fCorta(diaLocal(aud.tomado||aud.fecha))} (ya aplicada) es de después de esta captura y ya contó ese material.\n\nSi lo regresas ahora, se sumaría dos veces.`); }
+  catch(e){ return alert('No pude revisar las auditorías: '+e.message); }
+  await verifRepetida(id, true);
+}
+verifRepetidaRegresa = unaSolaVez('verifRepetidaRegresa', verifRepetidaRegresa);
 // v324 (pedido por el usuario): una instalación capturada dos veces se quita del registro (reportes, verificar,
 // duplicados) SIN regresar material: su descuento se queda (p. ej. porque la auditoría ya lo ajustó).
 async function verifRepetida(id, regresa){

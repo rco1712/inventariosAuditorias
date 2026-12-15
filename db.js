@@ -75,6 +75,9 @@ function leerTabla(name){
   p.catch(() => { if (_tabla[name] && _tabla[name].p === p) delete _tabla[name]; });
   return p;
 }
+// v372 (Saltillo 15-dic: 3 verificaciones se perdieron): leer y escribir un documento en UNA transacción, para que
+// la subida a la nube (marcarLimpio) o la bajada (pullRemote) no escriban encima de lo que la app guardó en ese instante.
+function enTx(name, fn){ return ddb.transaction('rw', ddb.table(name), fn); }
 const copiar = typeof structuredClone === 'function' ? structuredClone : (x => JSON.parse(JSON.stringify(x)));
 function aDocs(rows){ return { docs: rows.map(r => { let c = null; return { id: r.id, data: () => stripMeta(c || (c = copiar(r))) }; }) }; }
 
@@ -112,20 +115,24 @@ function makeDocRef(name, id){
   return {
     id,
     async set(data, opts){
-      const existing = await ddb.table(name).get(id);
-      const merged = (opts && opts.merge) ? { ...(existing || {}), ...data } : { ...data };
-      const row = { ...merged, id, modulo: merged.modulo ?? existing?.modulo ?? null, _dirty: true, _updatedAt: new Date().toISOString(), _deleted: false };
-      row._campos = camposCambiados(existing, row, (opts && opts.merge) ? data : null);
-      await ddb.table(name).put(row); tocar(name);
+      await enTx(name, async () => {
+        const existing = await ddb.table(name).get(id);
+        const merged = (opts && opts.merge) ? { ...(existing || {}), ...data } : { ...data };
+        const row = { ...merged, id, modulo: merged.modulo ?? existing?.modulo ?? null, _dirty: true, _updatedAt: new Date().toISOString(), _deleted: false };
+        row._campos = camposCambiados(existing, row, (opts && opts.merge) ? data : null);
+        await ddb.table(name).put(row);
+      }); tocar(name);
       notify(name);
       kickSync();
     },
     async update(data){
-      const ex = await ddb.table(name).get(id);
-      const existing = ex || {};
-      const row = { ...existing, ...data, id, _dirty: true, _updatedAt: new Date().toISOString() };
-      row._campos = camposCambiados(ex, row, data);
-      await ddb.table(name).put(row); tocar(name);
+      await enTx(name, async () => {
+        const ex = await ddb.table(name).get(id);
+        const existing = ex || {};
+        const row = { ...existing, ...data, id, _dirty: true, _updatedAt: new Date().toISOString() };
+        row._campos = camposCambiados(ex, row, data);
+        await ddb.table(name).put(row);
+      }); tocar(name);
       notify(name);
       kickSync();
     },
@@ -138,9 +145,13 @@ function makeDocRef(name, id){
       return { id, exists: true, data: () => stripMeta(row) };
     },
     async delete(){
-      const existing = await ddb.table(name).get(id);
-      if (existing) {
-        await ddb.table(name).put({ ...existing, _deleted: true, _dirty: true, _updatedAt: new Date().toISOString(), _campos: '*' }); tocar(name);
+      let hubo = false;
+      await enTx(name, async () => {
+        const existing = await ddb.table(name).get(id);
+        if (existing) { await ddb.table(name).put({ ...existing, _deleted: true, _dirty: true, _updatedAt: new Date().toISOString(), _campos: '*' }); hubo = true; }
+      });
+      if (hubo) {
+        tocar(name);
         notify(name);
         kickSync();
       }
@@ -233,10 +244,14 @@ function kickSync(){
 // x = { row, payload, modulo }: lo que se subió. Queda en el celular tal como quedó en la nube (con la mezcla).
 async function marcarLimpio(name, x, ts){
   const row = x.row;
-  const actual = await ddb.table(name).get(row.id);
-  // Si mientras se subía alguien volvió a cambiar el documento, se deja pendiente para la próxima vuelta.
-  if (actual && actual._updatedAt !== row._updatedAt) return;
-  await ddb.table(name).put({ ...x.payload, id: row.id, modulo: x.modulo, _dirty: false, _synced: true, _deleted: !!row._deleted, _updatedAt: ts }); tocar(name);
+  let escrito = false;
+  await enTx(name, async () => {
+    const actual = await ddb.table(name).get(row.id);
+    // Si mientras se subía alguien volvió a cambiar el documento, se deja pendiente para la próxima vuelta.
+    if (actual && actual._updatedAt !== row._updatedAt) return;
+    await ddb.table(name).put({ ...x.payload, id: row.id, modulo: x.modulo, _dirty: false, _synced: true, _deleted: !!row._deleted, _updatedAt: ts }); escrito = true;
+  });
+  if (escrito) tocar(name);
 }
 // v357: para cada documento con campos cambiados, se trae lo que hay en la nube y solo se ponen encima esos campos.
 // Si otro aparato lo borró mientras, se respeta el borrado (no se revive: podría volver a descontar material).
@@ -253,11 +268,14 @@ async function prepararLote(sb, name, lote){
   for (const row of lote) {
     const r = Array.isArray(row._campos) && !row._deleted ? remotos.get(row.id) : null;
     if (r && r.deleted) {
-      const actual = await ddb.table(name).get(row.id);
-      if (actual && actual._updatedAt === row._updatedAt) {
-        await ddb.table(name).put({ ...(r.payload || {}), id: r.id, modulo: r.modulo ?? null, _dirty: false, _synced: true, _deleted: true, _updatedAt: r.updated_at }); tocar(name);
-        cambioLocal = true;
-      }
+      let borro = false;
+      await enTx(name, async () => {
+        const actual = await ddb.table(name).get(row.id);
+        if (actual && actual._updatedAt === row._updatedAt) {
+          await ddb.table(name).put({ ...(r.payload || {}), id: r.id, modulo: r.modulo ?? null, _dirty: false, _synced: true, _deleted: true, _updatedAt: r.updated_at }); borro = true;
+        }
+      });
+      if (borro) { tocar(name); cambioLocal = true; }
       continue;
     }
     if (r) {
@@ -327,23 +345,26 @@ async function pullRemote(){
       if (!COLLECTIONS.includes(remote.collection)) COLLECTIONS.push(remote.collection);
       if (!ddb.tables.some(t => t.name === remote.collection)) continue; // colección desconocida en el schema local, se ignora
       if (NO_DESCARGAR.has(remote.collection)) continue; // las fotos se bajan solo al abrirlas
-      const local = await ddb.table(remote.collection).get(remote.id);
       const tRemoto = new Date(remote.updated_at).getTime();
-      if (local && !local._dirty && new Date(local._updatedAt || 0).getTime() === tRemoto) continue; // ya lo tenemos igual
-      const remoteNewer = !local || tRemoto >= new Date(local._updatedAt || 0).getTime();
-      const localHasUnsyncedChange = local && local._dirty;
-      if (remoteNewer && !localHasUnsyncedChange) {
-        await ddb.table(remote.collection).put({
-          ...remote.payload,
-          id: remote.id,
-          modulo: remote.modulo,
-          _dirty: false,
-          _synced: true,
-          _deleted: !!remote.deleted,
-          _updatedAt: remote.updated_at
-        }); tocar(remote.collection);
-        touched.add(remote.collection);
-      }
+      let bajo = false;
+      await enTx(remote.collection, async () => { // v372: la revisión y la escritura juntas (ver enTx)
+        const local = await ddb.table(remote.collection).get(remote.id);
+        if (local && !local._dirty && new Date(local._updatedAt || 0).getTime() === tRemoto) return; // ya lo tenemos igual
+        const remoteNewer = !local || tRemoto >= new Date(local._updatedAt || 0).getTime();
+        const localHasUnsyncedChange = local && local._dirty;
+        if (remoteNewer && !localHasUnsyncedChange) {
+          await ddb.table(remote.collection).put({
+            ...remote.payload,
+            id: remote.id,
+            modulo: remote.modulo,
+            _dirty: false,
+            _synced: true,
+            _deleted: !!remote.deleted,
+            _updatedAt: remote.updated_at
+          }); bajo = true;
+        }
+      });
+      if (bajo) { tocar(remote.collection); touched.add(remote.collection); }
     }
     if (data.length) {
       const ultimo = data[data.length - 1].updated_at;
@@ -357,10 +378,13 @@ async function pullRemote(){
         const { data: resto } = await sb.from('docs').select('*').eq('updated_at', ultimo).range(1000, 5999);
         for (const remote of (resto || [])) {
           if (!ddb.tables.some(t => t.name === remote.collection) || NO_DESCARGAR.has(remote.collection)) continue;
-          const local = await ddb.table(remote.collection).get(remote.id);
-          if (local && (local._dirty || new Date(local._updatedAt || 0).getTime() > new Date(remote.updated_at).getTime())) continue;
-          await ddb.table(remote.collection).put({ ...remote.payload, id: remote.id, modulo: remote.modulo, _dirty: false, _synced: true, _deleted: !!remote.deleted, _updatedAt: remote.updated_at }); tocar(remote.collection);
-          touched.add(remote.collection);
+          let bajo = false;
+          await enTx(remote.collection, async () => {
+            const local = await ddb.table(remote.collection).get(remote.id);
+            if (local && (local._dirty || new Date(local._updatedAt || 0).getTime() > new Date(remote.updated_at).getTime())) return;
+            await ddb.table(remote.collection).put({ ...remote.payload, id: remote.id, modulo: remote.modulo, _dirty: false, _synced: true, _deleted: !!remote.deleted, _updatedAt: remote.updated_at }); bajo = true;
+          });
+          if (bajo) { tocar(remote.collection); touched.add(remote.collection); }
         }
         cursor = ultimo;
       } else cursor = atras;
