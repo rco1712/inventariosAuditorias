@@ -294,7 +294,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v370';
+const APP_VERSION = 'v371';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10103,10 +10103,13 @@ async function audCorrAplAbrir(hid){
 // Armados capturados con otro color (Saltillo: cajoneras «cuadros Negro» que eran Blanco). Solo cambia cómo sale en el PDF;
 // las piezas se corrigen en sus renglones.
 function audCAColores(){ return CATALOGO.filter(i=>/^melamina_/.test(i.id)).map(i=>String(i.nombre).replace(/^Melamina /,'')); }
-function audCARecolor(a, c){ const o = Object.assign({}, a, {color:c}); if(a.colorCuadroCaj===a.color) o.colorCuadroCaj = c;
-  o.descripcion = String(a.descripcion||'').replace(' · '+a.color, ' · '+c).replace('cuadros '+a.color, 'cuadros '+c).replace('todo '+a.color, 'todo '+c); return o; }
+// v371: también el color del frente (Saltillo: «cuadros Negro, frentes Bco Mármol» era cuadro Blanco con frentes Negros).
+function audCARecolor(a, c, f){ const o = Object.assign({}, a); let t = String(a.descripcion||'');
+  if(f && a.colorFrente && f!==a.colorFrente){ o.colorFrente = f; t = t.replace('frentes '+a.colorFrente, 'frentes '+f).replace('(zóclos '+a.colorFrente+')', '(zóclos '+f+')'); }
+  if(c && c!==a.color){ o.color = c; if(a.colorCuadroCaj===a.color) o.colorCuadroCaj = c; t = t.replace(' · '+a.color, ' · '+c).replace('cuadros '+a.color, 'cuadros '+c).replace('todo '+a.color, 'todo '+c); }
+  o.descripcion = t; return o; }
 function audCAArmOk(a){ return !!(a && a.color && String(a.descripcion||'').includes(' · '+a.color)); }
-function audCACambiosArm(A){ return ((A.h.arm)||[]).map((a,i)=>({a, i, c:A.arm[i]})).filter(x=>x.c && x.c!==x.a.color); }
+function audCACambiosArm(A){ return ((A.h.arm)||[]).map((a,i)=>{ const v = A.arm[i]||{}; return {a, i, c:v.c, f:v.f}; }).filter(x=>(x.c && x.c!==x.a.color) || (x.f && x.a.colorFrente && x.f!==x.a.colorFrente)).map(x=>Object.assign(x, {nueva:audCARecolor(x.a, x.c, x.f).descripcion})); }
 function audCACerrar(){ audCA = null; const o = document.getElementById('aud-ca'); if(o) o.remove(); }
 function audCAEfecto(d, n){ const dl = Math.round((n - Number(d.fis))*1000)/1000; if(Math.abs(dl) < 0.0005) return '';
   const esPz = String(d.k).startsWith('p_'), h = esPz ? Math.abs(dl)*(Number(d.area)||0)/HD_HOJA : 0;
@@ -10131,7 +10134,8 @@ function audCAPintar(){
     ${(A.h.arm||[]).some(audCAArmOk) ? `<details style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:8px 10px" ${Object.keys(A.arm).length?'open':''}><summary style="cursor:pointer;font-weight:900">🗄️ ¿Un mueble armado se capturó con otro color?</summary>
       <div class="hint" style="margin:4px 0 0">Solo cambia cómo sale en el PDF. Las piezas corrígelas arriba.</div>
       ${(A.h.arm||[]).map((a,i)=>audCAArmOk(a) ? `<div style="border-top:1px solid var(--line);padding:6px 0;display:flex;gap:8px;align-items:center"><span style="flex:1;font-size:13.5px">${fmtNum(a.cantidad)} × ${String(a.descripcion||'').replace(/</g,'&lt;')}</span>
-        <select style="width:120px" onchange="audCA.arm[${i}]=this.value">${audCAColores().map(c=>`<option ${c===(A.arm[i]||a.color)?'selected':''}>${c}</option>`).join('')}</select></div>` : '').join('')}</details>` : ''}
+        <div style="display:flex;flex-direction:column;gap:4px;width:132px"><span class="hint" style="margin:0;font-size:11.5px">Cuadro / mueble</span><select onchange="(audCA.arm[${i}]=audCA.arm[${i}]||{}).c=this.value">${audCAColores().map(c=>`<option ${c===((A.arm[i]||{}).c||a.color)?'selected':''}>${c}</option>`).join('')}</select>
+        ${a.colorFrente ? `<span class="hint" style="margin:0;font-size:11.5px">Frente</span><select onchange="(audCA.arm[${i}]=audCA.arm[${i}]||{}).f=this.value">${audCAColores().map(c=>`<option ${c===((A.arm[i]||{}).f||a.colorFrente)?'selected':''}>${c}</option>`).join('')}</select>` : ''}</div></div>` : '').join('')}</details>` : ''}
     <label class="hint" style="display:block;margin-top:12px;font-weight:800">¿Qué pasó? <span style="color:var(--bad)">*</span></label>
     <input id="aud-ca-m" value="${A.motivo.replace(/"/g,'&quot;')}" placeholder="Ej. 2 cajoneras se capturaron Negro y son Blanco" oninput="audCA.motivo=this.value" style="margin-top:4px">
     <button class="btn" style="width:100%;margin-top:12px;background:linear-gradient(135deg,#d97706,#b45309);font-size:16px" onclick="audCAGuardar()">✅ Guardar ${cambios.length?cambios.length+' corrección(es)':'correcciones'}</button>
@@ -10149,7 +10153,7 @@ async function audCAGuardar(){
   if(!cambios.length && !camArm.length) return alert('No cambiaste ningún número.');
   if(cambios.some(x=>!(x.n>=0))) return alert('Escribe números (0 o más).');
   const motivo = String(A.motivo||'').trim(); if(motivo.length < 5) return alert('Escribe qué pasó (por qué se corrige).');
-  if(!confirm(`✏️ Corregir la auditoría ya aplicada:\n\n${cambios.map(x=>`• ${String(x.d.grupo||'').replace('Piezas · ','')} · ${x.d.n}: ${fmtNum(x.d.fis)} → ${fmtNum(x.n)}`).concat(camArm.map(x=>`• Armado: ${x.a.descripcion} → ${x.c}`)).join('\n')}\n\nMotivo: ${motivo}\n\n¿Seguir?`)) return;
+  if(!confirm(`✏️ Corregir la auditoría ya aplicada:\n\n${cambios.map(x=>`• ${String(x.d.grupo||'').replace('Piezas · ','')} · ${x.d.n}: ${fmtNum(x.d.fis)} → ${fmtNum(x.n)}`).concat(camArm.map(x=>`• Armado: ${x.a.descripcion}\n   → ${x.nueva}`)).join('\n')}\n\nMotivo: ${motivo}\n\n¿Seguir?`)) return;
   const pin = prompt('🔒 Escribe el PIN de Dirección para corregir la auditoría:'); if(pin===null) return;
   if(pin!==(await getPinCero())) return alert('PIN incorrecto. No se cambió nada.');
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), hid = A.hid;
@@ -10173,8 +10177,8 @@ async function audCAGuardar(){
       if(Math.abs(dif) > 0.0005) await audMovDif(h, hid, d.k, d2, 'ok', quien, ahora, {corrAud:true, nota:`Auditoría ${fCorta(diaLocal(h.fecha))} · ${d.n} · corregida después de aplicar (${fmtNum(d.fis)} → ${fmtNum(n)}): ${motivo}`});
       hechos.push({k:d.k, grupo:d.grupo, n:d.n, itemId:d.itemId, teo:d.teo, antes:d.fis, ahora:n, difAntes:d.dif, difAhora:dif, motivo, por:quien, en:ahora, anulados:ms.map(m=>m.id)}); }
   }catch(e){ alert('Error a la mitad: '+e.message+'\n\nSe alcanzaron a corregir '+hechos.length+'. Avísale a Claude antes de hacer otra cosa.'); }
-  if(camArm.length && hechos.length===plan.length){ try{ const arm = (h.arm||[]).map((a,i)=>{ const x = camArm.find(z=>z.i===i); return x ? audCARecolor(a, x.c) : a; });
-      await db.collection('piezasPrueba').doc(hid).update({arm, corrArm:(h.corrArm||[]).concat(camArm.map(x=>({i:x.i, antes:x.a.descripcion, color:x.c, motivo, por:quien, en:ahora}))), actualizadoEn:ahora}); h.arm = arm;
+  if(camArm.length && hechos.length===plan.length){ try{ const arm = (h.arm||[]).map((a,i)=>{ const x = camArm.find(z=>z.i===i); return x ? audCARecolor(a, x.c, x.f) : a; });
+      await db.collection('piezasPrueba').doc(hid).update({arm, corrArm:(h.corrArm||[]).concat(camArm.map(x=>({i:x.i, antes:x.a.descripcion, ahora:x.nueva, color:x.c||null, frente:x.f||null, motivo, por:quien, en:ahora}))), actualizadoEn:ahora}); h.arm = arm;
       if(!hechos.length){ if(actasCache && Array.isArray(actasCache.docs)) actasCache.docs = actasCache.docs.map(x=>x.id===hid ? Object.assign({}, x, {arm}) : x); audCACerrar(); toast('✅ Auditoría corregida'); try{ if(current==='actas') renderActas(); }catch(e){} return; } }
     catch(e){ alert('No se guardó el color del armado: '+e.message); } }
   if(hechos.length){ const K = {}; hechos.forEach(x=>{ K[x.k] = x; });
