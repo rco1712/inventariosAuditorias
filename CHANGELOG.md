@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v370 — 14-dic-2026
+
+- Corregir lo contado en una auditoría **ya aplicada** («✏️ Me equivoqué al contar (ya aplicada)», en 📜 Actas firmadas → 🔍 Auditoría; solo Dirección, con PIN). Origen: Saltillo 14-dic, 2 cajoneras de 5 se capturaron con cuadros Negro y eran Blanco, y se aplicó antes de corregir. Por cada renglón se anula el movimiento que hizo al aplicar y se hace el de la nueva diferencia (mismo cálculo que al aplicar, `audMovDif`), así nunca se mueve dos veces. También se puede cambiar el color de un mueble armado mal capturado (solo cambia cómo sale en el PDF). El PDF sale con lo correcto, **sin notas de corrección** (pedido por Dirección: «solo anotar lo correcto y no perjudicar al coordinador»); lo que decía antes queda guardado en la auditoría (`corrAplic`, `corrArm`). No aplica al cuadre del cortado, al material separado, a correderas que separaron juegos ni a lo cobrado. Si algún renglón no encuentra exactamente su movimiento, no se cambia nada.
+- `hdResolver`: los movimientos de cada renglón pasan a `audMovDif` (mismo resultado; probado re-aplicando la auditoría de Saltillo del 14-dic: 72 de 72 iguales).
+
 ## v369 — 14-dic-2026
 
 - Velocidad («siento que la app está más lenta»): cada consulta leía del celular la tabla completa (movimientos: ~18 mil documentos, 8 MB); al abrir el Inicio de Dirección se leía ~370 veces y el del coordinador ~240, y cada 30 s y con cada cambio de otro celular se leían todas las tablas para contar lo pendiente. Ahora `db.js` lee cada tabla una vez y la reusa hasta que algo la cambia (escritura local o lo que baja de la nube) o pasan 2 minutos (`leerTabla`, `tocar`). Cada consulta sigue recibiendo su propia copia. Medido con el respaldo del 14-dic: Dirección 372 → 33 lecturas (754 mil → 23 mil documentos), coordinador 242 → 28. No cambia ninguna regla ni ningún número.

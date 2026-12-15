@@ -294,7 +294,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v369';
+const APP_VERSION = 'v370';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -9620,7 +9620,7 @@ async function renderActas(){
     <div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${chips}</div>
     <button class="btn small" style="margin-top:8px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="setView('home')">‹ Volver</button></div>
     ${dias.length ? dias.map(k=>`<div class="card" style="padding:12px"><div style="font-weight:900;font-size:15px">📅 ${k==='—'?'Sin fecha':new Date(k+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'})}</div>
-      ${porDia[k].map(d=>{ const T = ACTA_TIPOS[d.tipo]; return `<details style="margin-top:8px;border:2px solid ${T.c};border-radius:12px;padding:8px 10px"><summary style="cursor:pointer;list-style:none"><strong>${T.ic} ${T.t}</strong> <span class="hint" style="margin:0">${hora(d.fecha)}</span><div style="font-size:13px;margin-top:2px">${firmaTxt(d)}</div></summary>${cuerpo(d)}<button class="btn small" style="width:100%;margin-top:8px;background:${T.c}" onclick="actaPDF('${d.id}')">📄 Bajar PDF</button></details>`; }).join('')}</div>`).join('')
+      ${porDia[k].map(d=>{ const T = ACTA_TIPOS[d.tipo]; return `<details style="margin-top:8px;border:2px solid ${T.c};border-radius:12px;padding:8px 10px"><summary style="cursor:pointer;list-style:none"><strong>${T.ic} ${T.t}</strong> <span class="hint" style="margin:0">${hora(d.fecha)}</span><div style="font-size:13px;margin-top:2px">${firmaTxt(d)}</div></summary>${cuerpo(d)}<button class="btn small" style="width:100%;margin-top:8px;background:${T.c}" onclick="actaPDF('${d.id}')">📄 Bajar PDF</button>${d.tipo==='audVerif' && esAdmin() && (d.difs||[]).some(x=>audCAPuede(d, x)) ? `<button class="btn small" style="width:100%;margin-top:8px;background:transparent;color:#b45309;border:1px solid #b45309;box-shadow:none" onclick="audCorrAplAbrir('${d.id}')">✏️ Me equivoqué al contar (ya aplicada)</button>` : ''}</details>`; }).join('')}</div>`).join('')
       : `<div class="card">Todavía no hay ${ACTA_TIPOS[actasTab].t.toLowerCase()} en este módulo.</div>`}`;
 }
 const pdfS = t => String(t==null?'':t).replace(/[−–—]/g,'-').replace(/→/g,'->').replace(/[^\x00-\xFF]/g,'').replace(/\s+/g,' ').trim();
@@ -9645,6 +9645,8 @@ async function actaPDF(id){
   } else if(d.tipo==='audVerif'){
     S.vacio(pdfS(d.total+' renglones revisados por Direccion. Debe haber = lo que dice la app. Hay = lo contado (sueltas + lo que traen los muebles armados).'));
     await audPdfResumen(S, d);
+    // v370: renglones corregidos después de aplicar: el PDF sale con el número correcto, sin notas (pedido por Dirección).
+    const CA = {}; (d.corrAplic||[]).forEach(c=>{ CA[c.k] = Object.assign({}, c, {antes:(CA[c.k]||c).antes}); });
     // v309 (pedido por el usuario): al principio, lo que FALTA (diferencia negativa); luego lo que sobra.
     const nombreDif = x => pdfS(String(x.grupo||'').replace(/^Piezas[^·]*· /,'')+' · '+x.n);
     // v354: el ajuste del cortado (cuadre) va en su propia sección: no es faltante ni sobrante.
@@ -9670,7 +9672,7 @@ async function actaPDF(id){
     // v322 (pedido por el usuario): después de las diferencias, hojas completas (un color), herrajes (otro color)
     // y al final todo el conteo de piezas (armados + piezas por color + separado).
     const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; });
-    const tablaG = (g, col) => S.tabla([{t:pdfS(g.t),w:96},{t:'Debe haber',w:24},{t:'Hay',w:24},{t:'Dif.',w:38}], g.rows.map(r=>{ const x = df[r.k]; return [pdfS(r.n+(r.aq?' (incluye '+fmtNum(r.aq)+' en armados)':'')), r.sep?'':String(fmtNum(r.d)), x?(x.sep?{t:'NO', col:ROJ, b:true}:{t:String(fmtNum(x.fis)), b:true}):{t:'OK', col:VER}, x?{t:pdfS(x.sep?(x.nota||'revisar'):((x.dif>0?'+':'')+fmtNum(x.dif))), col:x.dif>0?[3,105,161]:ROJ, b:true}:'']; }), col);
+    const tablaG = (g, col) => S.tabla([{t:pdfS(g.t),w:96},{t:'Debe haber',w:24},{t:'Hay',w:24},{t:'Dif.',w:38}], g.rows.map(r=>{ const x = df[r.k]; return [pdfS(r.n+(!CA[r.k] && r.aq?' (incluye '+fmtNum(r.aq)+' en armados)':'')), r.sep?'':String(fmtNum(r.d)), x?(x.sep?{t:'NO', col:ROJ, b:true}:{t:String(fmtNum(x.fis)), b:true}):{t:'OK', col:VER}, x?{t:pdfS(x.sep?(x.nota||'revisar'):((x.dif>0?'+':'')+fmtNum(x.dif))), col:x.dif>0?[3,105,161]:ROJ, b:true}:'']; }), col);
     const GS = d.grupos||[], esH = g => /^Hojas completas/.test(g.t), esHe = g => /^(Correderas|Herrajes)/.test(g.t);
     const VERD = [21,128,61], AMB = [180,83,9];
     if(GS.some(esH)){ S.seccion(pdfS('Hojas completas'), pdfS('Melamina y MDF en hojas completas'), VERD); GS.filter(esH).forEach(g=>tablaG(g, VERD)); }
@@ -10079,6 +10081,125 @@ async function hdAplicarAud(hid, sinCobro){ // v352: sinCobro = los faltantes se
   _hdDifs.docs = _hdDifs.docs.filter(x=>(x.difs||[]).some(z=>!(x.resol||{})[z.k]));
   toast('✅ Auditoría aplicada · '+n+' renglón(es)'); renderHome();
 }
+// ===== v370 · Corregir lo contado en una auditoría YA aplicada (pedido por Dirección, 14-dic) =====
+// Saltillo: 2 cajoneras de 5 se capturaron con cuadros Negro y eran Blanco; se aplicó antes de corregir.
+// «✏️ Me equivoqué al contar» (v353) solo sirve antes de aplicar. Aquí, solo Dirección y con PIN: por cada renglón
+// corregido se ANULA el movimiento que hizo ese renglón al aplicar y se hace el de la nueva diferencia
+// (mismo cálculo que al aplicar, audMovDif). Así el inventario queda como si se hubiera contado bien desde el
+// principio y nunca se mueve dos veces. El PDF sale con lo corregido y una sección «Correcciones después de aplicar».
+// No se puede: cuadre del cortado (se calcula solo), material separado, correderas que separaron juegos ni lo cobrado.
+let audCA = null;
+function audCAPuede(h, d){ const r = (h.resol||{})[d.k];
+  return !!(r && r.acc==='ok' && !d.sep && !d.cuadre && !(Number(d.rompe)>0) && d.itemId && d.fis!=null && !String(d.k).startsWith('corr')); }
+function audCAUni(d){ return String(d.k).startsWith('p_') ? 'pzas' : (d.u||''); }
+async function audCorrAplAbrir(hid){
+  if(!esAdmin()) return;
+  let h = null; try{ const g = await db.collection('piezasPrueba').doc(hid).get(); if(g && g.exists) h = Object.assign({id:hid}, g.data()); }catch(e){}
+  if(!h || h.tipo!=='audVerif') return alert('No encontré la auditoría.');
+  const rows = (h.difs||[]).filter(d=>audCAPuede(h, d));
+  if(!rows.length) return alert('Esta auditoría no tiene renglones aplicados que se puedan corregir.');
+  audCA = {hid, h, rows, val:{}, arm:{}, q:'', motivo:''}; audCAPintar();
+}
+// Armados capturados con otro color (Saltillo: cajoneras «cuadros Negro» que eran Blanco). Solo cambia cómo sale en el PDF;
+// las piezas se corrigen en sus renglones.
+function audCAColores(){ return CATALOGO.filter(i=>/^melamina_/.test(i.id)).map(i=>String(i.nombre).replace(/^Melamina /,'')); }
+function audCARecolor(a, c){ const o = Object.assign({}, a, {color:c}); if(a.colorCuadroCaj===a.color) o.colorCuadroCaj = c;
+  o.descripcion = String(a.descripcion||'').replace(' · '+a.color, ' · '+c).replace('cuadros '+a.color, 'cuadros '+c).replace('todo '+a.color, 'todo '+c); return o; }
+function audCAArmOk(a){ return !!(a && a.color && String(a.descripcion||'').includes(' · '+a.color)); }
+function audCACambiosArm(A){ return ((A.h.arm)||[]).map((a,i)=>({a, i, c:A.arm[i]})).filter(x=>x.c && x.c!==x.a.color); }
+function audCACerrar(){ audCA = null; const o = document.getElementById('aud-ca'); if(o) o.remove(); }
+function audCAEfecto(d, n){ const dl = Math.round((n - Number(d.fis))*1000)/1000; if(Math.abs(dl) < 0.0005) return '';
+  const esPz = String(d.k).startsWith('p_'), h = esPz ? Math.abs(dl)*(Number(d.area)||0)/HD_HOJA : 0;
+  return `${dl>0?'➕ Sube':'➖ Baja'} ${fmtNum(Math.abs(dl))} ${audCAUni(d)}${esPz?` (${fmtNum(Math.round(h*100)/100)} hoja)`:''} · queda ${n===Number(d.teo)?'✅ cuadra':(n>Number(d.teo)?'sobran '+fmtNum(n-Number(d.teo)):'faltan '+fmtNum(Number(d.teo)-n))}`; }
+function audCAPintar(){
+  const A = audCA; if(!A) return; let o = document.getElementById('aud-ca');
+  if(!o){ o = document.createElement('div'); o.id = 'aud-ca'; o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);overflow:auto;padding:12px'; document.body.appendChild(o); }
+  const q = A.q.trim().toLowerCase(), cambios = A.rows.filter(d=>A.val[d.k]!=null && Math.abs(Number(A.val[d.k]) - Number(d.fis)) >= 0.0005);
+  const vis = A.rows.filter(d=>!q || (d.grupo+' '+d.n).toLowerCase().includes(q) || A.val[d.k]!=null);
+  const fila = d => { const v = A.val[d.k], n = v==null ? null : Number(v), ef = n==null||isNaN(n) ? '' : audCAEfecto(d, n);
+    return `<div style="border-top:1px solid var(--line);padding:8px 0;${ef?'background:rgba(217,119,6,.12);border-radius:8px;padding:8px':''}">
+      <div style="font-weight:800;font-size:14.5px">${String(d.grupo||'').replace('Piezas · ','')} · ${d.n}</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="hint" style="margin:0;flex:1">Debe haber <b>${fmtNum(d.teo)}</b> · contaste <b>${fmtNum(d.fis)}</b>${Number(d.arm)>0?` (con ${fmtNum(d.arm)} en armados)`:''}</span>
+        <input type="number" inputmode="decimal" min="0" value="${v==null?'':v}" placeholder="${fmtNum(d.fis)}" style="width:92px;font-size:18px;font-weight:900;text-align:center" oninput="audCA.val['${d.k}']=this.value===''?null:this.value;audCAFila(this,'${d.k}')"></div>
+      <div class="ca-ef" style="font-weight:800;font-size:13px;color:#b45309;margin-top:2px">${ef}</div></div>`; };
+  o.innerHTML = `<div class="card" style="max-width:560px;margin:0 auto">
+    <div style="font-size:19px;font-weight:900">✏️ Corregir lo contado</div>
+    <div class="hint" style="margin:2px 0 0">Auditoría ${A.h.modulo} · ${new Date(A.h.fecha).toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'})} · <b>ya aplicada</b></div>
+    <div style="margin-top:8px;padding:9px 11px;border-radius:12px;background:rgba(14,116,144,.12);border:1px solid #0e7490;font-size:14px;line-height:1.4">Úsalo solo si <b>te equivocaste al contar o al capturar un armado</b>. Escribe cuántos hay <b>en total</b> (sueltos + armados). La app quita lo que movió ese renglón al aplicar y mueve <b>solo lo correcto</b>: nunca dos veces. El PDF sale corregido.</div>
+    <input placeholder="🔎 Buscar (ej. Negro, pared, chica)" value="${A.q.replace(/"/g,'&quot;')}" style="margin-top:10px" oninput="audCA.q=this.value;audCAPintar();setTimeout(()=>{const i=document.querySelector('#aud-ca input[placeholder^=\\'🔎\\']');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},0)">
+    <div style="margin-top:6px">${vis.map(fila).join('') || '<div class="hint">No hay renglones con esa búsqueda.</div>'}</div>
+    ${(A.h.arm||[]).some(audCAArmOk) ? `<details style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:8px 10px" ${Object.keys(A.arm).length?'open':''}><summary style="cursor:pointer;font-weight:900">🗄️ ¿Un mueble armado se capturó con otro color?</summary>
+      <div class="hint" style="margin:4px 0 0">Solo cambia cómo sale en el PDF. Las piezas corrígelas arriba.</div>
+      ${(A.h.arm||[]).map((a,i)=>audCAArmOk(a) ? `<div style="border-top:1px solid var(--line);padding:6px 0;display:flex;gap:8px;align-items:center"><span style="flex:1;font-size:13.5px">${fmtNum(a.cantidad)} × ${String(a.descripcion||'').replace(/</g,'&lt;')}</span>
+        <select style="width:120px" onchange="audCA.arm[${i}]=this.value">${audCAColores().map(c=>`<option ${c===(A.arm[i]||a.color)?'selected':''}>${c}</option>`).join('')}</select></div>` : '').join('')}</details>` : ''}
+    <label class="hint" style="display:block;margin-top:12px;font-weight:800">¿Qué pasó? <span style="color:var(--bad)">*</span></label>
+    <input id="aud-ca-m" value="${A.motivo.replace(/"/g,'&quot;')}" placeholder="Ej. 2 cajoneras se capturaron Negro y son Blanco" oninput="audCA.motivo=this.value" style="margin-top:4px">
+    <button class="btn" style="width:100%;margin-top:12px;background:linear-gradient(135deg,#d97706,#b45309);font-size:16px" onclick="audCAGuardar()">✅ Guardar ${cambios.length?cambios.length+' corrección(es)':'correcciones'}</button>
+    <button class="btn" style="width:100%;margin-top:8px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="audCACerrar()">Cancelar</button></div>`;
+}
+function audCAFila(inp, k){ const A = audCA, d = A && A.rows.find(x=>x.k===k); if(!d) return; const v = A.val[k], n = v==null ? null : Number(v);
+  const box = inp.closest('div[style*="border-top"]'), ef = box && box.querySelector('.ca-ef'); const t = n==null||isNaN(n) ? '' : audCAEfecto(d, n);
+  if(ef) ef.textContent = t; if(box) box.style.background = t ? 'rgba(217,119,6,.12)' : '';
+  const b = document.querySelector('#aud-ca button.btn'); const c = A.rows.filter(x=>A.val[x.k]!=null && !isNaN(Number(A.val[x.k])) && Math.abs(Number(A.val[x.k]) - Number(x.fis)) >= 0.0005).length;
+  if(b) b.textContent = '✅ Guardar '+(c?c+' corrección(es)':'correcciones'); }
+async function audCAGuardar(){
+  const A = audCA; if(!A || !esAdmin()) return;
+  const cambios = A.rows.filter(d=>A.val[d.k]!=null && String(A.val[d.k]).trim()!=='').map(d=>({d, n:Number(String(A.val[d.k]).replace(',','.'))})).filter(x=>Math.abs(x.n - Number(x.d.fis)) >= 0.0005);
+  const camArm = audCACambiosArm(A);
+  if(!cambios.length && !camArm.length) return alert('No cambiaste ningún número.');
+  if(cambios.some(x=>!(x.n>=0))) return alert('Escribe números (0 o más).');
+  const motivo = String(A.motivo||'').trim(); if(motivo.length < 5) return alert('Escribe qué pasó (por qué se corrige).');
+  if(!confirm(`✏️ Corregir la auditoría ya aplicada:\n\n${cambios.map(x=>`• ${String(x.d.grupo||'').replace('Piezas · ','')} · ${x.d.n}: ${fmtNum(x.d.fis)} → ${fmtNum(x.n)}`).concat(camArm.map(x=>`• Armado: ${x.a.descripcion} → ${x.c}`)).join('\n')}\n\nMotivo: ${motivo}\n\n¿Seguir?`)) return;
+  const pin = prompt('🔒 Escribe el PIN de Dirección para corregir la auditoría:'); if(pin===null) return;
+  if(pin!==(await getPinCero())) return alert('PIN incorrecto. No se cambió nada.');
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), hid = A.hid;
+  let h, movs = [];
+  try{ const g = await db.collection('piezasPrueba').doc(hid).get(); h = Object.assign({id:hid}, g.data());
+    movs = (await db.collection('movimientos').where('modulo','==',h.modulo).get()).docs.map(x=>({id:x.id, ...x.data()})).filter(m=>m.hojaDiaId===hid && !m.anulado && m.estado!=='rechazado'); }
+  catch(e){ return alert('Error al leer: '+e.message); }
+  // Primero se revisa TODO; si un renglón no se puede, no se toca nada.
+  const plan = [];
+  for(const {d:d0, n} of cambios){ const d = (h.difs||[]).find(x=>x.k===d0.k);
+    if(!d || !audCAPuede(h, d)) return alert(`«${d0.n}» ya no se puede corregir (¿se corrigió en otro celular?). No se cambió nada.`);
+    const ms = movs.filter(m=>m.difK===d.k), espera = Math.abs(Number(d.dif)) > 0.0005 ? 1 : 0;
+    if(ms.length !== espera) return alert(`«${d.n}»: no encontré exactamente el movimiento que hizo al aplicar (hay ${ms.length}). Para no descontar de más no se cambió nada. Avísale a Claude.`);
+    plan.push({d, n, ms}); }
+  toast('Corrigiendo… no cierres la app');
+  const hechos = [];
+  try{
+    for(const {d, n, ms} of plan){
+      for(const m of ms) await db.collection('movimientos').doc(m.id).update({estado:'rechazado', anulado:true, correccion:{fecha:ahora, por:quien, anulado:true, motivo:'Auditoría corregida después de aplicar: '+motivo, antes:{itemId:m.itemId, itemNombre:m.itemNombre, cantidad:m.cantidad}}, nota:(m.nota?m.nota+' · ':'')+'🗑️ Anulado: se corrigió lo contado ('+fmtNum(d.fis)+' → '+fmtNum(n)+')'});
+      const dif = Math.round((n - Number(d.teo))*1000)/1000, d2 = Object.assign({}, d, {fis:n, dif});
+      if(Math.abs(dif) > 0.0005) await audMovDif(h, hid, d.k, d2, 'ok', quien, ahora, {corrAud:true, nota:`Auditoría ${fCorta(diaLocal(h.fecha))} · ${d.n} · corregida después de aplicar (${fmtNum(d.fis)} → ${fmtNum(n)}): ${motivo}`});
+      hechos.push({k:d.k, grupo:d.grupo, n:d.n, itemId:d.itemId, teo:d.teo, antes:d.fis, ahora:n, difAntes:d.dif, difAhora:dif, motivo, por:quien, en:ahora, anulados:ms.map(m=>m.id)}); }
+  }catch(e){ alert('Error a la mitad: '+e.message+'\n\nSe alcanzaron a corregir '+hechos.length+'. Avísale a Claude antes de hacer otra cosa.'); }
+  if(camArm.length && hechos.length===plan.length){ try{ const arm = (h.arm||[]).map((a,i)=>{ const x = camArm.find(z=>z.i===i); return x ? audCARecolor(a, x.c) : a; });
+      await db.collection('piezasPrueba').doc(hid).update({arm, corrArm:(h.corrArm||[]).concat(camArm.map(x=>({i:x.i, antes:x.a.descripcion, color:x.c, motivo, por:quien, en:ahora}))), actualizadoEn:ahora}); h.arm = arm;
+      if(!hechos.length){ if(actasCache && Array.isArray(actasCache.docs)) actasCache.docs = actasCache.docs.map(x=>x.id===hid ? Object.assign({}, x, {arm}) : x); audCACerrar(); toast('✅ Auditoría corregida'); try{ if(current==='actas') renderActas(); }catch(e){} return; } }
+    catch(e){ alert('No se guardó el color del armado: '+e.message); } }
+  if(hechos.length){ const K = {}; hechos.forEach(x=>{ K[x.k] = x; });
+    const difs = (h.difs||[]).map(x=>K[x.k] ? Object.assign({}, x, {fis:K[x.k].ahora, dif:K[x.k].difAhora, corregido:{antes:K[x.k].antes, por:quien, fecha:ahora, despues:true}}) : x).filter(x=>!(K[x.k] && Math.abs(K[x.k].difAhora) < 0.0005));
+    try{ await db.collection('piezasPrueba').doc(hid).update({difs, corrAplic:(h.corrAplic||[]).concat(hechos), actualizadoEn:ahora}); }catch(e){ alert('Se movió el inventario pero no se guardó en la auditoría: '+e.message+'\nAvísale a Claude.'); }
+    if(actasCache && Array.isArray(actasCache.docs)) actasCache.docs = actasCache.docs.map(x=>x.id===hid ? Object.assign({}, x, {difs, arm:h.arm, corrAplic:(h.corrAplic||[]).concat(hechos)}) : x);
+    audCACerrar(); toast('✅ Auditoría corregida'); try{ if(current==='actas') renderActas(); }catch(e){} }
+}
+audCAGuardar = unaSolaVez('audCAGuardar', audCAGuardar);
+// v370: los movimientos de un renglón decidido (antes iban dentro de hdResolver). También los usa la corrección de una auditoría ya aplicada.
+async function audMovDif(h, hid, k, d, acc, quien, ahora, extra){
+  const it = CATALOGO.find(i=>i.id===d.itemId)||{}, X = extra||{};
+      const esPz = String(k).startsWith('p_'), dimK = esPz ? String(k).slice(2).split('|')[1] : '', pk = d.pk || (esPz ? pzpKeyDeDim(d.itemId, dimK) : null);
+      // v351: los fondos de MDF (y el fijo y su extensión) no traían clave de pieza: se busca por medida para que bajen también en piezas.
+      const pzL = q => pk ? [{k:pk, q}] : (dimK ? [{k:null, dim:dimK, n:String(d.n||'Pieza').replace(/\s*\d+(\.\d+)?×\d+(\.\d+)?.*$/,''), q}] : null), hojasEq = esPz ? Math.round(Math.abs(d.dif)*(d.area||0)/HD_HOJA*10000)/10000 : Math.abs(d.dif);
+      const base = {modulo:h.modulo, itemId:d.itemId, itemNombre:it.nombre||d.n, fecha:ahora, estado:'aprobado', creadoPor:quien, hojaDiaId:hid, difK:k, motivo:String(k).startsWith('c_')?'audCortado':'hojaDia', nota:`${h.tipo==='audVerif'?'Auditoría':'Hoja del día'} ${fCorta(h.dia||diaLocal(h.fecha))} · ${d.n} · ${d.motivo||''}`};
+      // v331: media que faltó de juegos completos → primero se separan esos juegos (su pareja queda suelta).
+      if(d.dif<0 && Number(d.rompe)>0 && d.rompeIds){ const n = Number(d.rompe), R = d.rompeIds;
+        for(const [iid, q] of [[R.juego,-n],[R.hembra,n],[R.macho,n]]){ const I = CATALOGO.find(i=>i.id===iid)||{};
+          await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, X, {itemId:iid, itemNombre:I.nombre||iid, tipo:'ajuste', motivo:'separarJuegos', cantidad:q, completasDelta:q, cortadoDelta:0, difK:k+'#separa', nota:base.nota+' · se separaron '+fmtNum(n)+' juego(s)'})); } }
+      if(d.dif<0){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, X, {tipo:'merma', cantidad:hojasEq, ...(esPz?{lado:'cortado', ...(pzL(Math.abs(d.dif))?{piezasPz:pzL(Math.abs(d.dif))}:{})}:(d.lado?{lado:d.lado}:{}))})); }
+      else if(esPz){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, X, {tipo:'devolucion', motivo:'piezasEncontradas', cantidad:hojasEq, piezasDetalle:[fmtNum(d.dif)+' '+d.n], ...(pzL(Math.abs(d.dif))?{piezasPz:pzL(Math.abs(d.dif))}:{})})); }
+      else { await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, X, {tipo:'ajuste', cantidad:hojasEq, completasDelta:d.lado==='completas'?hojasEq:0, cortadoDelta:d.lado==='cortado'?hojasEq:0})); }
+      if(acc==='deuda') await db.collection('deudasAuditoria').doc(cryptoId()).set({modulo:h.modulo, hojaDiaId:hid, fechaAuditoria:h.fecha, auditor:h.tipo==='audVerif'?'Auditoría (verificación)':'Hoja del día', itemId:d.itemId, itemNombre:(it.nombre||'')+(esPz?' · '+d.n:''), unidad:esPz?'hojas':(it.unidad||''), lado:esPz?'cortado':(d.lado||null), cantidad:hojasEq, piezas:esPz?Math.abs(d.dif):null, estado:'pendiente', creadoPor:quien, creado:ahora});
+}
 async function hdResolver(hid, k, acc, silencio){
   if(!silencio && await audTardeAntes(hid)) return; // v360
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const d = (h.difs||[]).find(x=>x.k===k); if(!d) return;
@@ -10092,20 +10213,7 @@ async function hdResolver(hid, k, acc, silencio){
     if((acc==='ok' || acc==='deuda') && !d.sep && d.itemId){ try{ const sm = await db.collection('movimientos').where('modulo','==',h.modulo).get();
       ya = sm.docs.map(x=>x.data()).some(m=>m.hojaDiaId===hid && m.estado!=='rechazado' && (m.difK ? m.difK===k : (m.itemId===d.itemId && String(m.nota||'').includes(' · '+d.n+' · ') && ((d.dif<0)===(m.tipo==='merma'))))); }catch(e){} }
     if(ya && !silencio) toast('Ya estaba aplicada: solo se marca como decidida');
-    if(!ya && (acc==='ok' || acc==='deuda') && !d.sep && Math.abs(d.dif)>0.0005 && d.itemId){
-      const esPz = String(k).startsWith('p_'), dimK = esPz ? String(k).slice(2).split('|')[1] : '', pk = d.pk || (esPz ? pzpKeyDeDim(d.itemId, dimK) : null);
-      // v351: los fondos de MDF (y el fijo y su extensión) no traían clave de pieza: se busca por medida para que bajen también en piezas.
-      const pzL = q => pk ? [{k:pk, q}] : (dimK ? [{k:null, dim:dimK, n:String(d.n||'Pieza').replace(/\s*\d+(\.\d+)?×\d+(\.\d+)?.*$/,''), q}] : null), hojasEq = esPz ? Math.round(Math.abs(d.dif)*(d.area||0)/HD_HOJA*10000)/10000 : Math.abs(d.dif);
-      const base = {modulo:h.modulo, itemId:d.itemId, itemNombre:it.nombre||d.n, fecha:ahora, estado:'aprobado', creadoPor:quien, hojaDiaId:hid, difK:k, motivo:String(k).startsWith('c_')?'audCortado':'hojaDia', nota:`${h.tipo==='audVerif'?'Auditoría':'Hoja del día'} ${fCorta(h.dia||diaLocal(h.fecha))} · ${d.n} · ${d.motivo||''}`};
-      // v331: media que faltó de juegos completos → primero se separan esos juegos (su pareja queda suelta).
-      if(d.dif<0 && Number(d.rompe)>0 && d.rompeIds){ const n = Number(d.rompe), R = d.rompeIds;
-        for(const [iid, q] of [[R.juego,-n],[R.hembra,n],[R.macho,n]]){ const I = CATALOGO.find(i=>i.id===iid)||{};
-          await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {itemId:iid, itemNombre:I.nombre||iid, tipo:'ajuste', motivo:'separarJuegos', cantidad:q, completasDelta:q, cortadoDelta:0, difK:k+'#separa', nota:base.nota+' · se separaron '+fmtNum(n)+' juego(s)'})); } }
-      if(d.dif<0){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'merma', cantidad:hojasEq, ...(esPz?{lado:'cortado', ...(pzL(Math.abs(d.dif))?{piezasPz:pzL(Math.abs(d.dif))}:{})}:(d.lado?{lado:d.lado}:{}))})); }
-      else if(esPz){ await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'devolucion', motivo:'piezasEncontradas', cantidad:hojasEq, piezasDetalle:[fmtNum(d.dif)+' '+d.n], ...(pzL(Math.abs(d.dif))?{piezasPz:pzL(Math.abs(d.dif))}:{})})); }
-      else { await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'ajuste', cantidad:hojasEq, completasDelta:d.lado==='completas'?hojasEq:0, cortadoDelta:d.lado==='cortado'?hojasEq:0})); }
-      if(acc==='deuda') await db.collection('deudasAuditoria').doc(cryptoId()).set({modulo:h.modulo, hojaDiaId:hid, fechaAuditoria:h.fecha, auditor:h.tipo==='audVerif'?'Auditoría (verificación)':'Hoja del día', itemId:d.itemId, itemNombre:(it.nombre||'')+(esPz?' · '+d.n:''), unidad:esPz?'hojas':(it.unidad||''), lado:esPz?'cortado':(d.lado||null), cantidad:hojasEq, piezas:esPz?Math.abs(d.dif):null, estado:'pendiente', creadoPor:quien, creado:ahora});
-    }
+    if(!ya && (acc==='ok' || acc==='deuda') && !d.sep && Math.abs(d.dif)>0.0005 && d.itemId) await audMovDif(h, hid, k, d, acc, quien, ahora);
     let fresco = {}; try{ const g = await db.collection('piezasPrueba').doc(hid).get(); if(g && g.exists) fresco = (g.data().resol)||{}; }catch(e){}
     const resol = Object.assign({}, fresco, h.resol||{}, {[k]:{acc, por:quien, en:ahora}}), upd = {resol};
     if(acc==='recontar') upd.recontar = [...new Set((h.recontar||[]).concat([k]))];

@@ -173,6 +173,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = deuda, sobrante = se suma, recontar = nada). Desde v352,
       «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): los faltantes se dan de baja sin deuda.
   - Desde v353, antes de aplicar se puede corregir lo contado de un renglón: «✏️ Me equivoqué al contar» (`hdCorregirConteo`).
+    Desde v370 también **después** de aplicar (📜 Actas → 🔍 Auditoría → «✏️ Me equivoqué al contar (ya aplicada)», PIN; `audCorrAplAbrir`/`audCAGuardar`):
+    anula el movimiento del renglón (`difK`) y hace el de la nueva diferencia con `audMovDif`; también corrige el color de un armado (`corrArm`).
+    El PDF sale con lo correcto y **sin notas** de corrección (decidido por Dirección); lo de antes queda en `corrAplic`.
   - Lo que debe haber se toma al empezar; **🔄 Actualizar** lo recalcula sin borrar lo contado. Desde v360, al guardar revisa si cambió (`audVRevisarTarde`)
     y al decidir o aplicar una guardada corrige primero lo que trajo una hoja de corte de un día anterior que llegó tarde (`audTardeAntes`).
   - El borrador se guarda en el celular 3 días (`audV_<mod>`).
