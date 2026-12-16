@@ -215,7 +215,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
     guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Desde v355 las de antes de una auditoría se cierran solas (`dec:'auditoria'`). Desde v365 también las de antes que nunca se contestaron (`pzSxAntes` → `porAud`). Nada de esto mueve el inventario oficial.
   - Lo que sobró de las hojas para puertas (v346): ya no se pregunta al coordinador; sale del retazo anotado que no cabe en las demás
-    hojas y lo demás se tiró (`puertasSobra.auto`). La tarjeta solo la ve Dirección.
+    hojas y lo demás se tiró (`puertasSobra.auto`). La tarjeta solo la ve Dirección. Desde v374 (`pzpApAbierta`, `V374_DESDE`), lo apartado para otra dirección
+    cuya puerta no se ha instalado no entra en «se tiró»: sigue apartado (se compara número o palabra de la calle).
   - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
     0.75 hoja, pide `porqueTiro`. Desde v347, en «Piezas sacadas de un retazo» se puede anotar una pieza a la medida (`retFilas[].med`): solo dice
     qué retazo se usó y qué se tiró; no vuelve a descontar.
