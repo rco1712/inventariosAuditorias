@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v374 — 16-dic-2026
+
+- **Lo apartado para puertas de otra dirección ya no se da por tirado.** Apodaca, mar 15: al guardar la hoja de corte, la app tomó como «sobró y se tiró» todo lo apartado de Cenizo, incluidas las 2 hojas de **Valencia 203** (cortadas el lun 14; la puerta no se ha instalado y están en el taller). Salió una merma de 2.17 hojas cuando lo tirado de Alamo 201 era 0.2. Ahora (`pzpApAbierta`, desde `V374_DESDE` 14-dic), lo apartado para una dirección cuya puerta no se ha instalado (ninguna puerta de ese color con el mismo número o la misma palabra de la calle, desde 7 días antes) sigue apartado. Lo de antes del 14-dic queda igual (comparado en los 3 módulos: solo cambia Apodaca Cenizo del 15).
+
 ## v373 — 15-dic-2026
 
 - Modelo **Lateral (o Central) con zapatera con puerta**: en «por muebles», «Mueble 1: Zapatera con puerta (en vez de entrepañera)» (`zapatera_puerta`). Receta de la zapatera con puerta de Extras, pero **dentro del modelo lleva solo 7 entrepaños de 27×40** (sin el de 30×40; también la zapatera sin puerta dentro del modelo, `enModelo`): 2 paredes, 7 entrepaños de zapatera, 2 zóclos 27×10, 1 zóclo 12×27, puerta 172×30, 1.5 bisagras, 1 jaladera) más lo del Lateral. Colores como en la cajonera: paredes y entrepaños del «Color de la cajonera»; puerta, zóclos y jaladera del color del frente (todo Durango = «El cliente pidió todo del mismo color»).

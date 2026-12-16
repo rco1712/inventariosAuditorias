@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v373';
+const APP_VERSION = 'v374';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -19623,12 +19623,21 @@ function pzpCalcular(D, hasta, borrador){
       (c.liberar||[]).forEach(id=>{ if((pend[id]||0)>0){ addA(ret, id, pend[id]); pend[id] = 0; delete pendInfo[id]; } });
       // v290 (pedido por el usuario): lo que sobró de las «Hojas para PUERTAS» ya no se queda apartado para siempre.
       // ♻️ Se guardó: entra al retazo lo MEDIDO; lo demás es merma del corte. 🗑️ Se tiró: todo es merma del corte.
-      Object.keys(c.puertasSobra||{}).forEach(id=>{ const s = c.puertasSobra[id]||{}, p = pend[id]||0; if(!(p>0) || (s.dest!=='retazo' && s.dest!=='tiro')) return;
-        const aR = s.dest==='retazo' ? Math.min(p, (s.retazos||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0)) : 0;
-        if(aR>0) addA(ret, id, aR); if(p-aR>0) addA(des, id, p-aR);
-        const pi = pendInfo[id]||{ap:[], us:[]}, sOf = Math.min(p, Math.max(0, pi.ap.reduce((t,a)=>t+(a.h-(a.pz||0))*PZP_A,0) - pi.us.reduce((t,u)=>t+(u.of||u.a),0)));
-        (info.puertasCierre = info.puertasCierre||{})[id] = {sobra:sOf, ret:aR, des:p-aR, desOf:Math.max(0, sOf-aR), dest:s.dest, ap:pi.ap};
-        pend[id] = 0; delete pendInfo[id]; });
+      // v374 (Apodaca 15-dic, Valencia 203): cuando la app lo decide sola (auto), lo apartado para una dirección cuya puerta
+      // todavía no se instala (`pzpApAbierta`) NO se da por tirado: sigue apartado hasta que esa puerta se instale.
+      Object.keys(c.puertasSobra||{}).forEach(id=>{ const s = c.puertasSobra[id]||{}, p0 = pend[id]||0; if(!(p0>0) || (s.dest!=='retazo' && s.dest!=='tiro')) return;
+        const pi = pendInfo[id]||{ap:[], us:[]};
+        // Puertas de ese color instaladas hasta hoy (las que usaron lo apartado y las que no). Solo desde V374_DESDE: lo de antes queda como estaba.
+        const vistas = (s.auto && dia >= V374_DESDE) ? insts.filter(x=>x.dia<=dia && (pzpInstPiezas(x.l)||[]).some(q=>q.itemId===id && PZP_A_LA_MEDIDA.includes(q.n))).map(x=>({dia:x.dia, calle:x.l.calle||''})).concat(pi.us) : null;
+        const abiertas = vistas ? pi.ap.filter(a=>pzpApAbierta(a, vistas)) : [], cerradas = pi.ap.filter(a=>!abiertas.includes(a));
+        const keep = Math.min(p0, abiertas.reduce((t,a)=>t+(a.h-(a.pz||0))*PZP_A,0)), p = p0 - keep;
+        if(p > 0.0005){
+          const aR = s.dest==='retazo' ? Math.min(p, (s.retazos||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0)) : 0;
+          if(aR>0) addA(ret, id, aR); if(p-aR>0) addA(des, id, p-aR);
+          const sOf = Math.min(p, Math.max(0, cerradas.reduce((t,a)=>t+(a.h-(a.pz||0))*PZP_A,0) - pi.us.reduce((t,u)=>t+(u.of||u.a),0)));
+          (info.puertasCierre = info.puertasCierre||{})[id] = {sobra:sOf, ret:aR, des:p-aR, desOf:Math.max(0, sOf-aR), dest:s.dest, ap:cerradas};
+        }
+        if(keep > 0.0005){ pend[id] = keep; pendInfo[id] = {ap:abiertas, us:[]}; } else { pend[id] = 0; delete pendInfo[id]; } });
       // v273: piezas sacadas de un retazo, renglón por renglón (hoja del coordinador): el retazo medido baja, las
       // piezas suben y, si lo que quedó fue basura, el resto de ese retazo pasa a desperdicio.
       (c.retFilas||[]).forEach(rf=>{ const id = rf.itemId; if(!id) return; let aS = 0;
@@ -20011,6 +20020,17 @@ function hcColorHtml(id){
 }
 // v290 (pedido por el usuario): lo apartado en «Hojas para PUERTAS» que no se usó. Al instalar las puertas, la hoja
 // pregunta qué pasó con la tira que sobró: ♻️ se guardó (con su medida) o 🗑️ se tiró (merma del corte).
+// v374: ¿lo apartado para esta dirección sigue esperando su puerta? Sí, si tiene dirección y ninguna puerta instalada
+// desde 7 días antes se le parece (mismo número de calle o misma palabra de la calle: «Carpintero #375» = «Carpintero 373»).
+// Sin dirección: como antes (se cierra).
+const V374_DESDE = '2026-12-14'; // v374: desde aquí lo apartado de otra dirección no se da por tirado
+const PZP_DIR_COMUNES = ['calle','avenida','privada','colonia','fracc','fraccionamiento','residencial','puerta','puertas','norte','oriente','poniente','sur','numero'];
+function pzpDirClaves(t){ t = String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return {n:t.match(/\d{2,}/g)||[], w:(t.match(/[a-z]{4,}/g)||[]).filter(x=>!PZP_DIR_COMUNES.includes(x))}; }
+function pzpApAbierta(a, us){ const k = pzpDirClaves(a && a.dir); if(!k.n.length && !k.w.length) return false;
+  const desde = (()=>{ const d = new Date(String(a.dia||'')+'T12:00:00'); d.setDate(d.getDate()-7); return d.toISOString().slice(0,10); })();
+  return !(us||[]).some(u=>{ if(String(u.dia||'') < desde) return false; const c = pzpDirClaves(u.calle);
+    return c.n.some(x=>k.n.includes(x)) || c.w.some(x=>k.w.includes(x)); }); }
 function hcPuertasPend(){
   if(!pzpD || !hcCap) return [];
   const saved = (pzpD.dias||[]).find(x=>x.fecha===hcFecha) || {};
