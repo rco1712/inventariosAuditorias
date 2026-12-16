@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v374';
+const APP_VERSION = 'v375';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -7030,7 +7030,11 @@ function piezasCajonesMax(add, cajones, color, estructuraColor){
 // Devuelve { piezas:[{nombre,cantidad,dim,colorDestino,estado,nota}], maxNota }
 // Actualizado con el recetario confirmado por modelo (paredes/maleteros/cajonera/piezas de cajón/espejos/herrajes).
 function buildDespiece(fam, cajones, espejos, color, todoColor, maxOn, colorCajonera, especial3m, correderaExt){
-  const estructuraColor = todoColor ? color : 'Blanco';
+  // v375 (Dirección, 16-dic): «cuando la cajonera es de un color», TODO el fondo del modelo va de ese color: paredes,
+  // maleteros, cargadores, entrepaños (cajonera, entrepañera, espejo) y cuadros de cajón. Solo frentes, zóclos y
+  // jaladeras van del color del frente. Con cajonera Blanco, todo sigue como antes. Max no cambia (es de un solo color).
+  const fondoColor = (!todoColor && !maxOn && colorCajonera && colorCajonera!=='Blanco') ? colorCajonera : null;
+  const estructuraColor = todoColor ? color : (fondoColor || 'Blanco');
   // Color de la cajonera: independiente del frente y de "todo un color" (confirmado por el
   // usuario: "la cajonera puede ser de cualquier color y el frente también puede ser de
   // cualquier color"). Si no se especifica, cae en la estructuraColor de siempre.
@@ -7197,7 +7201,7 @@ function buildDespiece(fam, cajones, espejos, color, todoColor, maxOn, colorCajo
   // 1 Durango y 1 Blanco de la entrepañera. La cajonera sigue con sus 2 zóclos del color del frente.
   if(!maxOn){
     const nZ = 2 * Math.max(0, (NUM_MUEBLES_FAM[fam]||1) - (Number(espejos)||0));
-    const nZEst = estructuraColor!==colorZoclo ? Math.min(mueblesEntrepanera, nZ/2) : 0;
+    const nZEst = (estructuraColor!==colorZoclo && !fondoColor) ? Math.min(mueblesEntrepanera, nZ/2) : 0; // v375: con fondo de color, los zóclos van todos del frente
     if(nZ-nZEst>0) add('Zóclo normal',nZ-nZEst,'10×52 cm',colorZoclo,'ok', nZEst ? '2 por cajonera y 1 por entrepañera · color del frente (confirmado por Dirección)' : '2 por cada mueble (sin contar el de espejo) · color del frente (confirmado por el usuario)');
     if(nZEst>0) add('Zóclo normal',nZEst,'10×52 cm',estructuraColor,'ok', '1 por entrepañera · color de la estructura (confirmado por Dirección, v344)');
   }
@@ -7735,7 +7739,7 @@ function buildComposicion(fam, muebles, color, todoColor, maxOn, colorCajonera, 
   // v264 (confirmado por el usuario): los muebles Max van siempre de un solo color (el elegido).
   const piezasMuebles = muebles.flatMap(m=>{ const ps = buildMueblePiezasComp(m.value, m.cajones, /_max$/.test(m.value) ? color : colorCaj, correderaExt);
     // v344 (confirmado por Dirección): la entrepañera lleva 1 zóclo del frente y 1 de su propio color (el de la estructura).
-    if(m.value==='entrepanera' && colorCaj!==color){ const z = ps.find(p=>p.nombre==='Zóclo normal' && p.cantidad===2); if(z){ z.cantidad = 1; ps.push(Object.assign({}, z, {cantidad:1, colorDestino:colorCaj, zocloEstructura:true, nota:'1 zóclo del color de la entrepañera (v344)'})); } }
+    if(m.value==='entrepanera' && colorCaj!==color && !(colorCajonera && colorCajonera!=='Blanco' && !todoColor)){ /* v375: con fondo de color, los 2 zóclos del frente */ const z = ps.find(p=>p.nombre==='Zóclo normal' && p.cantidad===2); if(z){ z.cantidad = 1; ps.push(Object.assign({}, z, {cantidad:1, colorDestino:colorCaj, zocloEstructura:true, nota:'1 zóclo del color de la entrepañera (v344)'})); } }
     return ps; });
   // Confirmado por el usuario: los zóclos de una cajonera dependen del color del FRENTE, no
   // del color de la cajonera. Se corrige aquí (una sola vez, sobre lo que aportó cada mueble)
@@ -7743,6 +7747,9 @@ function buildComposicion(fam, muebles, color, todoColor, maxOn, colorCajonera, 
   piezasMuebles.forEach(p=>{ if((p.nombre==='Zóclo normal' && !p.zocloEstructura) || p.nombre==='Zóclo Max') p.colorDestino = color; });
   // El frente del espejo (zóclos especiales y marcos) va del color del FRENTE, no de la cajonera.
   piezasMuebles.forEach(p=>{ if(p.nombre==='Zóclo especial' || p.nombre==='Marco de espejo' || PIEZAS_ZAPATERA_FRENTE.includes(p.nombre)) p.colorDestino = color; });
+  // v375 (Dirección, 16-dic): los frentes de cajón, sus jaladeras y las puertitas van del color del FRENTE, no de la cajonera
+  // (antes, en «por muebles», salían del color de la cajonera). Los Max no cambian (son de un solo color).
+  piezasMuebles.forEach(p=>{ if(['Frente','Frente Emma','Jaladera (por cajón)','Puertita de cajonera'].includes(p.nombre)) p.colorDestino = color; });
 
   return {piezas: piezasFijas.concat(piezasMuebles), maxNota: base.maxNota};
 }

@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v375 — 16-dic-2026
+
+- **Cajonera de color = todo el fondo de ese color** (Dirección, 16-dic: «el maletero y el cargador siempre van del color del fondo de la cajonera… eso aplica en todos los modelos»). Si la cajonera no es Blanco (`fondoColor` en `buildDespiece`), van de ese color las paredes, maleteros, cargadores, todos los entrepaños (cajonera, entrepañera y espejo) y los cuadros de cajón; frentes, zóclos y jaladeras siguen del color del frente (la entrepañera ya no parte sus zóclos 1 y 1). Con cajonera Blanco, «todo de un color» y Max, nada cambia. En «por muebles» además los frentes de cajón, sus jaladeras y las puertitas salen del color del frente (antes salían del color de la cajonera; era la duda pendiente de Escobedo, 18-nov). Solo aplica a lo que se capture desde ahora (también garantías de mueble completo).
+
 ## v374 — 16-dic-2026
 
 - **Lo apartado para puertas de otra dirección ya no se da por tirado.** Apodaca, mar 15: al guardar la hoja de corte, la app tomó como «sobró y se tiró» todo lo apartado de Cenizo, incluidas las 2 hojas de **Valencia 203** (cortadas el lun 14; la puerta no se ha instalado y están en el taller). Salió una merma de 2.17 hojas cuando lo tirado de Alamo 201 era 0.2. Ahora (`pzpApAbierta`, desde `V374_DESDE` 14-dic), lo apartado para una dirección cuya puerta no se ha instalado (ninguna puerta de ese color con el mismo número o la misma palabra de la calle, desde 7 días antes) sigue apartado. Lo de antes del 14-dic queda igual (comparado en los 3 módulos: solo cambia Apodaca Cenizo del 15).

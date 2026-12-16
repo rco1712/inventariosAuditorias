@@ -161,6 +161,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - **Zóclos 10×52** (`buildDespiece`): 2 por mueble (el de espejo lleva los suyos). La cajonera, los 2 del color del frente. Desde v344 la
     **entrepañera** lleva 1 del frente y 1 del color de la estructura (todo blanco = 2 blancos; «todo de un color» = 2 de ese color).
     Ej.: Doble 3 Cajones Durango = 3 Durango + 1 Blanco. Igual en combinaciones (`buildComposicion`) y en la entrepañera extra con frente.
+  - **Cajonera de color (v375):** si la cajonera no es Blanco, todo el fondo del modelo va de ese color (paredes, maleteros, cargadores,
+    entrepaños y cuadros de cajón; `fondoColor`); frentes, zóclos y jaladeras del frente (sin el 1 y 1 de la entrepañera). En «por muebles»
+    los frentes, jaladeras y puertitas van del frente. Max y «todo de un color» no cambian.
   - Zapatera dentro del modelo (Lateral y Central, «por muebles»): `zapatera`, `zapatera_grande` (v231, sin tapa) y desde v373 `zapatera_puerta` (con puerta;  dentro del modelo, con o sin puerta, solo 7 entrepaños 27×40, sin el de 30×40, `enModelo`; cuerpo del color de la cajonera, puerta y zóclos del frente, `PIEZAS_ZAPATERA_FRENTE`).
   - Extras sueltos (v337): «Puertita suelta (de cajonera)» (cada una con 1 bisagra y 1 jaladera; Max 1 push por par) y «Puerta de zapatera suelta» (1.5 bisagras y 1 jaladera).
   - **Reagendar (v334):** solo las **puertas** (`reagendable(l)`). Al apartar una puerta para otro día, solo quedan apartadas
@@ -326,7 +329,6 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - candado de merma (más de 12% y más de 0.75 hoja → registrar en 🧩 Sobrantes o foto);
   - conteo diario aleatorio de 3 piezas.
 - Cosmético: el aviso «Ya estaba aplicada» queda tapado por «✅ Listo».
-- Por preguntar a Dirección: en una **combinación** con cajonera normal o Emma, los frentes de cajón salen del color de la cajonera, no del
-  frente (en los modelos con nombre salen del frente). Solo 1 caso (Escobedo, 18-nov).
+- Resuelto (v375): en una **combinación**, los frentes de cajón van del color del frente (antes salían del color de la cajonera).
 - Desde v338, `avisoMismoMueble` ignora las instalaciones marcadas «No se instaló» cuyo material ya regresó con el acta.
 - El aviso «Ese mueble ya está capturado» (`avisoMismoMueble` / `calleParecida`) y el botón «🗂️ Se capturó dos veces (el material regresa)» (`verifRepetida(id,true)`) se subieron por error con la v331. El 30-nov Dirección decidió **dejarlos**.
