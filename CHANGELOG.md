@@ -4,6 +4,14 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v377 — 17-dic-2026
+
+- **La merma del corte ya no cuenta dos veces el retazo de las hojas para puertas.** Con la hoja de corte de v346 (auto), el retazo que salió de lo que
+  sobró de las hojas para puertas es parte del retazo anotado, que ya está en «salió»; la merma lo volvía a restar de lo que se tiró. Salía baja: en Escobedo,
+  mar 15, Gris 1.91 en vez de 2.11, Nogal 0.22 en vez de 0.50 y Roble 0.13 en vez de 0.23; mié 16, Roble Santana +0.08 «a favor» en vez de 0.25 de merma
+  (pasaba solo en las hojas que «no cabían», que la v376 empezó a calcular). Igual en «🔍 ¿Qué salió de las hojas?» (`hcMermaVer`). Una merma calculada con la
+  v376 que sigue por aprobar sale otra vez en «Por decidir» para recalcularla.
+
 ## v376 — 17-dic-2026
 
 Revisión completa del 17-dic (respaldo de las 12:26): sin descuentos de más; estos tres hacían que el material usado no se descontara bien.
