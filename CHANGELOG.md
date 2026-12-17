@@ -4,6 +4,25 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v376 — 17-dic-2026
+
+Revisión completa del 17-dic (respaldo de las 12:26): sin descuentos de más; estos tres hacían que el material usado no se descontara bien.
+
+- **Puertas con medida imposible.** En Saltillo, del 12 al 14-dic, se guardaron 3 puertas de 2 y 2.7 cm de ancho (Las Maravillas 439, Paloma 105, Insurgentes 795):
+  descontaron de 0.33 a 0.87 hoja en vez de 2.6 a 3, y lo demás salió como merma o se quedó en el cortado. Ahora una puerta (instalación, cambio de modelo, regreso,
+  garantía y sobrante) no se guarda si mide menos de 50 o más de 450 cm de ancho, o menos de 100 o más de 320 de alto (`PUERTA_MED`, `puertaMedidaMala`): sale
+  «⛔ Revisa la medida» y, si parece en metros, «2.7 m son 270 cm». Las 586 puertas capturadas miden de 103 a 380 de ancho y de 130 a 300 de alto.
+- **Hoja de corte que «no cabía» por poquito** (`hcNoCabe`). El retazo puede salir de lo que sobró de las hojas para puertas (v346), pero la regla de v276 no lo contaba:
+  tomaba la hoja como error de captura y no calculaba la merma, sin avisar (18 veces desde el 1-dic; Escobedo, Gris del mar 15: 13.16 de 13 → 2 hojas de más en el cortado).
+  Ahora solo es error si piezas y retazos solos no caben o si hay más hojas para puertas que cortadas. En «Por decidir»: las hojas de después de la última auditoría sin
+  merma («✂️ Calcular la merma», solo esos colores, `hcDesperdicioSync(mod, f, solo)`, `hcCalc`) y las que de verdad no cuadran (`hcMal`); `noCabeRev` en la hoja.
+- **Nunca se crea una merma del corte nueva para un día que ya contó una auditoría aplicada** (ese día o después, `audCubre`): la auditoría ya contó lo que había.
+  Antes, volver a guardar la hoja de Saltillo del sáb 5 creaba una merma de 0.86 de MDF 3mm.
+- **Cuadre de la auditoría que quedó viejo** (`audCuadreFilas`, `cortadoHastaMod`). El cuadre del cortado se calcula con lo que la app decía al contar; si después cambia algo
+  de antes de contar, queda viejo (Saltillo, lun 14: se rechazaron las mermas del corte de Cenizo 2.57 y Roble Santana 2.27 después de contar; las puertas de 2 cm).
+  Al aplicar una guardada se corrige antes (`audTardeAntes`, `audCuadreRecalcPend`). En una aplicada (la última del módulo, 14 días) sale en «Por decidir» con lo que
+  cambió y «✅ Corregir el cuadre» (PIN, `dirCorrCuadre`, `cuadreRev`, `cuadreCorr`). El PDF sale con el cuadre nuevo y sin notas.
+
 ## v375 — 16-dic-2026
 
 - **Cajonera de color = todo el fondo de ese color** (Dirección, 16-dic: «el maletero y el cargador siempre van del color del fondo de la cajonera… eso aplica en todos los modelos»). Si la cajonera no es Blanco (`fondoColor` en `buildDespiece`), van de ese color las paredes, maleteros, cargadores, todos los entrepaños (cajonera, entrepañera y espejo) y los cuadros de cajón; frentes, zóclos y jaladeras siguen del color del frente (la entrepañera ya no parte sus zóclos 1 y 1). Con cajonera Blanco, «todo de un color» y Max, nada cambia. En «por muebles» además los frentes de cajón, sus jaladeras y las puertitas salen del color del frente (antes salían del color de la cajonera; era la duda pendiente de Escobedo, 18-nov). Solo aplica a lo que se capture desde ahora (también garantías de mueble completo).

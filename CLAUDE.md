@@ -116,7 +116,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   anterior ya es ⚠️ (también si está incompleta).
   Desde v360, en `D` (Por decidir) también sale lo que se corrige con un botón (`_dirCorr`, `dirCorrCargar`, `dirCorrAbrir`): 🔧 cierre que descontó
   de más por datos viejos (`cierreViejoCalc`), ✂️ «No se cortó» del coordinador y 🔍 auditoría con la hoja de corte de un día anterior que llegó tarde
-  (`audTardeCalc`). Si agregas otro error que se pueda corregir solo, que salga ahí con su explicación y su botón.
+  (`audTardeCalc`). Desde v376 también: 🔍 cuadre del cortado de la última auditoría que quedó viejo porque después cambió algo de antes de contar
+  (`audCuadreFilas`, `dirCorrCuadre`) y ✂️ hojas de corte de después de la última auditoría sin merma porque «no cabían» por poquito (`hcCalc`,
+  «Calcular la merma», `dirCorrHc`) o que de verdad no cuadran (`hcMal`). Si agregas otro error que se pueda corregir solo, que salga ahí con su explicación y su botón.
   Desde v363 («💡 Te recomiendo», `recMerma`, `recSx`, `recHerr`) cada cosa que decide Dirección dice qué haría la app y por qué (solo enseña).
   Si agregas algo nuevo a «Por decidir», ponle su recomendación; lo que solo se sabe en el taller va como «Pregúntale a …».
   Domingo no se revisa nada del día. Los celulares de cada módulo cuentan solo coordinadores; los demás aparatos van a `A`.
@@ -150,6 +152,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     si Dirección la rechaza, ese material cuenta como que sí está. Desde v359, si dice que tiene menos, escribe **por qué** (`porque`, obligatorio para el coordinador) y le llega a Dirección en esa merma.
   - `verifGuardar` ya no sobrescribe quién verificó (`verif.por/fecha`) cuando el coordinador decide (v341).
   - **Modo automático** (v294, temporal): el coordinador confirmaba sus instalaciones. Desde v341 no se puede prender en módulos con sistema nuevo (`modoAutoMod`).
+  - **Medida de la puerta (v376):** no se guarda una puerta de menos de 50 o más de 450 cm de ancho, ni de menos de 100 o más de 320 de alto (`PUERTA_MED`,
+    `puertaMedidaMala`; instalación, cambio, regreso, garantía y sobrante). Sale «⛔ Revisa la medida» y, si parece en metros, «2.7 m son 270 cm».
+    Origen: Saltillo, 12 y 14-dic, puertas de 2 y 2.7 cm (descontaron 0.33 hoja en vez de ~2.9).
   - **Cambio de modelo** (`guardarCambioModelo`):
     - Mueve solo la diferencia.
     - Desde v329 confirma con el servidor si la vieja ya estaba aprobada.
@@ -183,6 +188,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     El PDF sale con lo correcto y **sin notas** de corrección (decidido por Dirección); lo de antes queda en `corrAplic`.
   - Lo que debe haber se toma al empezar; **🔄 Actualizar** lo recalcula sin borrar lo contado. Desde v360, al guardar revisa si cambió (`audVRevisarTarde`)
     y al decidir o aplicar una guardada corrige primero lo que trajo una hoja de corte de un día anterior que llegó tarde (`audTardeAntes`).
+    Desde v376, ahí mismo corrige el **cuadre del cortado** si cambió algo de antes de contar (p. ej. rechazaste una merma después de contar; `audCuadreRecalcPend`);
+    en una ya aplicada (la última del módulo, 14 días) sale en «Por decidir» con lo que cambió y su botón (`dirCorrCuadre`, `cuadreRev`, `cuadreCorr`).
   - El borrador se guarda en el celular 3 días (`audV_<mod>`).
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
     Si falta una media de juegos completos, al aplicar se separan esos juegos (`rompe`).
@@ -220,6 +227,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - Lo que sobró de las hojas para puertas (v346): ya no se pregunta al coordinador; sale del retazo anotado que no cabe en las demás
     hojas y lo demás se tiró (`puertasSobra.auto`). La tarjeta solo la ve Dirección. Desde v374 (`pzpApAbierta`, `V374_DESDE`), lo apartado para otra dirección
     cuya puerta no se ha instalado no entra en «se tiró»: sigue apartado (se compara número o palabra de la calle).
+  - Lo anotado tiene que caber en las hojas cortadas (`hcNoCabe`, v376): las piezas y el retazo pueden salir también de lo que sobró de las hojas para
+    puertas; solo es error (no se calcula la merma) si piezas y retazos solos no caben o si hay más hojas para puertas que cortadas. Y nunca se crea una
+    merma del corte nueva para un día que ya contó una auditoría aplicada (ese día o después, `audCubre`).
   - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
     0.75 hoja, pide `porqueTiro`. Desde v347, en «Piezas sacadas de un retazo» se puede anotar una pieza a la medida (`retFilas[].med`): solo dice
     qué retazo se usó y qué se tiró; no vuelve a descontar.
