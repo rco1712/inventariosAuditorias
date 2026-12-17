@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v376';
+const APP_VERSION = 'v377';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -20427,6 +20427,7 @@ async function hcMermaVer(mod, f, id, movId, soloVer){
     if(aRet>0){ salio += aRet/PZP_A; L.push(fila(`♻️ Retazo guardado: ${(cc.retazos||[]).map(x=>`${x.q>1?x.q+' de ':''}${fmtNum(x.w)}×${fmtNum(x.h)}`).join(', ')}`, pzpH(aRet)+' hojas')); }
     const otros = []; let tiro = 0;
     const pc = (info.puertasCierre||{})[id]; if(pc && pc.desOf>0.0005){ tiro += pc.desOf/PZP_A; otros.push(fila(`🗑️ De las hojas de puertas sobró ${pzpH(pc.sobra)} y se tiró`, pzpH(pc.desOf)+' hojas', pc.ret>0 ? 'se guardó de retazo '+pzpH(pc.ret) : 'no se guardó retazo')); }
+    { const ps = (doc.puertasSobra||{})[id]||{}, dbl = (pc && ps.auto) ? Math.min(Number(pc.ret)||0, aRet) : 0; if(dbl > 0.5) salio -= dbl/PZP_A; } // v377: ese retazo ya está en «Retazo guardado»
     (doc.retFilas||[]).filter(r=>r.itemId===id).forEach(rf=>{ const R0 = (Number(rf.w)||0)*(Number(rf.h)||0); if(!(R0>0)) return;
       const sal = (rf.salio||[]).map(x=>{ const P = PIEZAS_AUDIT.find(y=>y.key===x.k); return P ? x.q+' '+hcNom(P) : ''; }).filter(Boolean).join(', ');
       otros.push(fila(`♻️ Usaron el retazo ${fmtNum(rf.w)}×${fmtNum(rf.h)}${sal?': salió '+sal:''}`, rf.resto==='basura' ? 'lo demás a la basura' : 'lo demás sigue de retazo')); });
@@ -20505,7 +20506,7 @@ async function hcDesperdicioSync0(mod, f, solo){ // v376: solo = colores que se 
     const quien = getCurrentUserEmail?getCurrentUserEmail():'';
     const eqL = (id, l) => hcEquivA(id, {piezas:(l||[]).map(r=>({k:r.k, q:Number(r.q)||0}))});
     const arL = l => (l||[]).reduce((t,r)=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); return t + (P ? (Number(r.q)||0)*pzpArea(P.dim) : 0); }, 0);
-    const D = {}, Hc = {}, txt = {}, malo = {};
+    const D = {}, Hc = {}, txt = {}, malo = {}, aRetM = {};
     const addD = (id, v, t) => { D[id] = (D[id]||0) + v; (txt[id] = txt[id]||[]).push(t); };
     for(const id of Object.keys(doc.corte||{})){
       const cc = doc.corte[id]||{}, H = Number(cortes[id])||0; if(!(H>0) || !cc.sobroRet) continue;
@@ -20513,7 +20514,7 @@ async function hcDesperdicioSync0(mod, f, solo){ // v376: solo = colores que se 
       const aRet = cc.sobroRet==='si' ? (cc.retazos||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0) : 0;
       // Revisión física: lo anotado tiene que caber en las hojas cortadas (por área real). v376: contando lo que sobró de las hojas para puertas.
       if(hcNoCabe(id, cc, H).nuevo){ malo[id] = true; continue; }
-      Hc[id] = H; const V = hcEquivA(id, cc, H) + aRet;
+      Hc[id] = H; aRetM[id] = aRet; const V = hcEquivA(id, cc, H) + aRet;
       addD(id, V - H*PZP_A, `${fmtNum(H)} hoja(s) cortadas · salió ${pzpH(V)} (piezas con su rendimiento${aRet>0?' + retazo '+pzpH(aRet):''})`);
     }
     (doc.retFilas||[]).forEach(rf=>{ const R0 = (Number(rf.w)||0)*(Number(rf.h)||0); if(!(R0>0)) return;
@@ -20524,7 +20525,12 @@ async function hcDesperdicioSync0(mod, f, solo){ // v376: solo = colores que se 
       addD(rc.itemId, E + queda - Ep, `${q} ${hcNom(P)} recortada(s)`); });
     // v290: lo que sobró de las hojas para puertas y no se guardó como retazo medido ➜ merma del corte (la aprueba Dirección).
     const pcie = (R && R.porDia[f] && R.porDia[f].puertasCierre) || {}, sinAuto = {};
-    Object.keys(pcie).forEach(id=>{ const x = pcie[id]; if(!(x.desOf > 0.0005)) return; sinAuto[id] = true;
+    Object.keys(pcie).forEach(id=>{ const x = pcie[id];
+      // v377: con la hoja de corte de v346 (auto), el retazo de las hojas para puertas es parte del retazo anotado, que ya está en «salió»:
+      // no se cuenta dos veces (Escobedo, mar 15: Gris salía 1.91 en vez de 2.11; Roble Santana del 16, +0.08 a favor en vez de 0.25 de merma).
+      const ps = (doc.puertasSobra||{})[id]||{}, dbl = (ps.auto && Hc[id]) ? Math.min(Number(x.ret)||0, aRetM[id]||0) : 0;
+      if(dbl > 0.5){ sinAuto[id] = true; addD(id, -dbl, `el retazo de ${pzpH(dbl)} salió de lo que sobró de las hojas para puertas (ya está en lo que salió)`); }
+      if(!(x.desOf > 0.0005)) return; sinAuto[id] = true;
       addD(id, -x.desOf, `sobrante de hojas para puertas${(x.ap||[]).filter(a=>a.dir).length?' ('+x.ap.filter(a=>a.dir).map(a=>a.dir).join(', ')+')':''}: ${x.dest==='tiro'?'se tiró '+pzpH(x.sobra):'sobró '+pzpH(x.sobra)+', se guardó retazo '+pzpH(x.ret)}`); });
     const ids = new Set([...Object.keys(D), ...Object.keys(map)]);
     for(const id of ids){
@@ -22747,11 +22753,14 @@ async function dirCorrCargar(forzar){
         P.filter(x=>x.tipo==='dia' && x.modulo===mod && x.hojaCoord && (x.fecha||'') > desde && (x.fecha||'') >= hace14 && (x.fecha||'') < hoy).forEach(doc=>{
           const cortes = {}; mm.filter(m=>m.tipo==='corte' && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && m.fecha && diaLocal(m.fecha)===doc.fecha).forEach(m=>{ cortes[m.itemId] = (cortes[m.itemId]||0) + (Number(m.cantidad)||0); });
           const calc = [], mal = [], rev = doc.noCabeRev||{}, dm = doc.desperdicioMov||{};
-          Object.keys(doc.corte||{}).forEach(id=>{ const cc = doc.corte[id]||{}, H = fmtNum(cortes[id]||0); if(!(H>0) || !cc.sobroRet || rev[id]) return;
+          Object.keys(doc.corte||{}).forEach(id=>{ const cc = doc.corte[id]||{}, H = fmtNum(cortes[id]||0); if(!(H>0) || !cc.sobroRet) return;
+            // v377: la que se calculó con la v376 (contaba dos veces el retazo de las hojas para puertas) y sigue por aprobar, se vuelve a calcular
+            const rv = rev[id], mv = rv && dm[id] ? mm.find(m=>m.id===dm[id]) : null, re = !!(rv && rv.acc==='calculada' && !rv.v377 && mv && mv.estado==='pendiente' && !mv.anulado);
+            if(rv && !re) return;
             if(Number(cc.hojasPapel)>0 && Math.abs(Number(cc.hojasPapel)-H)>0.01){ mal.push({itemId:id, H, papel:Number(cc.hojasPapel)}); return; }
-            const nc = hcNoCabe(id, cc, H); if(nc.nuevo) mal.push(Object.assign({itemId:id, H}, nc)); else if(nc.viejo && !dm[id]) calc.push(Object.assign({itemId:id, H}, nc)); });
+            const nc = hcNoCabe(id, cc, H); if(nc.nuevo) mal.push(Object.assign({itemId:id, H}, nc)); else if(nc.viejo && (!dm[id] || re)) calc.push(Object.assign({itemId:id, H, re}, nc)); });
           const por = modCoordNombre(mod);
-          if(calc.length) out.push({tipo:'hcCalc', id:'hcc_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:calc});
+          if(calc.length) out.push({tipo:'hcCalc', id:'hcc_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:calc, re:calc.every(f=>f.re)});
           if(mal.length) out.push({tipo:'hcMal', id:'hcm_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:mal}); });
       }catch(e){ console.warn('v376 cuadre / hoja de corte', e); } }
   }catch(e){ console.warn('dirCorr', e); return; }
@@ -22761,6 +22770,7 @@ function dirCorrFila(x){ // renglón de «Por decidir»
   if(x.tipo==='cierre') return {t:`${x.mod}: el cierre del ${fCorta(x.dia)} descontó de más`, s:x.filas.slice().sort((a,b)=>(b.hoja?1:0)-(a.hoja?1:0) || (b.antes-b.ahora)-(a.antes-a.ahora)).slice(0,3).map(f=>`${fmtNum(f.antes - f.ahora)} ${f.hoja?(f.deMas?'hojas de más de ':'hojas cortadas de ')+f.n.replace(/^Melamina /,''):f.u+' de '+f.n}`).join(' · ')+(x.filas.length>3?` y ${x.filas.length-3} más`:'')+' · el celular no tenía lo último'};
   if(x.tipo==='noCorte') return {t:`${x.mod}: dice que no cortó ${pzpColor(x.itemId)} el ${fCorta(x.dia)}`, s:`El cierre marcó ${fmtNum(x.q)} hoja(s) · tú decides si se quita el corte`};
   if(x.tipo==='cuadre') return {t:`${x.mod}: el cuadre del cortado de la auditoría del ${fCorta(x.dia)} quedó viejo`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: ${fmtNum(Math.abs(f.baja))} hoja(s) ${f.baja<0?'de más':'de menos'} en el cortado`).join(' · ')+' · cambió algo después de contar'};
+  if(x.tipo==='hcCalc' && x.re) return {t:`${x.mod}: vuelve a calcular la merma de la hoja de corte del ${fCorta(x.dia)}`, s:x.filas.map(f=>pzpColor(f.itemId)).join(', ')+' · salía baja: el retazo de las hojas para puertas se contaba dos veces'}; // v377
   if(x.tipo==='hcCalc') return {t:`${x.mod}: no se calculó la merma de la hoja de corte del ${fCorta(x.dia)}`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: anotó ${fmtNum(f.anotado)} de ${fmtNum(f.H)} hojas`).join(' · ')+' · se pasaba por poquito'};
   if(x.tipo==='hcMal') return {t:`${x.mod}: la hoja de corte del ${fCorta(x.dia)} no cuadra`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: `+(f.papel!=null?`dice ${fmtNum(f.papel)} hojas y el cierre cortó ${fmtNum(f.H)}`:(f.puertas>f.H?`${fmtNum(f.puertas)} hojas para puertas de ${fmtNum(f.H)} cortadas`:`anotó ${fmtNum(f.sinPuertas)} hojas de piezas y retazos de ${fmtNum(f.H)} cortadas`))).join(' · ')+' · no se calculó la merma'};
   return {t:`${x.mod}: auditoría del ${fCorta(x.dia)} con datos que llegaron después`, s:x.filas.slice(0,2).map(f=>`${f.n}: debía haber ${fmtNum(f.dNew)}, no ${fmtNum(f.dOld)}`).join(' · ')+' · en hojas no cambia nada'}; }
@@ -22958,7 +22968,7 @@ async function dirCorrHc(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x
     const ref = db.collection('piezasPrueba').doc('dia_'+x.mod+'_'+x.dia), g = await ref.get(), doc = g && g.data ? g.data() : null;
     const dm = (doc && doc.desperdicioMov) || {}, r = Object.assign({}, (doc && doc.noCabeRev) || {});
     for(const it of ids){ let m = null; if(dm[it]){ try{ const gm = await db.collection('movimientos').doc(dm[it]).get(); m = gm && gm.data ? gm.data() : null; }catch(e){} }
-      r[it] = {acc:'calculada', por:quien, en:ahora, mov:dm[it]||null};
+      r[it] = {acc:'calculada', por:quien, en:ahora, mov:dm[it]||null, v377:true};
       txt.push(pzpColor(it)+': '+(m ? (m.tipo==='merma'?'merma ':'ajuste a favor ')+fmtNum(m.cantidad)+' hoja(s)'+(m.estado==='pendiente'?' (a Aprobaciones)':' (aprobada sola)') : 'no salió merma')); }
     if(doc) await ref.update({noCabeRev:r});
   }catch(e){ return alert('Error: '+e.message); }
