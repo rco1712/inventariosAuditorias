@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v378';
+const APP_VERSION = 'v379';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -19570,7 +19570,15 @@ function pzpCalcular(D, hasta, borrador){
     else if(pzpEsOtro(m)){ (otros[dia] = otros[dia]||[]).push(m); dias.add(dia); }
   });
   // v341: una captura repetida cuyo descuento se anuló (el material regresó) tampoco descuenta piezas.
-  const insts = D.logs.filter(l=>!l.cambiadaPor && l.estado!=='rechazado' && !l.duplicadoAnulado && !(l.registroDuplicado && l.registroDuplicado.regresa) && (l.fecha||'') > t0 && (!hastaT || (l.fecha||'') <= hastaT))
+  // v379 (Dirección, 18-dic): una pieza «sin explicar» es de una captura; si esa captura ya no cuenta (se borró, se cambió de modelo o se
+  // quitó como repetida), sus piezas sin explicar tampoco: antes se quedaban sumadas y el inventario de piezas tenía piezas que no existen
+  // (Saltillo, jue 17: Independencia #2105 Nogal 1.73 hojas y Jiquilpan #153 Polar 1.53; mar 15: Marmol #305 Cenizo 0.36).
+  // Borrada = no está y no tiene movimientos. Solo si TODAS sus capturas ya no cuentan. No mueve el inventario oficial.
+  const logCuenta = l => !l.cambiadaPor && l.estado!=='rechazado' && !l.duplicadoAnulado && !(l.registroDuplicado && l.registroDuplicado.regresa);
+  const logPor = new Map((D.logs||[]).map(l=>[l.id, l])), lotes = new Set((D.movs||[]).map(m=>m.loteId).filter(Boolean)), sxFuera = [];
+  const sxSinCaptura = e => { const ids = Array.isArray(e.logIds) ? e.logIds.filter(Boolean) : []; if(!ids.length) return false;
+    return ids.every(id=>{ const l = logPor.get(id); return l ? !logCuenta(l) : !lotes.has(id); }); };
+  const insts = D.logs.filter(l=>logCuenta(l) && (l.fecha||'') > t0 && (!hastaT || (l.fecha||'') <= hastaT))
     // v257 (revisado con el usuario): si la instalación se pasó a otro día (no se instaló y el coordinador
     // la reprogramó), el material se cortó el día ORIGINAL; para la prueba cuenta ese día, no el nuevo.
     .map(l=>({l, dia:(l.pospuesta && l.pospuesta.primero) || l.fechaDia || diaLocal(l.fecha)}))
@@ -19728,9 +19736,9 @@ function pzpCalcular(D, hasta, borrador){
       (a.negAj||[]).forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'auditoria'); });
       Object.keys(a.retAj||{}).forEach(id=>{ pendIni[id] = 0; }); }); // v353: lo apartado del conteo se midió como retazo en la auditoría
     // v353: en lo «a la medida», «no sé» solo regresa a 0 el retazo que quedó en negativo; nunca suma de más.
-    if(c && Array.isArray(c.sinExplicar)) c.sinExplicar.forEach(e=>{ const q = Number(e.q)||0; if(Number(e.medA)>0 && e.itemId){ const a = Math.min(Number(e.medA), Math.max(0, -(ret[e.itemId]||0))); if(a>0) addA(ret, e.itemId, a); return; }
+    if(c && Array.isArray(c.sinExplicar)) c.sinExplicar.forEach(e=>{ const q = Number(e.q)||0; if(sxSinCaptura(e)){ sxFuera.push(Object.assign({dia}, e)); return; } if(Number(e.medA)>0 && e.itemId){ const a = Math.min(Number(e.medA), Math.max(0, -(ret[e.itemId]||0))); if(a>0) addA(ret, e.itemId, a); return; }
       if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
-    if(antesSx && antesSx.hasta===dia) antesSx.items.forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
+    if(antesSx && antesSx.hasta===dia) antesSx.items.forEach(e=>{ const q = Number(e.q)||0; if(sxSinCaptura(e)){ sxFuera.push(Object.assign({dia}, e)); return; } if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
     if(!c && (Object.keys(cutH).length || info.otros.some(m=>!pzpOtroAuto(D, m)))) avisos.push({dia, falta:true, t:'Falta capturar la hoja de corte de este día.'});
     porDia[dia] = info;
   });
@@ -19738,7 +19746,7 @@ function pzpCalcular(D, hasta, borrador){
   arm.forEach(a=>pzpContArmado(a).forEach(p=>{ const k = pzpKey(p.itemId, p.dim); AC[k] = (AC[k]||0) + p.q; if(!N[k]) N[k] = {itemId:p.itemId, dim:pzpNormPz(p.dim), n:pzpNombre(p.dim, p.n), area:pzpArea(p.dim)}; }));
   Object.keys(N).forEach(k=>{ const su = fmtNum((T[k]||0) - (AC[k]||0)); if(su < 0) avisos.push({id:N[k].itemId, t:pzpColor(N[k].itemId)+': faltan '+fmtNum(-su)+' '+N[k].n+' sueltas (se usó o armó más de lo anotado en el corte).'}); });
   Object.keys(ret).forEach(id=>{ if(ret[id] < -PZP_A*0.02) avisos.push({id, t:pzpColor(id)+': el retazo quedó en negativo ('+pzpH(ret[id])+' hojas). Se usó material que no estaba anotado.'}); });
-  return {base, T, N, F, FD, AC, ret, des, pend, pendIni, pendInfo, sinCap, vie, arm, avisos, dias:lista, capt, porDia};
+  return {base, T, N, F, FD, AC, ret, des, pend, pendIni, pendInfo, sinCap, vie, arm, avisos, dias:lista, capt, porDia, sxFuera};
 }
 // Resumen por material (hojas por área).
 function pzpResumen(R){
