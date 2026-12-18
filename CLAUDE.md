@@ -272,6 +272,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Desde v378 la zapatera, zapatera grande y entrepañera de 🗄️ Mueble piden color de paredes y entrepaños (`colorCuerpo`, Blanco de inicio) y del frente
   (`color`: zóclos y puerta), como el Extra («la zapatera es igual que la cajonera»).
 - **Artículo nuevo** (v367, `PRIMER_CONTEO`, `primerConteoCierre`): empieza en 0; el primer conteo en el cierre es con lo que empieza (ajuste `primerConteo`). Para otro artículo nuevo, agrégalo al catálogo y a `PRIMER_CONTEO`.
+- **Vehículos** (`veh*`, colecciones `vehiculos` y `vehMovs`; en el respaldo desde v382): el mantenimiento pide fecha, km y qué se le hizo (`VEH_TRABAJOS`, v382).
 - **Herramienta:** el stock del módulo es un fondo (v328). Funciones: `herrEsStock`, `stockFuera` y el movimiento `stockQueda`.
   Lo que se puede enviar del almacén = `herrAlmDisponibles` (buena, sin prestada ni en garantía; v381), igual que «🟢 Buenas».
 - **Traspasos y deudas entre módulos:**
