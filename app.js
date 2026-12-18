@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v377';
+const APP_VERSION = 'v378';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -7166,7 +7166,7 @@ function buildDespiece(fam, cajones, espejos, color, todoColor, maxOn, colorCajo
       add('Fondo de cajón (MDF 3mm)',cajones,'49.4×33 cm','—','ok');
       if(correderaExt) add('Correderas de extensión',cajones,'—','—','ok','1 por cajón (sustituye al juego de corredera normal; elegido por el usuario)');
       else add('Juego de corredera',cajones,'—','—','ok','1 por cajón. Cada juego = 2 correderas macho (1 izq + 1 der, van en el cajón) + 2 correderas hembra (1 izq + 1 der, van en la cajonera). Se sigue descontando 1 "Juego de corredera" del catálogo; macho/hembra es informativo, no son artículos separados en inventario');
-      add('Jaladera (por cajón)',cajones,'—',color,'ok','1 por cajón');
+      add('Jaladera (por cajón)',cajones,'—','—','ok','1 por cajón');
     }
   }
 
@@ -7182,7 +7182,7 @@ function buildDespiece(fam, cajones, espejos, color, todoColor, maxOn, colorCajo
   // más su propio "fondo de cajonera de espejo" + 2 zóclos + jaladera + bisagra + el espejo
   // en sí (confirmado por el usuario).
   if(espejos>0){
-    add('Jaladera (por espejo)',espejos,'—',color,'ok','1 jaladera por espejo (confirmado por el usuario)');
+    add('Jaladera (por espejo)',espejos,'—','—','ok','1 jaladera por espejo (confirmado por el usuario)');
     add('Bisagra (por espejo)',espejos*1.5,'—','—','ok','1.5 bisagras por espejo (confirmado por el usuario); no lleva correderas ni tubos/bridas extra por el espejo');
     if(fam==='King'){
       add('Entrepaña con espejo',espejos,'—','—','ok','Pieza estructural del mueble de espejo; el espejo de closet se descuenta aparte (ver "Espejo" abajo)');
@@ -7407,19 +7407,19 @@ function piezasDeArmado(a){
     // jaladera (1) se eligen por separado (confirmado por el usuario).
     add('Pieza de frente de espejo', 2, esMax?'13×160 cm':'10×160 cm', a.color); add('Pieza de frente de espejo', 2, '10×35 cm', a.color);
     if(!a.sinEspejo) add('Espejo', 1, '—', '—');
-    if(!a.sinJaladera) add('Jaladera (por espejo)', 1, '—', a.color);
+    if(!a.sinJaladera) add('Jaladera (por espejo)', 1, '—', '—');
     if(!a.sinBisagras) add('Bisagra (por espejo)', 1.5, '—', '—');
   } else if(a.tipo==='puerta_zapatera'){
     // Puerta de zapatera 172×30 con sus herrajes opcionales: 1.5 bisagras y 1 jaladera.
     add('Puerta de zapatera', 1, '172×30 cm', a.color);
     if(!a.sinBisagras) add('Bisagra (zapatera)', 1.5, '—', '—');
-    if(!a.sinJaladera) add('Jaladera (zapatera)', 1, '—', a.color);
+    if(!a.sinJaladera) add('Jaladera (zapatera)', 1, '—', '—');
   } else if(a.tipo==='puertita'){
     // v326: puertita de cajonera suelta (armada o no): 1 bisagra y 1 jaladera por puertita; las Max llevan push (1 por par).
     const sp = PUERTITA_CAJONERA[a.variante] || PUERTITA_CAJONERA['3'];
     add('Puertita de cajonera', 1, sp.dim, a.color);
     add('Bisagra de puertita de cajonera', 1, '—', '—');
-    if(esMax) add('Push (puertita Max)', 0.5, '—', '—'); else add('Jaladera (puertita de cajonera)', 1, '—', a.color);
+    if(esMax) add('Push (puertita Max)', 0.5, '—', '—'); else add('Jaladera (puertita de cajonera)', 1, '—', '—');
   } else if(a.tipo==='corredera'){
     add('Corredera '+(a.variante==='macho'?'macho':'hembra')+sufCorr, 1, '—', '—');
   } else if(a.tipo==='cajon'){
@@ -7438,7 +7438,7 @@ function piezasDeArmado(a){
       add('Pieza chica de cajón', 2, '33×16.5 cm', a.colorCuadro);
       add('Pieza grande de cajón', 2, '46.4×16.5 cm', a.colorCuadro);
       add('Fondo de cajón (MDF 3mm)', 1, '49.4×33 cm', '—');
-      if(a.variante!=='emma') add('Jaladera (por cajón)', 1, '—', a.color); // v249: el cajón Emma no lleva jaladera
+      if(a.variante!=='emma') add('Jaladera (por cajón)', 1, '—', '—'); // v249: el cajón Emma no lleva jaladera
     }
     add('Corredera macho'+sufCorr, 1, '—', '—');
   } else if(a.tipo==='cuadro_fondo' || a.tipo==='cuadro_sin'){
@@ -7487,7 +7487,7 @@ function piezasPuertitaCajonera(add, color, claveMedida, tipoEtiqueta){
   if(claveMedida==='max'){
     add('Push (puertita Max)', 1, '—', '—', 'ok', '1 push por par de puertitas Max; las de Max no llevan jaladera (confirmado por el usuario)');
   } else {
-    add('Jaladera (puertita de cajonera)', 2, '—', color, 'ok', '1 jaladera por puerta, 2 por cajonera (confirmado por el usuario)');
+    add('Jaladera (puertita de cajonera)', 2, '—', '—', 'ok', '1 jaladera por puerta, 2 por cajonera (confirmado por el usuario)');
   }
 }
 
@@ -7539,7 +7539,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
     add('Fondo de cajón (MDF 3mm)',cajones,'49.4×33 cm','—','ok');
     if(correderaExt) add('Correderas de extensión',cajones,'—','—','ok','1 por cajón (sustituye al juego de corredera normal; elegido por el usuario)');
     else add('Juego de corredera',cajones,'—','—','ok','1 por cajón');
-    add('Jaladera (por cajón)',cajones,'—',color,'ok');
+    add('Jaladera (por cajón)',cajones,'—','—','ok');
     if(MUEBLES_CAJONERA[cajones]) add('Fondo de cajonera (MDF 3mm)',MUEBLES_CAJONERA[cajones],'55×122 cm','—','ok','1 fondo de cajonera por mueble ocupado (confirmado por el usuario), aparte del fondo de cada cajón');
     else add('Fondo de cajonera (MDF 3mm)','Pendiente','—','—','pendiente','Cantidad de muebles que ocupa la cajonera de '+cajones+' cajones no confirmada; no se inventa');
     if(conPuerta) piezasPuertitaCajonera(add, color, (cajones===3||cajones===5)?String(cajones):null, 'cajonera de '+cajones+' cajones');
@@ -7548,7 +7548,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
     add('Fondo de cajonera (MDF 3mm)',1,'55×122 cm','—','ok','Igual que el espejo normal');
     piezasFrenteEspejo(add, 1, color, true);
     add('Espejo',1,'—','—','ok','1 "Espejos closet"');
-    add('Jaladera (por espejo)',1,'—',color,'ok');
+    add('Jaladera (por espejo)',1,'—','—','ok');
     add('Bisagra (por espejo)',1.5,'—','—','ok');
   } else if(tipo==='entrepanera_max'){
     piezasEntrepaneraMax(add, color, 1);
@@ -7581,7 +7581,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
     add('Fondo de cajonera (MDF 3mm)',1,'55×122 cm','—','ok','Rendimiento confirmado: 4 fondos de cajonera por hoja de MDF 3mm');
     piezasFrenteEspejo(add, 1, color);
     add('Espejo',1,'—','—','ok','1 "Espejos closet"');
-    add('Jaladera (por espejo)',1,'—',color,'ok');
+    add('Jaladera (por espejo)',1,'—','—','ok');
     add('Bisagra (por espejo)',1.5,'—','—','ok');
   } else if(tipo==='zapatera'){
     // Confirmado por el usuario: 2 paredes (191×40, iguales a las normales) + 8 entrepaños
@@ -7598,7 +7598,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
       add('Zóclo zapatera',1,'12×27 cm',color,'ok','Zóclo extra cuando la zapatera lleva puerta (confirmado por el usuario)');
       add('Puerta de zapatera',1,'172×30 cm',color,'ok','Confirmado por el usuario: 172×30 cm');
       add('Bisagra (zapatera)',1.5,'—','—','ok','Confirmado por el usuario');
-      add('Jaladera (zapatera)',1,'—',color,'ok','Confirmado por el usuario');
+      add('Jaladera (zapatera)',1,'—','—','ok','Confirmado por el usuario');
     }
   } else if(tipo==='zapatera_grande'){
     // v231 (confirmado por el usuario): zapatera GRANDE = 2 paredes (191×40) + 7 entrepaños de 57×40
@@ -7625,7 +7625,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
       add('Fondo de cajón (MDF 3mm)', n, '49.4×33 cm', '—', 'ok');
       if(correderaExt) add('Correderas de extensión', n, '—', '—', 'ok', '1 por cajón');
       else add('Juego de corredera', n, '—', '—', 'ok', '1 por cajón');
-      if(v!=='emma') add('Jaladera (por cajón)', n, '—', color, 'ok');
+      if(v!=='emma') add('Jaladera (por cajón)', n, '—', '—', 'ok');
     }
   } else if(tipo==='puertita'){
     // v337 (pedido por el usuario): puertita suelta. Se cuenta CADA puertita (no el par): una cajonera con 2
@@ -7635,7 +7635,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
     if(!(extra && extra.sinHerrajes)){
       add('Bisagra de puertita de cajonera', n, '—', '—', 'ok', '1 bisagra por puertita');
       if(v==='max') add('Push (puertita Max)', n*0.5, '—', '—', 'ok', '1 push por par de puertitas Max');
-      else add('Jaladera (puertita de cajonera)', n, '—', color, 'ok', '1 jaladera por puertita');
+      else add('Jaladera (puertita de cajonera)', n, '—', '—', 'ok', '1 jaladera por puertita');
     }
   } else if(tipo==='puerta_zapatera'){
     // v337 (pedido por el usuario): puerta de zapatera suelta (172×30), con los mismos herrajes que «zapatera con puerta».
@@ -7643,7 +7643,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
     add('Puerta de zapatera', n, '172×30 cm', color, 'ok', 'Puerta de zapatera suelta');
     if(!(extra && extra.sinHerrajes)){
       add('Bisagra (zapatera)', n*1.5, '—', '—', 'ok', '1.5 bisagras por puerta de zapatera');
-      add('Jaladera (zapatera)', n, '—', color, 'ok', '1 jaladera por puerta de zapatera');
+      add('Jaladera (zapatera)', n, '—', '—', 'ok', '1 jaladera por puerta de zapatera');
     }
   } else if(tipo==='piso_zoclo'){
     (extra && extra.pz || []).forEach(r=>{ const d = PISO_ZOCLO_PIEZAS.find(x=>x.k===r.k); if(d && r.cantidad>0) add(d.nombre, r.cantidad, d.dim, r.color||color, 'ok', 'Piso y zóclo'); });
@@ -7670,7 +7670,7 @@ function buildAdicionalPiezas(tipo, cajones, color, correderaExt, conPuerta, ext
   if(extra && extra.sinCajones && /^cajonera(_emma|_max)?$/.test(tipo)) return piezas.filter(p=>!PIEZAS_DE_CAJON.includes(p.nombre));
   return piezas;
 }
-const PIEZAS_ZAPATERA_FRENTE = ['Zóclo zapatera','Zóclo zapatera grande','Puerta de zapatera','Jaladera (zapatera)'];
+const PIEZAS_ZAPATERA_FRENTE = ['Zóclo zapatera','Zóclo zapatera grande','Puerta de zapatera']; // v378: la jaladera es herraje, sin color
 const PIEZAS_COLOR_FRENTE = ['Zóclo normal','Zóclo Max','Zóclo especial','Marco de espejo','Frente','Frente Max','Frente Emma','Puertita de cajonera'];
 
 // Traduce el valor del selector "por muebles" (MUEBLE_TIPO_OPCIONES) a buildAdicionalPiezas
@@ -7749,7 +7749,7 @@ function buildComposicion(fam, muebles, color, todoColor, maxOn, colorCajonera, 
   piezasMuebles.forEach(p=>{ if(p.nombre==='Zóclo especial' || p.nombre==='Marco de espejo' || PIEZAS_ZAPATERA_FRENTE.includes(p.nombre)) p.colorDestino = color; });
   // v375 (Dirección, 16-dic): los frentes de cajón, sus jaladeras y las puertitas van del color del FRENTE, no de la cajonera
   // (antes, en «por muebles», salían del color de la cajonera). Los Max no cambian (son de un solo color).
-  piezasMuebles.forEach(p=>{ if(['Frente','Frente Emma','Jaladera (por cajón)','Puertita de cajonera'].includes(p.nombre)) p.colorDestino = color; });
+  piezasMuebles.forEach(p=>{ if(['Frente','Frente Emma','Puertita de cajonera'].includes(p.nombre)) p.colorDestino = color; }); // v378: la jaladera es herraje (sin color)
 
   return {piezas: piezasFijas.concat(piezasMuebles), maxNota: base.maxNota};
 }
@@ -11779,13 +11779,18 @@ const GAR_MUEBLES = {zapatera:'Zapatera', zapatera_grande:'Zapatera grande', ent
 function garMueblePiezas(l, n){ let P = [];
   try{ if(l.mTipo==='modelo'){ const M = MODELOS[Number(l.mIdx)||0]; if(!M) return []; const conCaj = (Number(M.cajones)||0)>0 || (Number(M.espejos)||0)>0;
       P = buildDespiece(M.fam, M.cajones, M.espejos, l.color, false, /max/i.test(M.nombre||''), conCaj ? (l.colorCaj||'Blanco') : null, false, false).piezas||[]; }
-    else P = buildAdicionalPiezas(l.mTipo, 0, l.color, false, !!l.conPuerta, {})||[]; }catch(e){ P = []; }
+    else P = buildAdicionalPiezas(l.mTipo, 0, garCuerpoDe(l), false, !!l.conPuerta, {colorFrente:l.color})||[]; }catch(e){ P = []; }
   return P.filter(p=>p.estado==='ok' && typeof p.cantidad==='number' && p.cantidad>0).map(p=>Object.assign({}, p, {cantidad:p.cantidad*n})); }
 const GAR_PZ_GRUPOS = [['Estructura',['pared','entrepano','maletero','zoclo','cargador']],['Cajón',['frente','frenteemma','pchica','pgrande']],['Max',['paredmax','entmaxlargo','entmaxcorto','respaldomax','zoclomax','frentemax','pchicamax','pgrandemax']],['Puertitas',['puertita3','puertita5','puertitamax']],['Zapatera',['entzap','puertazap','zoclozap12','zoclozap','entzapg','tapazapg','zoclozapg']],['Espejo',['espzoclo16','espzoclo18','espmarco160','espmarco35','espzoclo16max','espzoclo18max','espmarco160max']],['Marcos de puerta',['marcotira','marcocort']],['MDF (fondos)',['fondocajon','fondocajonera','fondomax']]];
 function garPiezaGrupos(){ const usados = new Set(), out = GAR_PZ_GRUPOS.map(([g,ks])=>[g, ks.map(k=>PIEZAS_AUDIT.find(x=>x.key===k)).filter(Boolean)]).filter(([g,L])=>L.length);
   out.forEach(([g,L])=>L.forEach(x=>usados.add(x.key))); const resto = PIEZAS_AUDIT.filter(x=>!usados.has(x.key)); if(resto.length) out.push(['Otras', resto]); return out; }
+// v378 (Dirección, 18-dic): «la zapatera es igual que la cajonera»: paredes y entrepaños de su color (casi siempre Blanco),
+// zóclos y puerta del frente; todo de un color = los dos iguales. Zapatera, zapatera grande y entrepañera (no Max).
+// `colorCuerpo` solo existe en garantías nuevas; las de antes (sin él) siguen todo de `color`, como se capturaron.
+const GAR_CON_CUERPO = ['zapatera','zapatera_grande','entrepanera'];
+function garCuerpoDe(l){ return (GAR_CON_CUERPO.includes(l.mTipo) && l.colorCuerpo) || l.color; }
 function garMuebleTxt(l){ const M = l.mTipo==='modelo' ? MODELOS[Number(l.mIdx)||0] : null;
-  return (M ? M.nombre : (GAR_MUEBLES[l.mTipo]||l.mTipo)) + (l.mTipo==='zapatera' && l.conPuerta ? ' con puerta' : '') + ' · ' + l.color + (M && ((Number(M.cajones)||0)>0 || (Number(M.espejos)||0)>0) ? ' · cajonera '+(l.colorCaj||'Blanco') : ''); }
+  return (M ? M.nombre : (GAR_MUEBLES[l.mTipo]||l.mTipo)) + (l.mTipo==='zapatera' && l.conPuerta ? ' con puerta' : '') + ' · ' + l.color + (M && ((Number(M.cajones)||0)>0 || (Number(M.espejos)||0)>0) ? ' · cajonera '+(l.colorCaj||'Blanco') : '') + (garCuerpoDe(l)!==l.color ? ' · paredes y entrepaños '+garCuerpoDe(l) : ''); }
 
 function describirLineaGar(l){
   if(l.tipo==='pieza'){ const p=PIEZAS_AUDIT.find(x=>x.key===l.pieza); return `${l.cantidad} × ${p?p.label:l.pieza}${p&&p.tipo==='mel'?' · '+l.color:''}`; }
@@ -11952,17 +11957,19 @@ function renderGar(){
       <p class="hint">Se descuenta la parte de la hoja que usa; si la pieza ocupa la hoja entera (como una puerta), se descuenta 1 hoja.</p>`;
   } else if(garTipo==='mueble'){ // v349
     if(!GAR_MUEBLES[f.mTipo]) f.mTipo = 'zapatera'; const M = f.mTipo==='modelo' ? MODELOS[Number(f.mIdx)||0] : null, conCaj = M && ((Number(M.cajones)||0)>0 || (Number(M.espejos)||0)>0);
-    const ver = garMueblePiezas({mTipo:f.mTipo, mIdx:f.mIdx, color:f.color, colorCaj:f.colorCaj, conPuerta:f.conPuerta}, 1).filter(p=>!/^(Bisagra|Jaladera|Push|Juego|Corredera|Tornillo|Pija|Brida|Tubo|Taquete|Soporte)/i.test(p.nombre));
+    const cuerpo = GAR_CON_CUERPO.includes(f.mTipo); if(cuerpo && !f.colorCuerpo) f.colorCuerpo = 'Blanco';
+    const ver = garMueblePiezas({mTipo:f.mTipo, mIdx:f.mIdx, color:f.color, colorCaj:f.colorCaj, colorCuerpo:f.colorCuerpo, conPuerta:f.conPuerta}, 1).filter(p=>!/^(Bisagra|Jaladera|Push|Juego|Corredera|Tornillo|Pija|Brida|Tubo|Taquete|Soporte)/i.test(p.nombre));
     campos = `<label class="hint">¿Qué mueble?</label>
       <div class="chips" style="margin-top:4px">${Object.keys(GAR_MUEBLES).map(k=>`<button type="button" class="chip ${k===f.mTipo?'on':''}" onclick="garForm.mTipo='${k}';renderGar()">${GAR_MUEBLES[k]}</button>`).join('')}</div>
       ${f.mTipo==='modelo'?`<label class="hint" style="display:block;margin-top:8px">Modelo</label><select style="margin-top:4px" onchange="garForm.mIdx=this.value;renderGar()">${MODELOS.map((x,i)=>`<option value="${i}" ${i===(Number(f.mIdx)||0)?'selected':''}>${herrEsc(x.nombre)}</option>`).join('')}</select>`:''}
       ${f.mTipo==='zapatera'?`<label class="row" style="margin-top:8px;gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" style="width:22px;min-height:22px;flex:0 0 22px" ${f.conPuerta?'checked':''} onchange="garForm.conPuerta=this.checked;renderGar()"> Con puerta</label>`:''}
       <div class="grid2" style="margin-top:10px">
-        <div><label class="hint">Color</label><select style="margin-top:4px" onchange="garForm.color=this.value;renderGar()">${colorOpts(f.color)}</select></div>
+        ${cuerpo?`<div><label class="hint">Color de <strong>paredes y entrepaños</strong></label><select style="margin-top:4px" onchange="garForm.colorCuerpo=this.value;renderGar()">${colorOpts(f.colorCuerpo)}</select></div>`:''}
+        <div><label class="hint">${cuerpo?(f.mTipo==='zapatera'?'Color del <strong>frente</strong> (zóclos'+(f.conPuerta?' y puerta':'')+')':'Color del <strong>frente</strong> (zóclos)'):'Color'}</label><select style="margin-top:4px" onchange="garForm.color=this.value;renderGar()">${colorOpts(f.color)}</select></div>
         ${conCaj?`<div><label class="hint">Color de la cajonera</label><select style="margin-top:4px" onchange="garForm.colorCaj=this.value;renderGar()">${colorOpts(f.colorCaj||'Blanco')}</select></div>`:''}
         <div><label class="hint">¿Cuántos?</label><input type="number" min="1" inputmode="numeric" style="margin-top:4px" value="${f.cantidad}" oninput="garForm.cantidad=this.value" placeholder="1"></div>
       </div>
-      <p class="hint" style="margin-top:8px">Lleva (por cada uno): ${ver.map(p=>`${fmtNum(p.cantidad)} ${herrEsc(p.nombre)}${p.dim&&p.dim!=='—'?' '+herrEsc(p.dim):''}`).join(' · ')||'—'} y sus herrajes.</p>`;
+      <p class="hint" style="margin-top:8px">Lleva (por cada uno): ${ver.map(p=>`${fmtNum(p.cantidad)} ${herrEsc(p.nombre)}${p.dim&&p.dim!=='—'?' '+herrEsc(p.dim):''}${p.colorDestino&&p.colorDestino!=='—'?' <strong>'+herrEsc(p.colorDestino)+'</strong>':''}`).join(' · ')||'—'} y sus herrajes.</p>`;
   } else if(garTipo==='armado'){
     const esCaj = f.armTipo==='cajonera' || f.armTipo==='cajonera_espejo';
     const vars = armadoVariantes(f.armTipo);
@@ -12040,7 +12047,7 @@ function agregarLineaGar(){
   if(!n || n<=0) return alert('Escribe la cantidad.');
   let l;
   if(garTipo==='pieza'){ const p = PIEZAS_AUDIT.find(x=>x.key===f.pieza)||PIEZAS_AUDIT[0]; l = {tipo:'pieza', pieza:p.key, color:f.color, cantidad:n}; }
-  else if(garTipo==='mueble'){ l = {tipo:'mueble', mTipo:f.mTipo||'zapatera', mIdx:Number(f.mIdx)||0, conPuerta:!!f.conPuerta, color:f.color, colorCaj:f.colorCaj||'Blanco', cantidad:n}; } // v349
+  else if(garTipo==='mueble'){ l = {tipo:'mueble', mTipo:f.mTipo||'zapatera', mIdx:Number(f.mIdx)||0, conPuerta:!!f.conPuerta, color:f.color, colorCaj:f.colorCaj||'Blanco', cantidad:n}; if(GAR_CON_CUERPO.includes(l.mTipo)) l.colorCuerpo = f.colorCuerpo||'Blanco'; } // v349 · v378 colorCuerpo
   else if(garTipo==='medida'){
     const an = Number(f.ancho), al = Number(f.alto);
     if(!an || !al) return alert('Escribe el ancho y el alto en centímetros.');

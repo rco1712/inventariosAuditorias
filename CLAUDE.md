@@ -163,6 +163,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - Desde v343, «❓ No coincide» solo sigue abierto si nadie hizo el cambio (`verifModeloAbierto`: sin `resuelto` y sin `cambiadaPor`).
       Antes, un cambio hecho fuera de Verificar dejaba la vieja «esperando al coordinador» (Montepeña 210, Apodaca).
   - Puertitas sin push o jaladeras: casilla `i-puertitas-sinjal` (v333).
+  - **Jaladeras y push son herrajes** (v378): en toda receta van sin color (`'—'`); se descuentan de «Jaladeras»/«Push» por nombre.
   - **Zóclos 10×52** (`buildDespiece`): 2 por mueble (el de espejo lleva los suyos). La cajonera, los 2 del color del frente. Desde v344 la
     **entrepañera** lleva 1 del frente y 1 del color de la estructura (todo blanco = 2 blancos; «todo de un color» = 2 de ese color).
     Ej.: Doble 3 Cajones Durango = 3 Durango + 1 Blanco. Igual en combinaciones (`buildComposicion`) y en la entrepañera extra con frente.
@@ -265,6 +266,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Dirección: «Mensajes que le mandaste» (`avisosMandadosHtml`, últimos 7 días).
 - **Garantías** (v349): tipos 🚪 Puertas · 🧩 Pieza (lista por grupos, `GAR_PZ_GRUPOS`) · 📐 A medida · 📦 Cajonera o cajón · 🗄️ Mueble
   (zapatera, entrepañera o modelo completo, `garMueblePiezas`, misma receta que la instalación) · 🔩 Herraje.
+  Desde v378 la zapatera, zapatera grande y entrepañera de 🗄️ Mueble piden color de paredes y entrepaños (`colorCuerpo`, Blanco de inicio) y del frente
+  (`color`: zóclos y puerta), como el Extra («la zapatera es igual que la cajonera»).
 - **Artículo nuevo** (v367, `PRIMER_CONTEO`, `primerConteoCierre`): empieza en 0; el primer conteo en el cierre es con lo que empieza (ajuste `primerConteo`). Para otro artículo nuevo, agrégalo al catálogo y a `PRIMER_CONTEO`.
 - **Herramienta:** el stock del módulo es un fondo (v328). Funciones: `herrEsStock`, `stockFuera` y el movimiento `stockQueda`.
 - **Traspasos y deudas entre módulos:**
