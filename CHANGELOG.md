@@ -4,6 +4,15 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v379 — 18-dic-2026
+
+- **Las piezas «sin explicar» de una captura que ya no cuenta ya no se suman al inventario de piezas.** Al contestar «❓ no sé» en la hoja de corte,
+  la app suma esas piezas para que no queden en negativo; si después esa captura se borraba, se cambiaba de modelo o se quitaba como repetida, las
+  piezas se quedaban sumadas y no existían. Saltillo, jue 17: Independencia #2105 (14 piezas Nogal, 1.73 hojas) y Jiquilpan #153 (27 Polar, 1.53),
+  que se borraron y se capturaron otra vez con fondo Blanco; mar 15: Marmol #305 (5 entrepaños Cenizo, 0.36), cambiada de modelo. Ahora
+  `pzpCalcular` las salta (`sxSinCaptura`: borrada = no está y no tiene movimientos; solo si todas sus capturas ya no cuentan) y las deja en
+  `R.sxFuera`. No mueve el inventario oficial ni las decisiones de cobro. En Escobedo y Apodaca no cambia nada.
+
 ## v378 — 18-dic-2026
 
 - **Garantía de mueble con dos colores** (Dirección, 18-dic: «la zapatera es igual que la cajonera»). En 🛡️ Garantías → 🗄️ Mueble, la zapatera,
