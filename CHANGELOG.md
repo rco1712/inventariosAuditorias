@@ -4,6 +4,14 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v382 — 18-dic-2026
+
+- **Vehículos: kilometraje y qué se le hizo en cada mantenimiento, y los vehículos van en el respaldo.** Dirección, 18-dic (se lo pidieron: «reporte
+  de mantenimiento de vehículos: placa, km, fecha y qué se le realizó»). «✅ Ya se hizo» pide fecha, kilometraje (obligatorio, no menor al último) y
+  qué se le hizo (Cambio de aceite, Filtros, Afinación, Frenos, Llantas, Batería, Suspensión u Otro con texto; `VEH_TRABAJOS`). El vehículo guarda
+  el último (`mantKm`, `mantTrabajo`); su ficha enseña km y trabajo y una lista «🔧 Mantenimientos» (de los `vehMovs` aprobados); el PDF de Vehículos
+  también. El respaldo ahora incluye `vehiculos` y `vehMovs` (antes no venían). Los mantenimientos de antes no tienen km.
+
 ## v381 — 18-dic-2026
 
 - **Enviar herramienta del almacén ya no enseña la prestada ni la que está en garantía.** Dirección, 18-dic: «por qué me salen tantos atornilladores

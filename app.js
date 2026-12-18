@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v381';
+const APP_VERSION = 'v382';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -1136,6 +1136,11 @@ const VEH_SECS = [
 const VEH_ITEMS = VEH_SECS.flatMap(s=>s.items);
 const VEH_CAMPOS = [['instalador','👷 Instalador','Ej. Juan Pérez'],['carro','🚗 Carro','Ej. Nissan NP300'],['color','🎨 Color','Ej. Blanco'],['placas','🔖 Placas','Ej. RFP-12-34']];
 const VEH_MANT_MESES = 2, VEH_SEG_MESES = 6, VEH_AVISO = 15;
+// v382 (Dirección, 18-dic: «reporte de mantenimiento de vehículos: placa, km, fecha y qué se le realizó»): el mantenimiento pide
+// kilometraje y qué se le hizo (`km`, `trabajo`); el vehículo guarda el último (`mantKm`, `mantTrabajo`). Los de antes no los tienen.
+const VEH_TRABAJOS = ['Cambio de aceite','Filtros','Afinación','Frenos','Llantas','Batería','Suspensión','Otro'];
+const vehKmTxt = k => Number(k)>0 ? Number(k).toLocaleString('es-MX')+' km' : '';
+const vehTrabTxt = d => [(d.trabajo||[]).filter(t=>t!=='Otro').join(', '), d.trabajoOtro||''].filter(Boolean).join(', ');
 let vehCache = null, vehMod = '', vehAbierto = '', vehForm = null, vehAcc = null;
 const puedeEditarVeh = () => esAdmin() || esCoordinador();
 const vehFmt = s => s ? new Date(s+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'}) : '—';
@@ -1175,7 +1180,7 @@ const VEH_TIPO_TXT = {alta:'🆕 Alta de vehículo', editar:'✏️ Cambio de da
 function vehMovDesc(m, v){
   const d = m.datos||{};
   if(m.tipo==='alta') return `${herrEsc(d.carro||'')} · ${herrEsc(d.placas||'')} · ${herrEsc(d.instalador||'')}`;
-  if(m.tipo==='mant') return `Se hizo el ${vehFmt(d.fecha)}${d.nota?' · '+herrEsc(d.nota):''}`;
+  if(m.tipo==='mant') return `Se hizo el ${vehFmt(d.fecha)}${vehKmTxt(d.km)?' · '+vehKmTxt(d.km):''}${vehTrabTxt(d)?' · '+herrEsc(vehTrabTxt(d)):''}${d.nota?' · '+herrEsc(d.nota):''}`;
   if(m.tipo==='mantPend') return `Sigue pendiente${d.nota?' · '+herrEsc(d.nota):''}`;
   if(m.tipo==='seguro') return `Pagado hasta ${vehFmt(d.hasta)}${d.aseguradora?' · '+herrEsc(d.aseguradora):''}`;
   if(m.tipo==='baja') return d.nota ? herrEsc(d.nota) : 'Ya no está en el módulo';
@@ -1199,7 +1204,7 @@ async function vehAplicar(m){
   const ref = db.collection('vehiculos').doc(m.vehId), snap = await ref.get(); if(!snap || !snap.exists) return;
   const v = Object.assign({id:m.vehId}, snap.data()); let t = '';
   if(m.tipo==='editar'){ Object.keys(d).forEach(k=>{ v[k] = k==='checks' ? Object.assign({}, v.checks||{}, d.checks) : d[k]; }); t = '✏️ Cambio de datos'; }
-  else if(m.tipo==='mant'){ v.mantUltimo = d.fecha; v.mantPend = null; t = `🔧 Mantenimiento hecho el ${vehFmt(d.fecha)}`+(d.nota?' · '+d.nota:''); }
+  else if(m.tipo==='mant'){ v.mantUltimo = d.fecha; v.mantPend = null; v.mantKm = Number(d.km)||0; v.mantTrabajo = vehTrabTxt(d); t = `🔧 Mantenimiento hecho el ${vehFmt(d.fecha)}`+(vehKmTxt(d.km)?' · '+vehKmTxt(d.km):'')+(vehTrabTxt(d)?' · '+vehTrabTxt(d):'')+(d.nota?' · '+d.nota:''); }
   else if(m.tipo==='seguro'){ v.seguroHasta = d.hasta; if(d.aseguradora) v.aseguradora = d.aseguradora; t = `🛡️ Seguro pagado hasta ${vehFmt(d.hasta)}`; }
   else if(m.tipo==='baja'){ v.baja = true; v.fechaBaja = ahora; t = '🗑️ Baja'+(d.nota?' · '+d.nota:''); }
   else if(m.tipo==='mantPend'){ v.mantPend = {f:ahora, nota:d.nota||'', por:quien}; t = '⏳ Mantenimiento sigue pendiente'+(d.nota?' · '+d.nota:''); }
@@ -1265,23 +1270,28 @@ function vehFichaHtml(v, D){
   const caja = (t, sub, e, extra) => `<div style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(0,0,0,.18);border:1px solid ${e.c}"><div class="row" style="justify-content:space-between;gap:6px"><b>${t}</b>${vehBadge(e.k==='ok'?'✓ Al corriente':e.t, e.c)}</div><div class="hint" style="margin:3px 0 0">${sub}</div>${extra||''}</div>`;
   const acc = vehAcc && vehAcc.id===v.id ? vehAcc : null;
   const formAcc = acc ? `<div style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(14,165,233,.12);border:1px solid #0ea5e9">
-      ${acc.tipo==='mant'?`<label class="hint" style="display:block;font-weight:800">¿Qué día se hizo el mantenimiento?</label><input type="date" id="va-f" value="${acc.fecha}" max="${fechaHoyLocal()}" style="margin-top:4px">`
+      ${acc.tipo==='mant'?`<label class="hint" style="display:block;font-weight:800">¿Qué día se hizo el mantenimiento?</label><input type="date" id="va-f" value="${acc.fecha}" max="${fechaHoyLocal()}" onchange="vehAcc.fecha=this.value" style="margin-top:4px">
+        <label class="hint" style="display:block;font-weight:800;margin-top:10px">🚗 Kilometraje (lo que marca el tablero)</label><input id="va-km" type="number" inputmode="numeric" min="0" value="${herrEsc(acc.km||'')}" oninput="vehAcc.km=this.value" placeholder="Ej. 85300" style="margin-top:4px">
+        <label class="hint" style="display:block;font-weight:800;margin-top:10px">🔧 ¿Qué se le hizo? (toca todo lo que aplique)</label>
+        <div class="chips" style="margin-top:4px">${VEH_TRABAJOS.map(t=>`<button class="chip ${(acc.trabajo||[]).includes(t)?'on':''}" onclick="vehTrabToggle('${t}')">${(acc.trabajo||[]).includes(t)?'✓ ':''}${t}</button>`).join('')}</div>
+        ${(acc.trabajo||[]).includes('Otro')?`<input id="va-otro" value="${herrEsc(acc.trabajoOtro||'')}" oninput="vehAcc.trabajoOtro=this.value" placeholder="¿Qué otra cosa se le hizo?" style="margin-top:6px">`:''}`
         : acc.tipo==='seguro'?`<label class="hint" style="display:block;font-weight:800">¿Hasta cuándo quedó pagado? (semestral)</label><input type="date" id="va-f" value="${acc.fecha}" style="margin-top:4px"><input id="va-a" value="${herrEsc(v.aseguradora||'')}" placeholder="Aseguradora (opcional)" style="margin-top:6px">`
         : `<label class="hint" style="display:block;font-weight:800">¿Por qué sigue pendiente?</label>`}
-      <input id="va-n" placeholder="${acc.tipo==='mantPend'?'Ej. no hay cita en el taller hasta el lunes':'Nota (opcional): taller, km, folio…'}" style="margin-top:6px">
+      <input id="va-n" value="${herrEsc(acc.nota||'')}" oninput="vehAcc.nota=this.value" placeholder="${acc.tipo==='mantPend'?'Ej. no hay cita en el taller hasta el lunes':acc.tipo==='mant'?'Nota (opcional): taller, costo, folio…':'Nota (opcional): folio…'}" style="margin-top:6px">
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn" style="flex:1;margin:0;background:#16a34a" onclick="vehGuardarAcc()">${esAdmin()||acc.tipo==='mantPend'?'✅ Guardar':'📤 Enviar a aprobación'}</button><button class="btn small" style="margin:0;background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="vehAcc=null;renderVeh()">Cancelar</button></div></div>` : '';
   const btnAcc = (tipo, txt, col) => ed ? `<button class="btn" style="flex:1;margin:0;padding:10px 6px;background:${col}" onclick="vehAbrirAcc('${v.id}','${tipo}')">${txt}</button>` : '';
   return `<button class="btn small" style="background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="vehAbierto='';vehAcc=null;renderVeh()">← Vehículos de ${herrEsc(v.modulo)}</button>
     ${pend.length?`<div class="card" style="border:2px solid #a855f7"><strong style="color:#c084fc">⏳ Este vehículo tiene ${pend.length} cambio(s) esperando aprobación</strong>${pend.map(p=>`<div class="hint" style="margin:6px 0 0"><b>${VEH_TIPO_TXT[p.tipo]}</b>: ${vehMovDesc(p, v)}</div>`).join('')}${esAdmin()?pend.map(p=>`<div class="row" style="gap:8px;margin-top:6px"><button class="btn small" style="flex:1;margin:0;background:#16a34a" onclick="vehAprobar('${p.id}',true)">✅ Aprobar ${VEH_TIPO_TXT[p.tipo].replace(/^\S+\s/,'').toLowerCase()}</button><button class="btn small" style="margin:0;background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="vehAprobar('${p.id}',false)">Rechazar</button></div>`).join(''):''}</div>`:''}
     ${vehSecCaja('🚐','Datos del vehículo','#0ea5e9', `<div style="margin-top:4px;line-height:1.85;font-size:15px">${VEH_CAMPOS.map(([k,t])=>`${t}: <b>${herrEsc(v[k]||'—')}</b>`).join('<br>')}</div>`)}
     ${vehSecCaja('📅','Seguro y mantenimiento','#f59e0b',
-      caja(`🔧 Mantenimiento · cada ${VEH_MANT_MESES} meses`, `Último: <b style="color:var(--ink)">${vehFmt(v.mantUltimo)}</b> · Le toca: <b style="color:${m.c}">${vehFmt(vehProxMant(v))}</b>${v.mantPend?`<br>⏳ Marcado pendiente el ${herrFecha(v.mantPend.f)}${v.mantPend.nota?': '+herrEsc(v.mantPend.nota):''}`:''}`, m,
+      caja(`🔧 Mantenimiento · cada ${VEH_MANT_MESES} meses`, `Último: <b style="color:var(--ink)">${vehFmt(v.mantUltimo)}</b>${v.mantKm?' · <b style="color:var(--ink)">'+vehKmTxt(v.mantKm)+'</b>':''} · Le toca: <b style="color:${m.c}">${vehFmt(vehProxMant(v))}</b>${v.mantTrabajo?'<br>Se le hizo: <b style="color:var(--ink)">'+herrEsc(v.mantTrabajo)+'</b>':''}${v.mantPend?`<br>⏳ Marcado pendiente el ${herrFecha(v.mantPend.f)}${v.mantPend.nota?': '+herrEsc(v.mantPend.nota):''}`:''}`, m,
         ed?`<div class="row" style="gap:6px;margin-top:8px">${btnAcc('mant','✅ Ya se hizo','#16a34a')}${btnAcc('mantPend','⏳ Sigue pendiente','#4b5563')}</div>`:'')
       + caja(`🛡️ Seguro · semestral`, `Pagado hasta: <b style="color:${s.c}">${vehFmt(v.seguroHasta)}</b>${v.aseguradora?' · '+herrEsc(v.aseguradora):''}`, s,
         ed?`<div class="row" style="gap:6px;margin-top:8px">${btnAcc('seguro','💵 Ya se pagó el seguro','#0284c7')}</div>`:'')
       + formAcc, `Te avisa ${VEH_AVISO} días antes`)}
     ${VEH_SECS.map(sc=>vehSecCaja(sc.ic, sc.t, sc.c, sc.items.map(([k,t])=>fila(t, (v.checks||{})[k])).join(''))).join('')}
     ${ed?`<button class="btn" style="width:100%;margin-top:12px;background:linear-gradient(135deg,#0284c7,#0369a1)" onclick="vehEditar('${v.id}')">✏️ Editar datos y lo que trae</button>`:''}
+    ${(()=>{ const ms = D.movs.filter(x=>x.tipo==='mant' && x.estado==='aprobado' && x.vehId===v.id).sort((a,b)=>String((b.datos||{}).fecha||'').localeCompare(String((a.datos||{}).fecha||''))); return ms.length ? `<div class="card"><strong>🔧 Mantenimientos</strong>${ms.map(x=>{ const d = x.datos||{}; return `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:14px"><b>${vehFmt(d.fecha)}</b>${vehKmTxt(d.km)?' · '+vehKmTxt(d.km):''}<div class="hint" style="margin:0">${herrEsc(vehTrabTxt(d)||'(no se anotó qué se le hizo)')}${d.nota?' · '+herrEsc(d.nota):''}</div></div>`; }).join('')}</div>` : ''; })()}
     <div class="card"><strong>📜 Historial</strong>${(v.hist||[]).slice().reverse().slice(0,30).map(h=>`<div class="hint" style="margin:5px 0 0">${herrFecha(h.f)} · ${herrEsc(h.t)}${h.por?' · '+herrEsc(h.por):''}</div>`).join('') || '<p class="hint">Sin movimientos.</p>'}</div>
     ${esAdmin()?`<button class="btn small" style="width:100%;margin-top:8px;background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="vehBaja('${v.id}')">🗑️ Dar de baja este vehículo</button>`:''}`;
 }
@@ -1313,6 +1323,8 @@ async function vehGuardarForm(){
   }catch(e){ return alert('Error: '+e.message); }
   vehForm = null; renderVeh();
 }
+function vehTrabToggle(t){ if(!vehAcc) return; const el = document.getElementById('va-km'); if(el) vehAcc.km = el.value; const f = document.getElementById('va-f'); if(f) vehAcc.fecha = f.value;
+  const a = vehAcc.trabajo = (vehAcc.trabajo||[]).slice(); const i = a.indexOf(t); if(i>=0) a.splice(i,1); else a.push(t); renderVeh(); }
 async function vehAbrirAcc(id, tipo){
   const D = await vehCargar(), v = D.vehs.find(x=>x.id===id); if(!v) return;
   if(D.movs.some(m=>m.estado==='pendiente' && m.vehId===id && m.tipo===tipo)) return alert('Ya hay uno igual esperando la aprobación de Dirección.');
@@ -1325,7 +1337,12 @@ async function vehGuardarAcc(){
   if(a.tipo==='mantPend' && !nota) return alert('Escribe por qué sigue pendiente.');
   if((a.tipo==='mant'||a.tipo==='seguro') && !f) return alert('Pon la fecha.');
   if(a.tipo==='mant' && f>fechaHoyLocal()) return alert('La fecha del mantenimiento no puede ser después de hoy.');
-  const datos = a.tipo==='mant' ? {fecha:f, nota} : a.tipo==='seguro' ? {hasta:f, aseguradora:((document.getElementById('va-a')||{}).value||'').trim(), nota} : {nota};
+  const km = Math.round(Number((document.getElementById('va-km')||{}).value)||0), trabajo = (a.trabajo||[]).slice(), trabajoOtro = String(a.trabajoOtro||'').trim();
+  if(a.tipo==='mant' && !(km>0)) return alert('Pon el kilometraje que marca el tablero.');
+  if(a.tipo==='mant' && v.mantKm && km < Number(v.mantKm)) return alert('El kilometraje no puede ser menor al del último mantenimiento ('+vehKmTxt(v.mantKm)+').');
+  if(a.tipo==='mant' && !trabajo.length) return alert('Toca qué se le hizo (por ejemplo «Cambio de aceite»).');
+  if(a.tipo==='mant' && trabajo.includes('Otro') && !trabajoOtro) return alert('Escribe qué otra cosa se le hizo.');
+  const datos = a.tipo==='mant' ? {fecha:f, km, trabajo, trabajoOtro, nota} : a.tipo==='seguro' ? {hasta:f, aseguradora:((document.getElementById('va-a')||{}).value||'').trim(), nota} : {nota};
   try{ await vehRegistrar(a.tipo, v.modulo, v.id, datos); }catch(e){ return alert('Error: '+e.message); }
   vehAcc = null; renderVeh();
 }
@@ -1369,7 +1386,7 @@ async function generarVehPDF(mods){
   const txt = (t, x, y, o) => { o = o||{}; doc.setFont(undefined, o.b?'bold':'normal'); doc.setFontSize(o.s||9); doc.setTextColor(...(o.c||NEG)); doc.text(String(t), x, y, o.r?{align:'right'}:undefined); };
   const vsAll = D.vehs.filter(v=>mods.includes(v.modulo)), avAll = vehAvisos({vehs:vsAll});
   S.kpis([[vsAll.length,'vehículos',AZ],[avAll.filter(a=>a.e.k==='venc').length,'vencidos',ROJ],[avAll.filter(a=>a.e.k==='pronto').length,`en ${VEH_AVISO} días o menos`,AMB],[vsAll.filter(v=>vehFaltan(v).length).length,'con algo faltante',[124,58,237]]]);
-  const H = 118; // alto de cada ficha
+  const H = 124; // alto de cada ficha (v382: +renglón de lo que se le hizo)
   mods.forEach((md, mi)=>{
     const vs = D.vehs.filter(v=>v.modulo===md);
     S.seccion('Módulo '+md, `${vs.length} vehículo${vs.length===1?'':'s'}`, AZ, mi>0);
@@ -1389,9 +1406,10 @@ async function generarVehPDF(mods){
       const hw = (W-4)/2;
       const caja = (x, titulo, l1, l2, e) => { const c = col(e); fill(pdfTinte(c,.9), x, y, hw, 24); fill(c, x, y, 1.6, 24);
         txt(titulo, x+4, y+6, {b:true, s:10}); txt(l1, x+4, y+12, {s:9}); txt(l2, x+4, y+17.5, {s:9}); txt(e.k==='ok'?'Al corriente':e.t, x+4, y+22.5, {b:true, s:9, c}); };
-      caja(L, `Mantenimiento (cada ${VEH_MANT_MESES} meses)`, `Último: ${vehFmt(v.mantUltimo)}`, `Le toca: ${vehFmt(vehProxMant(v))}`, m);
+      caja(L, `Mantenimiento (cada ${VEH_MANT_MESES} meses)`, `Último: ${vehFmt(v.mantUltimo)}${v.mantKm?' · '+vehKmTxt(v.mantKm):''}`, `Le toca: ${vehFmt(vehProxMant(v))}`, m);
       caja(L+hw+4, 'Seguro (semestral)', `Pagado hasta: ${vehFmt(v.seguroHasta)}`, `Aseguradora: ${v.aseguradora||'—'}`, s);
       y += 28;
+      if(v.mantTrabajo){ txt('Último mantenimiento, se le hizo: '+String(v.mantTrabajo).slice(0,110), L, y+1, {s:8.5, c:[90,96,112]}); y += 5; } // v382
       // Lo que trae: 4 secciones en 2 columnas
       const filas = sc => sc.items.length;
       const alto = sc => 7 + filas(sc)*5.2 + 2;
@@ -18423,7 +18441,7 @@ async function borrarDatosModulo(mods){
 
 async function exportarRespaldo(){
   // Todo lo que guarda la app (las fotos no, porque pesan mucho: se quedan en Supabase).
-  const COLLECTIONS = ['inicial','inicialHist','movimientos','resets','auditorias','deudasAuditoria','conteoAbierto','instalacionesLog','instalacionesPuertas','garantiasLog','prestamos','pedidos','sobrantes','cierres','gasolina','herramientas','herrMovs','herrInstaladores','config','versiones','reportesInst','maquinas','piezasPrueba','multas'];
+  const COLLECTIONS = ['inicial','inicialHist','movimientos','resets','auditorias','deudasAuditoria','conteoAbierto','instalacionesLog','instalacionesPuertas','garantiasLog','prestamos','pedidos','sobrantes','cierres','gasolina','herramientas','herrMovs','herrInstaladores','config','versiones','reportesInst','maquinas','piezasPrueba','multas','vehiculos','vehMovs'];
   const data = {};
   for(const c of COLLECTIONS){
     const snap = await db.collection(c).get();
