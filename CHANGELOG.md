@@ -4,6 +4,16 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v380 — 18-dic-2026
+
+- **Piezas sin explicar: ya no hay «❓ No sé».** Dirección, 18-dic: «no es buena opción que respondan no sé». De 54 «no sé» (Saltillo 32,
+  Apodaca 22), 12 eran capturas mal hechas (Independencia #2105, Jiquilpan #153, Marmol #305) y casi todas las demás no cabían en lo cortado ese día.
+  Al guardar la hoja de corte, ahora primero se revisa cada instalación de la pregunta: «✅ Está bien» o «✏️ Está mal, corregir» (guarda el borrador
+  de la hoja y abre el cambio de modelo; si ya está verificada o tiene más de 7 días, avisa). Hasta revisarla no se puede contestar.
+  «❓ No sé» se cambió por «📦 Ya estaban cortadas (de otro día)» (`otroDia`): funciona igual (queda sin explicar, Dirección decide, la merma de ese
+  color no se aprueba sola) y su recomendación dice que la merma del corte de ese color pudo cobrarlas ya. Las respuestas viejas «nose» se leen igual
+  (`pzSxSinExp`). No mueve inventario.
+
 ## v379 — 18-dic-2026
 
 - **Las piezas «sin explicar» de una captura que ya no cuenta ya no se suman al inventario de piezas.** Al contestar «❓ no sé» en la hoja de corte,
