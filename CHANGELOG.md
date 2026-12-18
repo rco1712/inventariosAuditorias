@@ -4,6 +4,17 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v378 — 18-dic-2026
+
+- **Garantía de mueble con dos colores** (Dirección, 18-dic: «la zapatera es igual que la cajonera»). En 🛡️ Garantías → 🗄️ Mueble, la zapatera,
+  zapatera grande y entrepañera pedían un solo color y descontaban todo de ese color (una zapatera con puerta Gris bajaba paredes y entrepaños Gris).
+  Ahora piden «Color de paredes y entrepaños» (Blanco de inicio) y «Color del frente» (zóclos y puerta), igual que el Extra; todo de un color = los dos
+  iguales. La entrepañera lleva 1 zóclo del frente y 1 de su color (v344). Campo nuevo `colorCuerpo` (`GAR_CON_CUERPO`, `garCuerpoDe`); las garantías
+  de antes (sin él) se leen como se capturaron. No se había capturado ninguna garantía de mueble. Entrepañera Max y modelo completo no cambian.
+- **La jaladera es herraje: ya no lleva color.** En el despiece, instalaciones, extras, armados y garantías las jaladeras salían con el color del frente
+  o de la cajonera (p. ej. la cajonera de Extra decía «Blanco»). Ahora salen «—» como los demás herrajes. No cambia ningún descuento: se probaron
+  11,226 combinaciones (modelos, combinaciones, extras y garantías, 3 colores) y lo que descuentan es idéntico.
+
 ## v377 — 17-dic-2026
 
 - **La merma del corte ya no cuenta dos veces el retazo de las hojas para puertas.** Con la hoja de corte de v346 (auto), el retazo que salió de lo que
