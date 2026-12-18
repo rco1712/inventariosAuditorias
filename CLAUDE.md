@@ -226,6 +226,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
     guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Desde v355 las de antes de una auditoría se cierran solas (`dec:'auditoria'`). Desde v365 también las de antes que nunca se contestaron (`pzSxAntes` → `porAud`). Nada de esto mueve el inventario oficial.
     Desde v379, las de una captura que ya no cuenta (borrada, cambiada de modelo o quitada como repetida) no se suman al inventario de piezas (`sxSinCaptura`, `R.sxFuera`).
+    Desde v380 no hay «❓ No sé»: primero se revisa cada instalación (✅ Está bien / ✏️ Está mal → cambio de modelo, `pzSxCapBien`/`pzSxCapMal`) y la opción de
+    respaldo es «📦 Ya estaban cortadas (de otro día)» (`otroDia`, igual que «nose» para todo lo demás, `pzSxSinExp`).
   - Lo que sobró de las hojas para puertas (v346): ya no se pregunta al coordinador; sale del retazo anotado que no cabe en las demás
     hojas y lo demás se tiró (`puertasSobra.auto`). La tarjeta solo la ve Dirección. Desde v374 (`pzpApAbierta`, `V374_DESDE`), lo apartado para otra dirección
     cuya puerta no se ha instalado no entra en «se tiró»: sigue apartado (se compara número o palabra de la calle).

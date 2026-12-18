@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v379';
+const APP_VERSION = 'v380';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -9684,7 +9684,7 @@ async function actaPDF(id){
     if(neg.length) S.tabla([{t:'Articulo',w:104},{t:'Debe haber',w:26},{t:'Hay',w:26},{t:'Falta',w:26}], neg.map(x=>[{t:nombreDif(x), b:true}, String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:String(fmtNum(x.dif)), col:ROJ, b:true}]), ROJ);
     if(sepx.length) S.tabla([{t:'Material separado / sobrantes que no estan completos',w:182}], sepx.map(x=>[pdfS(x.n+(x.nota?' - '+x.nota:''))]), ROJ);
     // v341: piezas que se instalaron y nadie anotó en la hoja de corte: no salen arriba; aquí con lo que contestó el coordinador y tu decisión.
-    if((d.sx||[]).length){ const NAR = [194,65,12], RSX = {corte:'Se cortaron', retazo:'De un retazo', nose:'No se', retSinAnotar:'Retazo sin anotar', otra:'De otra pieza'};
+    if((d.sx||[]).length){ const NAR = [194,65,12], RSX = {corte:'Se cortaron', retazo:'De un retazo', nose:'No se', otroDia:'Ya estaban cortadas', retSinAnotar:'Retazo sin anotar', otra:'De otra pieza'};
       S.seccion(pdfS('Piezas sin explicar'), pdfS('Se instalaron y no estaban en la hoja de corte. No se cuentan arriba.'), NAR);
       S.tabla([{t:'Pieza',w:76},{t:'Cant.',w:16},{t:'Donde',w:58},{t:'Contesto',w:32}], d.sx.map(x=>[pdfS(x.color+' · '+x.n), String(x.q), pdfS(((x.calles||[]).slice(0,2).join(', ')||'-')+(x.dia?' · '+x.dia:'')), pdfS(RSX[x.resp]||'Sin contestar')]), NAR); }
     if(pos.length){ S.seccion(pdfS('Lo que sobra (diferencia positiva)'), pdfS(pos.length+' renglon(es) con mas de lo que dice la app'), [3,105,161]);
@@ -20710,7 +20710,12 @@ function pzSxPend(D){
   if(D.antes) (D.antes.items||[]).forEach(e=>{ const ref = 'a|'+D.antes.hasta+'|'+e.k; out.push(Object.assign({}, e, {ref, dia:D.antes.hasta, origen:'antes', dec:decDe(ref, D.antes.hasta), decEn:decEn[ref]||null})); });
   return out;
 }
-const PZSX_RESP = {corte:'✂️ Se cortaron y no se anotaron', retazo:'♻️ De un retazo', nose:'❓ No sé', retSinAnotar:'♻️ De un retazo que no se anotó', otra:'🔁 De otra pieza'};
+const PZSX_RESP = {corte:'✂️ Se cortaron y no se anotaron', retazo:'♻️ De un retazo', nose:'❓ No sé', otroDia:'📦 Ya estaban cortadas (de otro día)', retSinAnotar:'♻️ De un retazo que no se anotó', otra:'🔁 De otra pieza'};
+// v380 (Dirección, 18-dic: «no es buena opción que respondan no sé»): ya no hay «❓ No sé». Antes de contestar se revisa que cada
+// instalación esté bien capturada (✅ Está bien / ✏️ Está mal → cambio de modelo); de 54 «no sé», 12 eran capturas mal hechas
+// (Saltillo). Lo que de verdad ya estaba cortado de otro día es «📦» (`otroDia`): queda igual que «no sé» (sin explicar, Dirección
+// decide, la merma de ese color no se aprueba sola) pero dice lo que pasó. Las respuestas viejas «nose» se leen igual.
+const pzSxSinExp = r => r==='nose' || r==='otroDia';
 
 // ---- Al guardar la hoja de corte ----
 // Devuelve true si se puede guardar (y deja en doc las respuestas); false si abrió el panel para preguntar.
@@ -20735,7 +20740,7 @@ function pzSxPreparar(mod, f, doc){
     else if(r==='otra'){ const o = S.otra[p.k]; // v345: salió de otra pieza (se corta esa pieza; lo que sobra queda de retazo)
       doc.recortes = (doc.recortes||[]).concat([{itemId:p.itemId, k:o.pk, q:o.q, resto:'retazo', salio:(!p.medida && p.pk) ? [{k:p.pk, q:p.q}] : [], sx:true}]); }
     else if(r==='retazo' && !p.medida){ doc.retazo = Object.assign({}, doc.retazo||{}); doc.retazo[p.itemId] = (doc.retazo[p.itemId]||[]).concat([{k:p.pk, q:p.q, sx:true}]); }
-    else queda.push(Object.assign({k:p.k, itemId:p.itemId, pk:p.pk||null, dim:p.dim, n:p.n, q:p.q, calles:p.calles||[], logIds:p.logIds||[], resp:p.medida && r==='retazo' ? 'retSinAnotar' : 'nose', por:quien, en:ahora}, p.medida ? {medA:p.medA} : {})); });
+    else queda.push(Object.assign({k:p.k, itemId:p.itemId, pk:p.pk||null, dim:p.dim, n:p.n, q:p.q, calles:p.calles||[], logIds:p.logIds||[], resp:p.medida && r==='retazo' ? 'retSinAnotar' : (r==='otroDia' ? 'otroDia' : 'nose'), por:quien, en:ahora}, p.medida ? {medA:p.medA} : {})); });
   doc.sinExplicar = queda; doc.sxV = true; if(S && S.nota) doc.sxNota = S.nota;
   const nN = queda.filter(e=>!prev.some(x=>x.en===e.en && x.k===e.k)).reduce((t,e)=>t+(Number(e.q)||0),0);
   hcSxAviso = nN ? {f, n:nN} : null; hcSx = null;
@@ -20758,7 +20763,19 @@ function pzSxRet(i){ const S = hcSx, x = S.filas[i];
   if(!x.pk) return {ok:false, t:'Esta pieza no se puede anotar de retazo'};
   let u = 0; S.filas.forEach((y,j)=>{ if(j!==i && y.itemId===x.itemId && S.resp[y.k]==='retazo') u += y.q*pzpArea(y.dim); });
   return x.q*pzpArea(x.dim) + u <= x.retA + 1 ? {ok:true} : {ok:false, t:'Tu retazo anotado de '+pzpColor(x.itemId)+' no alcanza ('+pzpH(x.retA)+' hoja)'}; }
+// v380: cada instalación de la pregunta se revisa primero (✅ Está bien / ✏️ Está mal → se corrige con cambio de modelo).
+function pzSxLogsDe(S){ const ids = []; (S.filas||[]).forEach(x=>(x.logIds||[]).forEach(id=>{ if(id && !ids.includes(id)) ids.push(id); }));
+  return ids.map(id=>((pzpD && pzpD.logs)||[]).find(l=>l.id===id) || {id, descripcion:'(instalación)', calle:''}); }
+function pzSxCapOk(x){ const ok = (hcSx && hcSx.capOk) || {}; return (x.logIds||[]).filter(Boolean).every(id=>ok[id]); }
+function pzSxCapBien(id){ if(!hcSx) return; hcSx.capOk = Object.assign({}, hcSx.capOk||{}, {[id]:true}); pzSxPintar(); }
+async function pzSxCapMal(id){ const l = ((pzpD && pzpD.logs)||[]).find(x=>x.id===id);
+  if(!l) return toast('No encontré esa instalación.');
+  if(!puedeCambiarModelo(l)) return alert('Esta instalación ya no se puede cambiar desde aquí (ya la verificó Dirección o tiene más de '+DIAS_CAMBIO_MODELO+' días).\n\nAvísale a Dirección y contesta de dónde salieron las piezas.');
+  hcBorrGuardar(); hcSx = null; pzSxPintar();
+  setView('inst'); await cargarInstLog(); iniciarCambioModelo(id);
+  toast('✏️ Corrige la instalación. Después vuelve a guardar tu hoja de corte: lo que llevabas no se pierde.'); }
 function pzSxResp(i, r){ const S = hcSx; if(!S) return; const x = S.filas[i]; if(!x) return;
+  if(!pzSxCapOk(x)) return toast('☝️ Primero revisa que la instalación esté bien capturada (arriba).');
   if(r==='corte'){ const c = pzSxLibre(i); if(!c.ok) return toast('⛔ '+c.t); }
   if(r==='retazo' && !x.medida){ const c = pzSxRet(i); if(!c.ok) return toast('⛔ '+c.t); }
   if(r==='otra'){ if(!x.medida && !x.pk) return toast('⛔ Esta pieza no se puede anotar así'); S.otra = S.otra||{}; if(!S.otra[x.k]) S.otra[x.k] = {pk:'', q:1}; }
@@ -20769,17 +20786,28 @@ function pzSxOtraOps(x){ const tp = String(x.itemId).startsWith('mdf_') ? 'mdf' 
 function pzSxOtraOk(x){ const o = (hcSx.otra||{})[x.k]; if(!o || !o.pk) return false; const P = PIEZAS_AUDIT.find(z=>z.key===o.pk); const need = x.medida ? x.medA : x.q*pzpArea(x.dim); return !!P && o.q*pzpArea(P.dim) >= need - 1; }
 function pzSxOtraSet(i, pk, d){ const S = hcSx, x = S.filas[i]; S.otra = S.otra||{}; const o = S.otra[x.k] = S.otra[x.k]||{pk:'', q:1};
   if(pk){ o.pk = pk; const op = pzSxOtraOps(x).find(z=>z.P.key===pk); o.q = op ? op.n : 1; } else if(pk==='' && !d) o.pk = ''; if(d) o.q = Math.max(1, (Number(o.q)||1) + d); pzSxPintar(); }
-function pzSxBtnN(ops, sel){ return ops.map(o=>{ const on = sel===o.r;
+function pzSxBtnN(ops, sel, bloq){ return ops.map(o=>{ const on = sel===o.r; if(bloq) o = Object.assign({}, o, {dis:true});
   return `<button type="button" onclick="${o.js}" style="all:unset;box-sizing:border-box;cursor:pointer;text-align:center;border-radius:12px;padding:8px 4px;font-weight:900;font-size:13px;line-height:1.25;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid ${on?o.c:(o.dis?'#e2e8f0':'#cbd5e1')};background:${on?o.c:'#fff'};color:${on?'#fff':(o.dis?'#94a3b8':'#1f2937')}">${o.t}</button>`; }).join(''); }
-function pzSxBtn3(js3, sel, dis, antes){ return ['corte','retazo','nose'].map((r,j)=>{ const on = sel===r, d = dis[j], c = ['#2563eb','#16a34a','#64748b'][j];
-  const t = [antes?'<span>✂️ Se cortaron</span><span style="font-size:11.5px;font-weight:700">y no se anotaron</span>':'<span>✂️ Se cortaron</span><span style="font-size:11.5px;font-weight:700">(anotarlas)</span>','<span>♻️ De un</span><span>retazo</span>','<span>❓ No sé</span>'][j];
+function pzSxBtn3(js3, sel, dis, antes, v380){ return ['corte','retazo',v380?'otroDia':'nose'].map((r,j)=>{ const on = sel===r, d = dis[j], c = ['#2563eb','#16a34a','#64748b'][j];
+  const t = [antes?'<span>✂️ Se cortaron</span><span style="font-size:11.5px;font-weight:700">y no se anotaron</span>':'<span>✂️ Se cortaron hoy</span><span style="font-size:11.5px;font-weight:700">(anotarlas)</span>','<span>♻️ De un</span><span>retazo</span>',v380?'<span>📦 Ya estaban</span><span style="font-size:11.5px;font-weight:700">cortadas (otro día)</span>':'<span>❓ No sé</span>'][j];
   return `<button type="button" onclick="${js3[j]}" style="all:unset;box-sizing:border-box;cursor:pointer;text-align:center;border-radius:12px;padding:8px 4px;font-weight:900;font-size:13px;line-height:1.25;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid ${on?c:'var(--line)'};background:${on?c:'var(--card)'};color:${on?'#fff':'var(--ink)'};${d&&!on?'opacity:.42;':''}">${t}</button>`; }).join(''); }
 function pzSxPintar(){
   const S = hcSx; let ov = document.getElementById('pzsx-ov');
   if(!S){ if(ov) ov.remove(); return; }
   if(!ov){ ov = document.createElement('div'); ov.id = 'pzsx-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto'; document.body.appendChild(ov); }
   const top = ov.scrollTop;
-  const filas = S.filas.map((x,i)=>{ const lb = pzSxLibre(i), rt = pzSxRet(i), r = S.resp[x.k];
+  const logs = pzSxLogsDe(S), capOk = S.capOk||{};
+  const revisa = logs.length ? `<div style="margin-top:10px;padding:10px 12px;border-radius:14px;border:2px solid #2563eb;background:#eff6ff">
+      <div style="font-weight:900;font-size:15px">1️⃣ ¿Están bien capturadas?</div>
+      <div style="font-size:13px;margin-top:2px">Revisa modelo y colores. Si una está mal, corrígela: estas piezas pueden ser de la captura mal hecha.</div>
+      ${logs.map(l=>{ const ok = capOk[l.id]; return `<div style="border-top:1px solid #bfdbfe;margin-top:8px;padding-top:7px">
+        <div style="font-size:14px"><b>${l.calle?escCalle(l.calle):''}</b>${l.fechaDia?' · '+pzpFmtDia(l.fechaDia):''}</div>
+        <div style="font-size:13px;color:#334155">${herrEsc(String(l.descripcion||''))}</div>
+        ${ok ? `<div style="margin-top:5px;font-weight:800;color:#15803d">✅ Está bien</div>` : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+          <button class="btn small" style="margin:0;min-height:44px;background:#16a34a" onclick="pzSxCapBien('${l.id}')">✅ Está bien</button>
+          <button class="btn small" style="margin:0;min-height:44px;background:#dc2626" onclick="pzSxCapMal('${l.id}')">✏️ Está mal, corregir</button></div>`}</div>`; }).join('')}</div>
+    <div style="font-weight:900;font-size:15px;margin-top:12px">2️⃣ ¿De dónde salieron?</div>` : '';
+  const filas = S.filas.map((x,i)=>{ const lb = pzSxLibre(i), rt = pzSxRet(i), r = S.resp[x.k], bloq = !pzSxCapOk(x);
     const motivo = [!lb.ok?'✂️ '+lb.t:'', !rt.ok?'♻️ '+rt.t:''].filter(Boolean);
     return `<div style="border-top:1px solid var(--line);padding:10px 0 6px">
       <div style="font-weight:900;font-size:15px">${pzpColor(x.itemId)} · ${herrEsc(pzSxNomP(x))}</div>
@@ -20787,28 +20815,29 @@ function pzSxPintar(){
       ${x.medida ? `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px">${pzSxBtnN([
           {r:'otra', c:'#7c3aed', js:`pzSxResp(${i},'otra')`, t:'<span>🔁 De otra</span><span>pieza</span>'},
           {r:'retazo', c:'#16a34a', js:`pzSxResp(${i},'retazo')`, t:'<span>♻️ De un retazo</span><span style="font-size:11.5px;font-weight:700">que no se anotó</span>'},
-          {r:'nose', c:'#64748b', js:`pzSxResp(${i},'nose')`, t:'<span>❓ No sé</span>'}], r)}</div>`
-        : `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px">${pzSxBtn3([`pzSxResp(${i},'corte')`,`pzSxResp(${i},'retazo')`,`pzSxResp(${i},'nose')`], r, [!lb.ok, !rt.ok, false])}</div>
-          ${x.pk?`<div style="display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px">${pzSxBtnN([{r:'otra', c:'#7c3aed', js:`pzSxResp(${i},'otra')`, t:'<span>🔁 Se cortaron de otra pieza</span>'}], r)}</div>`:''}`}
+          {r:'otroDia', c:'#64748b', js:`pzSxResp(${i},'otroDia')`, t:'<span>📦 Ya estaba</span><span style="font-size:11.5px;font-weight:700">cortado (otro día)</span>'}], r, bloq)}</div>`
+        : `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:7px">${pzSxBtn3([`pzSxResp(${i},'corte')`,`pzSxResp(${i},'retazo')`,`pzSxResp(${i},'otroDia')`], r, [bloq||!lb.ok, bloq||!rt.ok, bloq], false, true)}</div>
+          ${x.pk?`<div style="display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px">${pzSxBtnN([{r:'otra', c:'#7c3aed', js:`pzSxResp(${i},'otra')`, t:'<span>🔁 Se cortaron de otra pieza</span>'}], r, bloq)}</div>`:''}`}
       ${r==='otra' ? (()=>{ const o = (hcSx.otra||{})[x.k]||{}, P = PIEZAS_AUDIT.find(z=>z.key===o.pk), ok = pzSxOtraOk(x);
         return `<div style="margin-top:7px;padding:8px 10px;border-radius:12px;border:2px solid #c4b5fd;background:#f5f3ff">
           <div style="font-weight:800;font-size:13.5px">¿Qué pieza cortaron para sacarla?</div>
           <select style="margin-top:5px" onchange="pzSxOtraSet(${i},this.value)"><option value="">Escoge la pieza…</option>${pzSxOtraOps(x).map(z=>`<option value="${z.P.key}" ${z.P.key===o.pk?'selected':''}>${herrEsc(z.P.label)} · ${herrEsc(z.P.dim)}</option>`).join('')}</select>
           ${P?`<div style="display:flex;align-items:center;gap:10px;margin-top:6px"><button class="btn small" style="margin:0;min-width:44px" onclick="pzSxOtraSet(${i},'',-1)">−</button><b style="font-size:17px">${o.q}</b><button class="btn small" style="margin:0;min-width:44px" onclick="pzSxOtraSet(${i},'',1)">+</button><span style="font-size:13px">${herrEsc(P.label)} ${ok?'· lo que sobre queda de retazo':'<b style="color:#b91c1c">· no alcanza</b>'}</span></div>`:''}</div>`; })() : ''}
-      ${motivo.length && !r && !x.medida?`<div class="hint" style="margin:4px 0 0;font-size:12px">${motivo.map(herrEsc).join(' · ')}</div>`:''}</div>`; }).join('');
-  const nose = S.filas.filter(x=>S.resp[x.k]==='nose').reduce((t,x)=>t+(x.medida?1:x.q),0), faltan = S.filas.filter(x=>!S.resp[x.k]).length;
+      ${bloq?`<div class="hint" style="margin:4px 0 0;font-size:12px;color:#1d4ed8;font-weight:700">☝️ Primero revisa la instalación de arriba.</div>`:''}
+      ${motivo.length && !r && !x.medida && !bloq?`<div class="hint" style="margin:4px 0 0;font-size:12px">${motivo.map(herrEsc).join(' · ')}</div>`:''}</div>`; }).join('');
+  const nose = S.filas.filter(x=>pzSxSinExp(S.resp[x.k])).reduce((t,x)=>t+(x.medida?1:x.q),0), faltan = S.filas.filter(x=>!S.resp[x.k]).length;
   ov.innerHTML = `<div style="width:100%;max-width:520px;background:var(--card);color:var(--ink);border:3px solid #dc2626;border-radius:18px;padding:14px;margin-top:8px">
     <div style="font-size:19px;font-weight:900">🧩 Antes de guardar</div>
-    <div style="font-size:14.5px;margin-top:3px">Estas piezas <b>se instalaron</b> y <b>no están en tu hoja de corte</b> ni en tu inventario de piezas. ¿De dónde salieron?</div>
-    ${filas}
+    <div style="font-size:14.5px;margin-top:3px">Estas piezas <b>se instalaron</b> y <b>no están en tu hoja de corte</b> ni en tu inventario de piezas.</div>
+    ${revisa}${filas}
     <input placeholder="¿Quieres explicar algo? (opcional)" value="${herrEsc(S.nota||'')}" oninput="hcSx.nota=this.value" style="margin-top:8px">
-    ${nose?`<div style="margin-top:10px;padding:10px 12px;border-radius:12px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d"><b>⚠️ Quedan ${nose} pieza${nose===1?'':'s'} SIN EXPLICAR a tu nombre.</b><br>Si no se aclaran, saldrán como FALTANTE en tu auditoría. Puedes guardar y hacer tu cierre; Dirección las va a revisar.</div>`:''}
+    ${nose?`<div style="margin-top:10px;padding:10px 12px;border-radius:12px;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d"><b>⚠️ ${nose} pieza${nose===1?'':'s'} «ya estaban cortadas» a tu nombre.</b><br>Dirección las va a revisar con el cortador. Si no se aclaran, pueden salir como FALTANTE en tu auditoría. Puedes guardar y hacer tu cierre.</div>`:''}
     <button class="btn" style="width:100%;min-height:54px;margin-top:10px;font-size:16px;background:${faltan?'#94a3b8':'#0e7490'}" onclick="pzSxConfirmar()">${faltan?`Contesta ${faltan===1?'la pieza que falta':'las '+faltan+' piezas que faltan'}`:'💾 Guardar hoja de corte'}</button>
     <button class="btn small" style="width:100%;margin-top:8px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="hcSx=null;pzSxPintar()">‹ Volver a la hoja (no se guarda todavía)</button></div>`;
   ov.scrollTop = top;
 }
 function pzSxConfirmar(){ const S = hcSx; if(!S) return; const f = S.filas.find(x=>!S.resp[x.k]);
-  if(f) return toast('Falta contestar: '+pzpColor(f.itemId)+' · '+pzSxNomP(f)+' (si no sabes, toca «❓ No sé»)');
+  if(f) return toast(!pzSxCapOk(f) ? '☝️ Primero revisa que la instalación esté bien capturada' : 'Falta contestar: '+pzpColor(f.itemId)+' · '+pzSxNomP(f));
   const fo = S.filas.find(x=>S.resp[x.k]==='otra' && !pzSxOtraOk(x)); // v345
   if(fo) return toast('🔁 '+pzpColor(fo.itemId)+': escoge la pieza que cortaron y cuántas (deben alcanzar)');
   S.listo = true; const ov = document.getElementById('pzsx-ov'); if(ov) ov.remove(); hcGuardar(); }
@@ -20828,7 +20857,7 @@ async function pzSxCoordCargar(forzar){
   if(!forzar && _pzSxC && _pzSxC.mod===mod && Date.now()-_pzSxC.t < 60000) return;
   const antes = (_pzSxC && _pzSxC.mod===mod) ? _pzSxC : null; _pzSxC = Object.assign({}, antes||{}, {mod, t:Date.now()});
   try{ const D = await pzpLeer(mod), A = pzSxAntes(D), P = pzSxPend(D);
-    const X = {mod, t:Date.now(), listo:true, antes:A.hecho ? [] : A.items, hasta:A.hasta, nose:P.filter(e=>e.resp==='nose' && !e.dec)};
+    const X = {mod, t:Date.now(), listo:true, antes:A.hecho ? [] : A.items, hasta:A.hasta, nose:P.filter(e=>pzSxSinExp(e.resp) && !e.dec)};
     const cambio = !antes || !antes.listo || JSON.stringify([antes.antes, antes.nose])!==JSON.stringify([X.antes, X.nose]);
     _pzSxC = X; if(cambio){ if(current==='home') renderHome(); else if(current==='cierre') renderCierre(); }
   }catch(e){ console.warn('piezas sin explicar', e); }
@@ -20906,7 +20935,7 @@ async function pzSxDirAbrir(mod){
         <button class="btn small" style="margin:0;min-height:44px;background:#b91c1c" onclick="pzSxDecidir('${i}','cobrar')">💰 Cobrar</button>
         <button class="btn small" style="margin:0;min-height:44px;background:#16a34a" onclick="pzSxDecidir('${i}','noCobrar')">No cobrar</button>
         ${(e.logIds||[]).length?`<button class="btn small" style="margin:0;min-height:44px;background:#2563eb" onclick="instFicha('${e.logIds[0]}')">📄 Instalación</button>`:''}</div></div>`;
-  const expl = P.map((e,i)=>[e,i]).filter(([e])=>e.origen==='antes' && e.resp!=='nose').map(([e,i])=>i);
+  const expl = P.map((e,i)=>[e,i]).filter(([e])=>e.origen==='antes' && !pzSxSinExp(e.resp)).map(([e,i])=>i);
   ov.innerHTML = caja(`<div style="font-size:14px;margin-top:3px">Se instalaron y no estaban en la hoja de corte. <b>Cobrar</b> = deuda del coordinador, <b>sin volver a descontar material</b> (la instalación ya lo descontó). <b>No cobrar</b> = se cierra sin deuda. Ninguna mueve el inventario.</div>
     ${expl.length>1?`<button class="btn" style="width:100%;min-height:46px;margin-top:10px;background:#16a34a" onclick="pzSxDecidir('${expl.join(',')}','noCobrar')">✔️ No cobrar las ${expl.length} que explicó (de antes)</button>`:''}
     ${P.length ? P.map(fila).join('') : '<div class="hint" style="margin-top:10px">✅ No hay nada por decidir.</div>'}
@@ -23070,6 +23099,7 @@ function recSx(D, mod, e){
     if(hojas < 0.1) return {t:'ok', tit:'No cobrar', txt:`Es muy poco (${fmtNum(hojas)} hoja).`};
     const quien = modCoordNombre(mod);
     if(e.resp==='retSinAnotar' || e.resp==='retazo') return {t:'ojo', tit:'Pregunta primero', txt:`${fmtNum(hojas)} hoja(s). Pregúntale a ${quien} de qué retazo salió. Si lo explica: No cobrar. Ante la duda no se cobra.`};
+    if(e.resp==='otroDia') return {t:'ojo', tit:'Pregunta primero', txt:`${fmtNum(hojas)} hoja(s). ${quien} dice que ya estaban cortadas de otro día. Si salieron de hojas que no se anotaron, la merma del corte de ese color ya las cobró como desperdicio: no se cobra. Revisa la instalación (📄) por si está mal capturada. Ante la duda no se cobra.`};
     if(e.resp==='nose') return {t:'ojo', tit:'Pregunta primero', txt:`${fmtNum(hojas)} hoja(s) y ${quien} no sabe de dónde salió. Pregúntale al cortador. Si nadie sabe y es mucho, tú decides si se cobra; ante la duda no se cobra.`};
     return {t:'info', tit:'Decide tú', txt:`${fmtNum(hojas)} hoja(s). Revisa la instalación (📄) y pregúntale a ${quien}.`};
   }catch(err){ return null; }
