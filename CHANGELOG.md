@@ -4,6 +4,12 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v381 — 18-dic-2026
+
+- **Enviar herramienta del almacén ya no enseña la prestada ni la que está en garantía.** Dirección, 18-dic: «por qué me salen tantos atornilladores
+  Milwaukee». La pantalla de enviar decía «Disponible en almacén (32)» e incluía los 4 Milwaukee prestados a Don Max (14-nov); se podían mandar a un
+  módulo sin tenerlos. Ahora usa la misma lista que «🟢 Buenas» del almacén (`herrAlmDisponibles`: sin `prestamo` ni `garantia`) y dice 28.
+
 ## v380 — 18-dic-2026
 
 - **Piezas sin explicar: ya no hay «❓ No sé».** Dirección, 18-dic: «no es buena opción que respondan no sé». De 54 «no sé» (Saltillo 32,

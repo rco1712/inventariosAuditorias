@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v380';
+const APP_VERSION = 'v381';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -3244,7 +3244,7 @@ function herrNuevaEntrega(){ herrEnt = {modulo:'', coordinador:'', motivo:'', mo
 function herrEntHtml(D){
   const e = herrEnt; if(!e) return ''; e.sel = e.sel||{};
   const R = 'herrEntRefresh()';
-  const buenas = D.tools.filter(t=>t.modulo===ALM && t.estado!=='descompuesta');
+  const buenas = herrAlmDisponibles(D.tools);
   Object.keys(e.sel).forEach(id=>{ if(!buenas.some(t=>t.id===id)) delete e.sel[id]; });
   const ids = Object.keys(e.sel), total = ids.reduce((s,id)=>s+(Number(e.sel[id])||0),0);
   const sub = t => `${herrEsc(t.color||'')} · ${t.tipo==='accesorio'?herrEsc(herrAccesTxt(t)):(HERR_TIPOS[t.tipo]||HERR_TIPOS.manual).t+(t.tipo==='inalambrica'?' · '+(Number(t.pilas)||Number(t.cargadores)?`🔋 ${Number(t.pilas)||0} pila(s) · ${Number(t.cargadores)||0} cargador(es)`:'sin pilas ni cargador'):'')}${t.serie?' · '+herrEsc(t.serie):''}`;
@@ -3296,7 +3296,10 @@ function herrEntHtml(D){
 function herrEntRefresh(){ const el = document.getElementById('herr-ent'); if(!el || !herrCache) return renderAlmacen(); el.outerHTML = herrEntHtml(herrCache); }
 function herrEntToggle(id){ const t = herrCache && herrCache.tools.find(x=>x.id===id); if(!t) return; if(herrEnt.sel[id]) delete herrEnt.sel[id]; else herrEnt.sel[id] = t.cantidad||1; herrEntRefresh(); }
 function herrEntCant(id, d){ const t = herrCache && herrCache.tools.find(x=>x.id===id); if(!t) return; herrEnt.sel[id] = Math.max(1, Math.min(t.cantidad||1, (Number(herrEnt.sel[id])||1)+d)); herrEntRefresh(); }
-function herrEntTodo(){ const buenas = herrCache.tools.filter(t=>t.modulo===ALM && t.estado!=='descompuesta'); if(Object.keys(herrEnt.sel).length===buenas.length) herrEnt.sel = {}; else buenas.forEach(t=>{ herrEnt.sel[t.id] = herrEnt.sel[t.id] || (t.cantidad||1); }); herrEntRefresh(); }
+// v381 (Dirección, 18-dic: «por qué me salen tantos atornilladores Milwaukee»): al enviar del almacén salían también las prestadas
+// (4 Milwaukee con Don Max) y las que están en garantía; ahora es la misma lista que «🟢 Buenas» del almacén.
+const herrAlmDisponibles = ts => (ts||[]).filter(t=>t.modulo===ALM && t.estado!=='descompuesta' && t.lugar!=='prestamo' && t.lugar!=='garantia');
+function herrEntTodo(){ const buenas = herrAlmDisponibles(herrCache.tools); if(Object.keys(herrEnt.sel).length===buenas.length) herrEnt.sel = {}; else buenas.forEach(t=>{ herrEnt.sel[t.id] = herrEnt.sel[t.id] || (t.cantidad||1); }); herrEntRefresh(); }
 function herrEntRevisar(){
   const e = herrEnt;
   if(!e.modulo) return alert('Elige el módulo.');

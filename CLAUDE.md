@@ -273,6 +273,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   (`color`: zóclos y puerta), como el Extra («la zapatera es igual que la cajonera»).
 - **Artículo nuevo** (v367, `PRIMER_CONTEO`, `primerConteoCierre`): empieza en 0; el primer conteo en el cierre es con lo que empieza (ajuste `primerConteo`). Para otro artículo nuevo, agrégalo al catálogo y a `PRIMER_CONTEO`.
 - **Herramienta:** el stock del módulo es un fondo (v328). Funciones: `herrEsStock`, `stockFuera` y el movimiento `stockQueda`.
+  Lo que se puede enviar del almacén = `herrAlmDisponibles` (buena, sin prestada ni en garantía; v381), igual que «🟢 Buenas».
 - **Traspasos y deudas entre módulos:**
   - Lo que se manda queda «en camino» y se suma hasta que el que recibe confirma.
   - Las deudas se pagan con envío y confirmación.
