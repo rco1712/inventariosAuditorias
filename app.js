@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v383';
+const APP_VERSION = 'v384';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -12865,7 +12865,7 @@ function calcularPuerta(tipo, alto, ancho, paredFalsaExtra, altoMax){
 // v376 (revisión del 17-dic): en Saltillo, del 12 al 14-dic se guardaron 3 puertas de 2 y 2.7 cm de ancho. Descontaron de 0.33 a 0.87 hoja
 // en vez de 2.6 a 3, y lo demás salió como merma o se quedó en el cortado. La medida tiene que ser la de una puerta real: las 586 capturadas
 // miden de 103 a 380 cm de ancho y de 130 a 300 cm de alto.
-const PUERTA_MED = {anMin:50, anMax:450, alMin:100, alMax:320};
+const PUERTA_MED = {anMin:50, anMax:450, alMin:100, alMax:400}; // v384: alto hasta 4 m (Saltillo, 21-dic: puerta de 2.00 × 3.65 m)
 function puertaMedidaMala(anchos, altos){ const mal = [], todas = (anchos||[]).concat(altos||[]);
   (anchos||[]).forEach(v=>{ if(v>0 && (v < PUERTA_MED.anMin || v > PUERTA_MED.anMax)) mal.push(fmtNum(v)+' cm de ancho'); });
   (altos||[]).forEach(v=>{ if(v>0 && (v < PUERTA_MED.alMin || v > PUERTA_MED.alMax)) mal.push(fmtNum(v)+' cm de alto'); });
