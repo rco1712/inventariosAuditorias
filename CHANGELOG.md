@@ -4,6 +4,10 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v385 — 21-dic-2026
+
+- **Puertas: el alto otra vez hasta 3.20 m.** Dirección, 21-dic: con la puerta de 2.00 × 3.65 m se vio que el fijo de 202 × 138 no sale; «estaba bien el candado que tenía antes». Se deshace la v384 (`PUERTA_MED.alMax` 320).
+
 ## v384 — 21-dic-2026
 
 - **Puertas de hasta 4 m de alto.** Saltillo, 21-dic: una puerta de 2.00 × 3.65 m no se dejaba capturar (el tope de v376 era 320 cm). Ahora el alto va de 100 a 400 cm (`PUERTA_MED`). La medida en metros (2.7 en vez de 270) se sigue frenando.

@@ -159,7 +159,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     si Dirección la rechaza, ese material cuenta como que sí está. Desde v359, si dice que tiene menos, escribe **por qué** (`porque`, obligatorio para el coordinador) y le llega a Dirección en esa merma.
   - `verifGuardar` ya no sobrescribe quién verificó (`verif.por/fecha`) cuando el coordinador decide (v341).
   - **Modo automático** (v294, temporal): el coordinador confirmaba sus instalaciones. Desde v341 no se puede prender en módulos con sistema nuevo (`modoAutoMod`).
-  - **Medida de la puerta (v376):** no se guarda una puerta de menos de 50 o más de 450 cm de ancho, ni de menos de 100 o más de 400 de alto (320 hasta v384) (`PUERTA_MED`,
+  - **Medida de la puerta (v376):** no se guarda una puerta de menos de 50 o más de 450 cm de ancho, ni de menos de 100 o más de 320 de alto (v384 lo subió a 400 y v385 lo regresó: arriba de 320 el fijo no sale de una hoja) (`PUERTA_MED`,
     `puertaMedidaMala`; instalación, cambio, regreso, garantía y sobrante). Sale «⛔ Revisa la medida» y, si parece en metros, «2.7 m son 270 cm».
     Origen: Saltillo, 12 y 14-dic, puertas de 2 y 2.7 cm (descontaron 0.33 hoja en vez de ~2.9).
   - **Cambio de modelo** (`guardarCambioModelo`):
