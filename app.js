@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v382';
+const APP_VERSION = 'v383';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -9720,7 +9720,9 @@ async function actaPDF(id){
     // v322 (pedido por el usuario): después de las diferencias, hojas completas (un color), herrajes (otro color)
     // y al final todo el conteo de piezas (armados + piezas por color + separado).
     const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; });
-    const tablaG = (g, col) => S.tabla([{t:pdfS(g.t),w:96},{t:'Debe haber',w:24},{t:'Hay',w:24},{t:'Dif.',w:38}], g.rows.map(r=>{ const x = df[r.k]; return [pdfS(r.n+(!CA[r.k] && r.aq?' (incluye '+fmtNum(r.aq)+' en armados)':'')), r.sep?'':String(fmtNum(r.d)), x?(x.sep?{t:'NO', col:ROJ, b:true}:{t:String(fmtNum(x.fis)), b:true}):{t:'OK', col:VER}, x?{t:pdfS(x.sep?(x.nota||'revisar'):((x.dif>0?'+':'')+fmtNum(x.dif))), col:x.dif>0?[3,105,161]:ROJ, b:true}:'']; }), col);
+    const ES = d.est || {}; // v383: lo cortado para puertas sale con «Sí está» / «No está»
+    const tablaG = (g, col) => S.tabla([{t:pdfS(g.t),w:96},{t:'Debe haber',w:24},{t:'Hay',w:24},{t:'Dif.',w:38}], g.rows.map(r=>{ const x = df[r.k];
+      if(r.apart) return [pdfS('Cortado para puertas: '+((r.dirs||[]).map(z=>z.dir).filter(Boolean).join(', ')||'sin calle')), String(fmtNum(r.d)), ES[r.k]==='no'?{t:'No esta', col:ROJ, b:true}:{t:'Si esta', col:VER}, ES[r.k]==='no'?{t:'se quito', col:ROJ}:'']; return [pdfS(r.n+(!CA[r.k] && r.aq?' (incluye '+fmtNum(r.aq)+' en armados)':'')), r.sep?'':String(fmtNum(r.d)), x?(x.sep?{t:'NO', col:ROJ, b:true}:{t:String(fmtNum(x.fis)), b:true}):{t:'OK', col:VER}, x?{t:pdfS(x.sep?(x.nota||'revisar'):((x.dif>0?'+':'')+fmtNum(x.dif))), col:x.dif>0?[3,105,161]:ROJ, b:true}:'']; }), col);
     const GS = d.grupos||[], esH = g => /^Hojas completas/.test(g.t), esHe = g => /^(Correderas|Herrajes)/.test(g.t);
     const VERD = [21,128,61], AMB = [180,83,9];
     if(GS.some(esH)){ S.seccion(pdfS('Hojas completas'), pdfS('Melamina y MDF en hojas completas'), VERD); GS.filter(esH).forEach(g=>tablaG(g, VERD)); }
@@ -10256,7 +10258,7 @@ async function hdResolver(hid, k, acc, silencio){
   if(!silencio && await audTardeAntes(hid)) return; // v360
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const d = (h.difs||[]).find(x=>x.k===k); if(!d) return;
   const it = CATALOGO.find(i=>i.id===d.itemId)||{}, quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
-  const TXT = {ok:d.sep?'Aceptar: no se mueve nada':(d.cuadre?(d.dif>0?'Aceptar: el cortado sube a lo contado (sin deuda)':'Aceptar: el cortado baja a lo contado (sin deuda)'):(d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja como merma (sin deuda)')), deuda:'Deuda: se da de baja y queda como deuda del coordinador', recontar:'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'};
+  const TXT = {ok:d.sep?'Aceptar: no se mueve nada':(d.cuadre?(d.dif>0?'Aceptar: el cortado sube a lo contado (sin deuda)':'Aceptar: el cortado baja a lo contado (sin deuda)'):(d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja como merma (sin deuda)')), deuda:'Deuda: se da de baja y queda como deuda del coordinador', recontar:d.cuadre?'Recontar: no se mueve nada; te sale en «Por decidir» para terminarlo':'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'}; // v383
   if(!silencio && !confirm(`${d.n}\n${d.sep?'':'Diferencia: '+(d.dif>0?'+':'')+fmtNum(d.dif)+'\n'}\n${TXT[acc]}\n\n¿Seguir?`)) return;
   if(d.teo!=null && d.d==null){ d.d = d.teo; d.tengo = d.fis; d.motivo = d.motivo || 'Auditoría'; }
   try{
@@ -10567,9 +10569,9 @@ const AYUDA_DIR = [
   ['❌','No se instaló o se instaló otra cosa', ['No se hizo: en 🔍 Verificar toca «❌ No se instaló». El coordinador decide a dónde va el material y firma el Acta de regreso.','Otro modelo o faltó algo: toca «❓ No coincide». El coordinador captura lo que de verdad se instaló y te vuelve a salir.','La merma del acta te llega a ✅ Por decidir.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
   ['✅','Aprobar o rechazar lo pendiente', ['🏠 Hoy → 🧭 Tu día → 2 ✅ Por decidir.','Ahí está, en una sola lista, todo lo que solo tú decides.','Toca el botón de cada renglón.'], "_dirPasoAbierto[2]=true;setView('home');window.scrollTo(0,0)"],
   ['🧩','Piezas sin explicar', ['En ✅ Por decidir toca «🧩 Piezas sin explicar».','Lee lo que contestó el coordinador de cada pieza.','💰 Cobrar = deuda del coordinador (no vuelve a descontar material) · No cobrar = queda anotado.'], 'pzSxDirAbrir()'],
-  ['✏️','Corregir un número mal capturado', ['Si la app ya lo encontró, sale en 2 ✅ Por decidir con su botón «Corregir» (un cierre que descontó de más, «no se cortó» o una auditoría con datos que llegaron tarde).','Si no: 🏠 Hoy → 4 ✏️ Hacer un movimiento → módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
+  ['✏️','Corregir un número mal capturado', ['Si la app ya lo encontró, sale en 2 ✅ Por decidir con su botón «Corregir» o «Decidir» (un cierre que descontó de más, «no se cortó», una auditoría con datos que llegaron tarde o una puerta cortada que la auditoría quitó sin medir).','Si no: 🏠 Hoy → 4 ✏️ Hacer un movimiento → módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
   ['✂️','Corregir la hoja de corte', ['4 ✏️ Hacer un movimiento → módulo → «✂️ Hoja de corte».','Cambia la fecha al día que quieres corregir.','Una pieza anotada con otro nombre: «🔁 Corregir pieza mal anotada», abajo en esa pantalla.'], 'dirMovAbrir()'],
-  ['📋','Hacer la auditoría y sacar su PDF', ['Pestaña 📋 Auditoría → escoge el módulo → «▶ Empezar». El 📌 Paso 0 no es para la auditoría: va solo con el conteo inicial («🧮 Arrancar desde cero»).','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','En cada color mide los ♻️ retazos (ancho × alto × cuántos), también lo apartado para puertas. Al aplicar, el renglón «Cortado: cuadre» deja el cortado igual a lo contado (no es deuda).','Luego, en 📋 Auditoría → «💰 Diferencias por decidir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'audDirAbrir()'],
+  ['📋','Hacer la auditoría y sacar su PDF', ['Pestaña 📋 Auditoría → escoge el módulo → «▶ Empezar». El 📌 Paso 0 no es para la auditoría: va solo con el conteo inicial («🧮 Arrancar desde cero»).','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','En cada color mide los ♻️ retazos (ancho × alto × cuántos) y contesta 🚪 si está lo cortado para puertas que no se han instalado (no lo midas como retazo). Al aplicar, el renglón «Cortado: cuadre» deja el cortado igual a lo contado (no es deuda).','Al aplicarla, la auditoría es el nuevo punto de partida: lo de antes ya no te sale como pendiente. Si algo quedó sin terminar (un «Recontar» del cortado o una puerta cortada que no se midió), te sale en 2 ✅ Por decidir con su botón.','Luego, en 📋 Auditoría → «💰 Diferencias por decidir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'audDirAbrir()'],
   ['📱','Un celular no tiene la versión nueva', ['En 3 🚦 ¿Todo fluye? sale qué celular está atrasado.','Pídele al coordinador que cierre la app por completo y la vuelva a abrir.','Si le sale «Hay una versión nueva», que toque «Actualizar».'], "_dirPasoAbierto[3]=true;setView('home');window.scrollTo(0,0)"],
   ['💾','Descargar el respaldo para la revisión', ['🏠 Hoy → 🌙 Revisión de la noche → «💾 Descargar respaldo» (también en ☰ Más).','Mándalo después de los cierres (alrededor de las 10 pm).'], 'respaldoDesdeInicio()']
 ];
@@ -10702,6 +10704,10 @@ async function audVGrupos(mod){
         if(ids.includes(id) || cc0 > 0.05){
         const rt = (R.ret||{})[id]||0; rows.push({k:'r_'+id, itemId:id, n:'♻️ Retazos (con medida)', d:fmtNum(Math.max(0, rt)/PZP_A), u:'hoja según la app', ret:true, nota:true, retMed:true});
         }
+        // v383 (Apodaca, 18-dic: Terni 206 y Valencia 203): lo cortado para puertas que no se han instalado tiene su renglón. Antes solo se
+        // podía medir como retazo y, si no se medía, la app lo quitaba de lo apartado y lo descontaba del cortado.
+        { const pa = (R.pend||{})[id]||0; if(pa > 0.05*PZP_A) rows.push({k:'ap_'+id, itemId:id, n:'🚪 Cortado para puertas que no se han instalado', d:fmtNum(pa/PZP_A), u:'hojas según la app', apart:true, nota:true,
+          dirs:(((R.pendInfo||{})[id]||{}).ap||[]).map(a=>({dir:String(a.dir||'').trim(), dia:a.dia||'', h:Number(a.h)||0}))}); }
         if(rows.length) G.push({t:'Piezas · '+pzpColor(id), rows}); }); } }catch(e){}
   const corr = otros.filter(r=>/corredera/i.test(r.n)), resto = otros.filter(r=>!/corredera/i.test(r.n));
   if(corr.length) G.push({t:'Correderas', rows:corr});
@@ -10914,8 +10920,8 @@ async function audPreRevisar(mod){
   // Hoja de corte: días con corte en el cierre sin hoja, o con hojas distintas al cierre.
   try{ if(hcActivo(mod)){ await pzpCargar(mod); const R = pzpCalcular(pzpD); const ds = new Set(), malos = [];
       let d0 = ''; try{ const rs = await db.collection('resets').doc(mod).get(); if(rs && rs.exists) d0 = diaLocal(rs.data().fecha); }catch(e){}
-      (R.avisos||[]).forEach(a=>{ if(a.falta && a.dia && a.dia <= hoy && a.dia >= d0) ds.add(a.dia); }); // v317: también hoy si ya hubo cierre (la auditoría va después del cierre)
-      (pzpD.dias||[]).filter(x=>x.hojaCoord && x.fecha <= hoy && x.fecha >= d0).forEach(x=>{ const ct = (R.porDia[x.fecha]||{}).cortes||{}; Object.keys(x.corte||{}).forEach(id=>{ const hp = Number((x.corte[id]||{}).hojasPapel)||0, c = Number(ct[id])||0; if(hp>0 && Math.abs(hp-c)>0.01) malos.push(`${fCorta(x.fecha)} ${pzpColor(id)}: cierre ${fmtNum(c)}, hoja ${fmtNum(hp)}`); }); });
+      (R.avisos||[]).forEach(a=>{ if(a.falta && !a.antes && a.dia && a.dia <= hoy && a.dia >= d0) ds.add(a.dia); }); // v317: también hoy si ya hubo cierre (la auditoría va después del cierre) · v383: no lo de antes de la última auditoría aplicada
+      (pzpD.dias||[]).filter(x=>x.hojaCoord && x.fecha <= hoy && x.fecha >= d0 && !(R.absorbido && R.absorbido(x.fecha))).forEach(x=>{ const ct = (R.porDia[x.fecha]||{}).cortes||{}; Object.keys(x.corte||{}).forEach(id=>{ const hp = Number((x.corte[id]||{}).hojasPapel)||0, c = Number(ct[id])||0; if(hp>0 && Math.abs(hp-c)>0.01) malos.push(`${fCorta(x.fecha)} ${pzpColor(id)}: cierre ${fmtNum(c)}, hoja ${fmtNum(hp)}`); }); });
       if(ds.size) add('✂️', `Falta la hoja de corte de ${ds.size} día(s)`, [...ds].sort().map(fCorta).join(' · '));
       if(malos.length) add('✂️', `Hojas cortadas que no cuadran con el cierre`, malos.join(' · ')+' · corrígelo en el Historial (✏️ Corregir hojas cortadas) o en la hoja'); } }catch(e){}
   return out;
@@ -10932,12 +10938,22 @@ const audVQ = k => String(k).replace(/'/g,"\\'"), audVIdk = k => String(k).repla
 function audVRetHtml(r){ const V = audV, L = (V.retMed||{})[r.itemId]||[], e = V.est[r.k], k = audVIdk(r.k), aT = L.reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0);
   return `<div id="avr_${k}" style="${V._flash===r.k?'box-shadow:0 0 0 4px #f59e0b;':''}padding:8px 10px;margin-top:4px;border-radius:10px;border:1.5px solid ${e?'#16a34a':'#86efac'};background:rgba(22,163,74,.05)">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="font-size:14px">${r.n}</strong>${e?`<span style="font-weight:900;color:#15803d">✅ ${L.length?L.reduce((t,x)=>t+(Number(x.q)||0),0)+' · '+pzpH(aT)+' hoja':'No hay'}</span>`:''}</div>
-    <div class="hint" style="margin:2px 0 4px;font-size:12px">Mide cada retazo que sirve (ancho × alto en cm), también lo apartado para puertas. Arranca la lista de retazos y cuadra el cortado.</div>
+    <div class="hint" style="margin:2px 0 4px;font-size:12px">${V.G.some(g=>g.rows.some(x=>x.apart && x.itemId===r.itemId)) ? 'Mide cada retazo que sirve (ancho × alto en cm). <b>Lo cortado para puertas va abajo, en su renglón 🚪: no lo midas aquí.</b>' : 'Mide cada retazo que sirve (ancho × alto en cm), también lo apartado para puertas.'} Arranca la lista de retazos y cuadra el cortado.</div>
     ${(()=>{ let an = []; try{ an = (pzpD && pzpD.mod===V.mod) ? (pzpRetLista(pzpD)[r.itemId]||[]) : []; }catch(e){} if(!an.length) return ''; const g = {}; an.forEach(x=>{ const kk = fmtNum(x.w)+'×'+fmtNum(x.h)+'|'+(x.o||'')+'|'+(x.calle||''); g[kk] = g[kk] ? Object.assign(g[kk], {n2:g[kk].n2+1}) : Object.assign({}, x, {n2:1}); });
       return `<div style="margin:0 0 4px;font-size:12.5px;line-height:1.4;padding:6px 8px;border-radius:8px;background:rgba(14,116,144,.08)">📋 <b>La app tiene anotados</b> (búscalos): ${Object.values(g).slice(0,10).map(x=>`${fmtNum(x.w)}×${fmtNum(x.h)}${x.n2>1?' ×'+x.n2:''}${x.o==='regreso'||x.o==='sobrante'?' (regresó'+(x.calle?' · '+herrEsc(String(x.calle)).slice(0,24):'')+')':''}`).join(' · ')}</div>`; })()}
     ${L.map((x,i)=>`<div style="display:flex;align-items:center;gap:6px;padding:2px 0"><span style="flex:1;font-weight:800">♻️ ${fmtNum(x.w)}×${fmtNum(x.h)} × ${x.q}</span><button class="btn small" style="margin:0;background:transparent;color:#dc2626;border:1px solid #fca5a5;box-shadow:none" onclick="audVRetQuitar('${r.itemId}',${i})">Quitar</button></div>`).join('')}
     <div style="display:flex;gap:5px;align-items:center;margin-top:4px"><input id="avret-w-${k}" type="number" inputmode="decimal" placeholder="ancho" style="flex:1;min-width:0;margin:0"><b>×</b><input id="avret-h-${k}" type="number" inputmode="decimal" placeholder="alto" style="flex:1;min-width:0;margin:0"><b>×</b><input id="avret-q-${k}" type="number" inputmode="numeric" value="1" style="width:46px;min-width:46px;margin:0"><button class="btn small" style="margin:0;padding:0 12px;background:#16a34a" onclick="audVRetAdd('${audVQ(r.k)}')">＋</button></div>
-    ${L.length?'':`<button class="btn small" style="margin:6px 0 0;width:100%;background:${e==='si'?'#16a34a':'transparent'};color:${e==='si'?'#fff':'#15803d'};border:1.5px solid #16a34a;box-shadow:none" onclick="audVRetNo('${audVQ(r.k)}')">${e==='si'?'✅ No hay retazos de este color':'No hay retazos de este color'}</button>`}</div>`; }
+    ${L.length?'':`<button class="btn small" style="margin:6px 0 0;width:100%;background:${e==='si'?'#16a34a':'transparent'};color:${e==='si'?'#fff':'#15803d'};border:1.5px solid #16a34a;box-shadow:none" onclick="audVRetNo('${audVQ(r.k)}')">${e==='si'?'✅ No hay retazos de este color':'No hay retazos de este color'}</button>${Number(r.d)>=0.05?`<div class="hint" style="margin:4px 0 0;font-size:12px;color:#b45309;font-weight:700">⚠️ La app tiene ${fmtNum(r.d)} hoja(s) de retazo de este color. Si dices «No hay», las borra y baja el cortado.</div>`:''}`}</div>`; }
+// v383: lo cortado para puertas que no se han instalado: ¿está en el taller? (aquí se cuenta; no se mide como retazo)
+function audVApHtml(r){ const V = audV, e = V.est[r.k], k = audVIdk(r.k), ds = (r.dirs||[]).length ? r.dirs : [{dir:'', dia:'', h:0}];
+  const btn = (v, t, col) => `<button class="btn small" style="margin:0;flex:1;min-height:46px;background:${e===v?col:'transparent'};color:${e===v?'#fff':col};border:2px solid ${col};box-shadow:none" onclick="audVApSet('${audVQ(r.k)}','${v}')">${t}</button>`;
+  return `<div id="avr_${k}" style="${V._flash===r.k?'box-shadow:0 0 0 4px #f59e0b;':''}padding:8px 10px;margin-top:4px;border-radius:10px;border:1.5px solid ${e==='si'?'#16a34a':e==='no'?'#dc2626':'#a78bfa'};background:rgba(124,58,237,.06)">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="font-size:14px">${r.n}</strong><span style="font-weight:900;white-space:nowrap">${fmtNum(r.d)} h</span></div>
+    ${ds.map(d=>`<div style="font-size:13.5px;margin-top:2px">Puerta para <b>${herrEsc(d.dir||'(sin calle)')}</b>${d.h?` · ${fmtNum(d.h)} hoja(s)`:''}${d.dia?' · cortadas el '+fCorta(d.dia):''}</div>`).join('')}
+    <div class="hint" style="margin:4px 0 6px;font-size:12px">¿Está en el taller? Aquí se cuenta: no la midas como retazo.</div>
+    <div style="display:flex;gap:6px">${btn('si','✅ Sí está','#16a34a')}${btn('no','❌ No está','#dc2626')}</div>
+    ${e==='no'?'<div class="hint" style="margin:6px 0 0;color:#b91c1c;font-weight:700">Se quita de lo apartado y baja el cortado.</div>':''}</div>`; }
+function audVApSet(rk, v){ const V = audV; if(!V) return; if(V.est[rk]===v) delete V.est[rk]; else V.est[rk] = v; audVPintar(); }
 function audVRetAdd(rk){ const V = audV, r = audVRow(rk); if(!V || !r) return; const k = audVIdk(rk), w = Number(($('#avret-w-'+k)||{}).value), h = Number(($('#avret-h-'+k)||{}).value), qq = Math.max(1, Math.round(Number(($('#avret-q-'+k)||{}).value)||1));
   if(!(w>0 && h>0)) return toast('Escribe ancho y alto del retazo'); if(Math.min(w,h)>122 || Math.max(w,h)>244) return toast('⛔ Una hoja mide 122×244. Revisa la medida.');
   V.retMed = V.retMed||{}; (V.retMed[r.itemId] = V.retMed[r.itemId]||[]).push({w, h, q:qq}); V.est[rk] = 'si'; audVPintar(); }
@@ -10952,6 +10968,7 @@ function audVRetNo(rk){ const V = audV; if(!V) return; if(V.est[rk]==='si') dele
 function audVCuadre(V){ const S = V.snap; if(!S) return []; const out = [], val = {}, colores = new Set();
   V.G.forEach(g=>g.rows.forEach(r=>{ if(!r.itemId || !esHojaId(r.itemId) || r.lado) return; colores.add(r.itemId);
     if(r.retMed){ if(V.est[r.k]) val[r.itemId] = (val[r.itemId]||0) + ((V.retMed||{})[r.itemId]||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0)/PZP_A; return; }
+    if(r.apart){ if(V.est[r.k]==='si') val[r.itemId] = (val[r.itemId]||0) + (Number((S.pend||{})[r.itemId])||0)/PZP_A; return; } // v383: la puerta cortada que está cuenta como cortado
     if(String(r.k).startsWith('p_')){ const dim = String(r.k).slice(2).split('|')[1]; val[r.itemId] = (val[r.itemId]||0) + Number(r.d)*pzValorMedida(dim); } }));
   colores.forEach(id=>{ if(!V.G.some(g=>g.rows.some(r=>r.retMed && r.itemId===id && V.est[r.k]))) return; // sin retazos contados no se toca
     let c = 0; try{ c = calcFormulaHasta(id, null).cortado; }catch(e){ return; }
@@ -10961,7 +10978,10 @@ function audVCuadre(V){ const S = V.snap; if(!S) return []; const out = [], val 
 function audVAjustePz(V){ const S = V.snap; if(!S) return {}; const retAj = {};
   V.G.forEach(g=>g.rows.forEach(r=>{ if(!r.retMed || !V.est[r.k]) return; const a = ((V.retMed||{})[r.itemId]||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0);
     retAj[r.itemId] = Math.round(a - (Number(S.ret[r.itemId])||0)); }));
-  const pendAj = {}; Object.keys(retAj).forEach(id=>{ if(Number((S.pend||{})[id])>0) pendAj[id] = Math.round(Number(S.pend[id])); });
+  // v383: lo apartado para puertas solo se quita si dijiste «No está» en su renglón 🚪 (antes se quitaba al revisar el retazo del color).
+  const pendAj = {}, conAp = V.G.some(g=>g.rows.some(r=>r.apart));
+  if(conAp) V.G.forEach(g=>g.rows.forEach(r=>{ if(r.apart && V.est[r.k]==='no' && Number((S.pend||{})[r.itemId])>0) pendAj[r.itemId] = Math.round(Number(S.pend[r.itemId])); }));
+  else Object.keys(retAj).forEach(id=>{ if(Number((S.pend||{})[id])>0) pendAj[id] = Math.round(Number(S.pend[id])); }); // auditoría empezada antes de la v383
   return {retAj, negAj:Object.values(S.neg||{}), pendAj}; }
 function audVSet(k, e){ const V = audV; if(V.est[k]===e) delete V.est[k]; else V.est[k] = e; if(e==='no' && V.fis[k]===undefined) V.fis[k] = ''; audVPintar(); }
 function audVSuma(k, d){ const V = audV; const r = audVRow(k); const cur = Number(V.fis[k])||0; V.fis[k] = String(fmtNum(Math.max(0, cur + d))); audVPintar(); }
@@ -10998,7 +11018,10 @@ function audVArmCalc(V){
 function audVArmAbrir(){ const V = audV; if(!V) return; armS.i = null; armS.n = ''; if(!(V.arm||[]).length){ armS.cM = 'Blanco'; armS.cF = 'Blanco'; } V.armOn = true; audVPintar(); const ov = document.getElementById('aud-v'); if(ov) ov.scrollTop = 0; }
 function audVArmCerrar(){ const V = audV; if(!V) return; V.armOn = false; audVArmCalc(V); audVPintar(); }
 function audVRow(k){ for(const g of audV.G) for(const r of g.rows) if(r.k===k) return r; return null; }
-function audVTodoSi(gi){ ((audV._VG||audV.G)[gi]).rows.forEach(r=>{ if(!audV.est[r.k] && audVCta(audV,r)) audV.est[r.k] = 'si'; }); audVPintar(); }
+// v383: «Lo demás» ya no dice «No hay retazos» de un color con retazos anotados, ni contesta lo cortado para puertas: eso se contesta
+// a propósito (antes se borraba sin medirlo: Escobedo y Saltillo nunca midieron un retazo en sus auditorías).
+const audVTodoNo = r => r.apart || (r.retMed && Number(r.d) >= 0.05);
+function audVTodoSi(gi){ ((audV._VG||audV.G)[gi]).rows.forEach(r=>{ if(!audV.est[r.k] && audVCta(audV,r) && !audVTodoNo(r)) audV.est[r.k] = 'si'; }); audVPintar(); }
 // v309 (pedido por el usuario: cuenta por secciones): las piezas se pueden ver por COLOR o por PIEZA (cada pieza con
 // todos sus colores juntos). Es la misma lista; solo cambia cómo se agrupa.
 // v326 (pedido por el usuario: «se me hace revuelto»): dentro de cada grupo, sub-secciones con título.
@@ -11007,7 +11030,8 @@ const AUD_SUB_CAT = [['Herrajes','🔩 Herrajes'],['PVC','🎞️ PVC'],['Cintil
 function audVSubs(G){
   return G.map(g=>{
     if(/^Piezas · /.test(g.t)){
-      const fi = r => r.ret ? 99 : (r.pk ? FAMILIAS_PIEZA.indexOf(familiaDePieza(r.pk)) : 98), lb = r => { if(r.ret) return '♻️ Retazo'; if(!r.pk) return '🧩 Otras piezas'; const F = familiaDePieza(r.pk); return F.ic+' '+F.t; };
+      // v383: lo cortado para puertas va al final, después del retazo, en su propio apartado
+      const fi = r => r.apart ? 100 : r.ret ? 99 : (r.pk ? FAMILIAS_PIEZA.indexOf(familiaDePieza(r.pk)) : 98), lb = r => { if(r.apart) return '🚪 Cortado para puertas'; if(r.ret) return '♻️ Retazo'; if(!r.pk) return '🧩 Otras piezas'; const F = familiaDePieza(r.pk); return F.ic+' '+F.t; };
       const ki = r => { if(!r.pk) return 0; const F = familiaDePieza(r.pk); return F.keys.indexOf(r.pk); };
       return Object.assign({}, g, {rows:g.rows.map((r,i)=>Object.assign({}, r, {_sub:lb(r), _o:i})).sort((a,b)=>(fi(a)-fi(b)) || (ki(a)-ki(b)) || (a._o-b._o))}); }
     if(/^Herrajes/.test(g.t)){
@@ -11017,13 +11041,13 @@ function audVSubs(G){
 }
 function audVVista(V){
   if(V.vista!=='pieza') return audVSubs(V.G);
-  const out = [], fam = {}, otras = [], ret = []; let pos = -1;
+  const out = [], fam = {}, otras = [], ret = [], apt = []; let pos = -1;
   V.G.forEach(g=>{ if(!/^Piezas · /.test(g.t)){ out.push(g); return; } if(pos<0) pos = out.length; const col = g.t.replace(/^Piezas · /,'');
     g.rows.forEach(r=>{ const w = Object.assign({}, r, {_sub:r.n, n:`<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:16px;height:16px;border-radius:50%;border:1px solid #9ca3af;background:${SWATCH_COLOR[col]||'#ccc'}"></span>${col}</span>`, _col:col});
-      if(r.ret){ ret.push(w); return; } const F = r.pk ? familiaDePieza(r.pk) : null; if(!F || !F.k){ otras.push(w); return; }
+      if(r.ret){ ret.push(w); return; } if(r.apart){ apt.push(w); return; } const F = r.pk ? familiaDePieza(r.pk) : null; if(!F || !F.k){ otras.push(w); return; }
       (fam[F.k] = fam[F.k] || {F, rows:[]}).rows.push(w); }); });
   const gs = FAMILIAS_PIEZA.filter(f=>fam[f.k]).map(f=>({t:`${f.ic} ${f.t} · todos los colores`, rows:fam[f.k].rows.sort((a,b)=>(f.keys.indexOf(a.pk)-f.keys.indexOf(b.pk)) || (b.area-a.area) || a._col.localeCompare(b._col))}));
-  if(otras.length) gs.push({t:'🧩 Otras piezas', rows:otras}); if(ret.length) gs.push({t:'♻️ Retazos', rows:ret});
+  if(otras.length) gs.push({t:'🧩 Otras piezas', rows:otras}); if(ret.length) gs.push({t:'♻️ Retazos', rows:ret}); if(apt.length) gs.push({t:'🚪 Cortado para puertas', rows:apt});
   out.splice(pos<0?out.length:pos, 0, ...gs); return audVSubs(out);
 }
 function audVPintar(){
@@ -11051,6 +11075,7 @@ function audVPintar(){
   const fila = r => { const e = V.est[r.k], no = e==='no', f = V.fis[r.k], A = Number(AQ[r.k])||0, S = fmtNum(Math.max(0, Number(r.d) - A)), sobra = A > Number(r.d) + 0.0005,
       dif = no && !r.sep && !r.nota && f!=='' && f!==undefined ? fmtNum(Number(f) + A - Number(r.d)) : null;
     if(r.retMed) return audVRetHtml(r); // v345
+    if(r.apart) return audVApHtml(r); // v383
     if(r.cero && !e && !(A>0)) return `<div id="avr_${idk(r.k)}" style="display:flex;align-items:center;gap:8px;padding:5px 8px;margin-top:3px;border-radius:9px;border:1.5px dashed var(--line);opacity:.75">
       <div style="flex:1;min-width:0;font-size:14px;font-weight:600">${audVNomHtml(r.n)}</div><span class="hint" style="margin:0;font-weight:800">0</span>
       <button class="btn small" style="margin:0;min-height:34px;padding:0 10px;background:transparent;color:#0369a1;border:1.5px solid #0369a1;box-shadow:none;white-space:nowrap" onclick="audVSet('${q(r.k)}','no')">＋ Hay</button></div>`;
@@ -11118,7 +11143,8 @@ function audVCorrJuntar(V, out){
 function audVResultado(){
   const V = audV, out = [];
   const AQ = V.A || {};
-  V.G.forEach(g=>g.rows.forEach(r=>{ const A = Number(AQ[r.k])||0, base = {grupo:g.t, k:r.k, itemId:r.itemId, pk:r.pk||null, area:r.area||0, lado:r.lado||null, n:r.n, u:r.u, teo:Number(r.d), arm:A};
+  V.G.forEach(g=>g.rows.forEach(r=>{ if(r.apart) return; // v383: lo cortado para puertas no es diferencia: va en el cuadre del cortado
+    const A = Number(AQ[r.k])||0, base = {grupo:g.t, k:r.k, itemId:r.itemId, pk:r.pk||null, area:r.area||0, lado:r.lado||null, n:r.n, u:r.u, teo:Number(r.d), arm:A};
     if(V.est[r.k]!=='no'){ if(V.est[r.k]==='si' && !r.sep && !r.nota && A > 0 && A > Number(r.d) + 0.0005) out.push(Object.assign(base, {fis:A, dif:fmtNum(A - Number(r.d))})); return; }
     if(r.sep || r.nota) out.push({grupo:g.t, k:r.k, n:r.n, nota:V.nota[r.k]||'', sep:true});
     else { const v = V.fis[r.k], f = (v===''||v===undefined||v===null) ? NaN : Number(v) + A; out.push(Object.assign(base, {fis:isNaN(f)?null:fmtNum(f), dif:isNaN(f)?null:fmtNum(f - Number(r.d))})); } }));
@@ -11146,6 +11172,11 @@ async function audVGuardar(){
     if(L.length && confirm(`⚠️ Mientras contabas cambió lo que debe haber en ${L.length} pieza(s):\n\n${L.slice(0,8).map(x=>`• ${x.g} · ${x.n}: ${fmtNum(x.d0)} → ${fmtNum(x.dN)}`).join('\n')}${L.length>8?'\n…':''}\n\n(Por ejemplo, llegó una hoja de corte que se pasó tarde.)\n\nAceptar = 🔄 Actualizar ahora (lo que contaste no se borra; revisa y vuelve a guardar)\nCancelar = guardar así`)) return audVActualizar(true);
     V._tardeOk = true; }
   const res = audVResultado(); { const sinN = res.filter(x=>!x.sep && x.fis===null); if(sinN.length) return alert('🔒 En estos renglones con ❌ falta escribir cuánto hay:\n\n'+sinN.slice(0,12).map(x=>'• '+String(x.grupo||'').replace(/^Piezas · /,'')+' · '+x.n).join('\n')); }
+  // v383: antes de guardar, lo que la app va a borrar sin que se haya medido (retazos anotados y lo cortado para puertas)
+  { const noRet = [], noAp = [];
+    V.G.forEach(g=>g.rows.forEach(r=>{ if(r.retMed && V.est[r.k] && !((V.retMed||{})[r.itemId]||[]).length && Number(r.d) >= 0.05) noRet.push(`${pzpColor(r.itemId)}: ${fmtNum(r.d)} hoja(s)`);
+      if(r.apart && V.est[r.k]==='no') noAp.push(`${pzpColor(r.itemId)}: ${(r.dirs||[]).map(d=>d.dir).filter(Boolean).join(', ')||'sin calle'} (${fmtNum(r.d)} h)`); }));
+    if((noRet.length || noAp.length) && !confirm(`⚠️ Revisa antes de guardar\n\n${noRet.length?'Dijiste «No hay retazos» y la app tenía anotados:\n'+noRet.map(x=>'• '+x).join('\n')+'\n\n':''}${noAp.length?'Dijiste que NO está lo cortado para puertas:\n'+noAp.map(x=>'• '+x).join('\n')+'\n\n':''}Eso se borra y baja el cortado.\n\nAceptar = sí, guardar así\nCancelar = regresar a revisarlo`)) return; }
   const difs = res.filter(x=>x.sep || Math.abs(x.dif)>0.0005).concat(audVCuadre(V));
   // v341: las piezas sin explicar no se cuentan arriba (la app no las pone en la lista); van en su propia sección del reporte.
   let sx = []; try{ const Dm = await pzpLeer(V.mod), A = pzSxAntes(Dm);
@@ -15044,6 +15075,7 @@ async function dirHcCargar(){ // hoja de corte que falta (días anteriores a hoy
     // v344 (etapa 1): movimientos que movieron el cortado sin decir qué piezas («sin acomodar» en el inventario de piezas).
     try{ const L = []; Object.keys(R.porDia||{}).sort().forEach(dia=>{ const c = (pzpD.dias||[]).find(x=>x.fecha===dia);
         ((R.porDia[dia]||{}).otros||[]).forEach(mv=>{ const sg = pzpEsOtro(mv); if(!sg || (c && (c.otros||{})[mv.id]) || pzpOtroAuto(pzpD, mv)) return;
+          if(R.partida && (mv.fecha||'') <= R.partida.t) return; // v383: de antes de la auditoría aplicada: ya lo contó
           L.push({dia, t:pzpOtroTxt(mv), c:pzpColor(mv.itemId), q:sg*pzpOtroQ(mv), nota:String(mv.nota||'').slice(0,90)}); }); });
       if(L.length) spz[mod] = L; }catch(e){}
     // v341: piezas sin explicar (lo que contestó el coordinador y falta que decidas; lo de antes que no ha contestado)
@@ -15057,9 +15089,9 @@ async function dirHcCargar(){ // hoja de corte que falta (días anteriores a hoy
       if(cortesHoy && (!hcHoy || incHoy)) pzc[mod] = {espera:true, inc:incHoy};
       else { const ini = (await db.collection('inicial').where('modulo','==',mod).get()).docs.map(x=>x.data()); pzc[mod] = dirPzcCalc(mod, R, pzpD.movs, ini); } }catch(e){}
     const d0 = resetMap[mod] ? diaLocal(resetMap[mod]) : '';
-    const ds = [...new Set((R.avisos||[]).filter(a=>a.falta && a.dia && a.dia < hoy && a.dia >= d0 && Object.keys(((R.porDia||{})[a.dia]||{}).cortes||{}).length).map(a=>a.dia))].sort(); // solo días en que sí se cortó
+    const ds = [...new Set((R.avisos||[]).filter(a=>a.falta && !a.antes && a.dia && a.dia < hoy && a.dia >= d0 && Object.keys(((R.porDia||{})[a.dia]||{}).cortes||{}).length).map(a=>a.dia))].sort(); // solo días en que sí se cortó · v383: no lo de antes de la auditoría aplicada
     // v360: desde V360_DESDE, una hoja guardada a la que le falta un color que cortó el cierre cuenta como hoja que falta
-    const inc = Object.keys(R.porDia||{}).filter(d=>d >= V360_DESDE && d < hoy && d >= d0 && !ds.includes(d)).filter(d=>{ const doc = (pzpD.dias||[]).find(x=>x.fecha===d && x.hojaCoord); return doc && hcColoresFaltan(doc, (R.porDia[d]||{}).cortes||{}).length; });
+    const inc = Object.keys(R.porDia||{}).filter(d=>d >= V360_DESDE && d < hoy && d >= d0 && !ds.includes(d) && !(R.absorbido && R.absorbido(d))).filter(d=>{ const doc = (pzpD.dias||[]).find(x=>x.fecha===d && x.hojaCoord); return doc && hcColoresFaltan(doc, (R.porDia[d]||{}).cortes||{}).length; });
     const todos = [...ds, ...inc].sort(); if(todos.length) out[mod] = todos; }catch(e){} }
   const cambio = JSON.stringify([out, pzc, sx, spz])!==JSON.stringify([_dirHC, _dirPzc, _dirSx, _dirSinPz]); _dirHC = out; _dirPzc = pzc; _dirSx = sx; _dirSinPz = spz;
   if(cambio && current==='home' && enDirModo()) renderHomeDir();
@@ -15211,7 +15243,7 @@ function pendDirHtml(){
   // v360: lo que se corrige con un botón (cierre con datos viejos, «No se cortó», auditoría con datos que llegaron tarde)
   if((_garDir.xs||[]).length){ const xs = _garDir.xs, nr = xs.filter(l=>l.retorno.noRegreso).length;
     D.push(fila('🛠️', `${xs.length} garantía(s) ya contestaron si regresó el material`, [...new Set(xs.map(l=>l.modulo))].join(' · ')+(nr?` · ${nr} no regresó`:'')+' · tú solo tocas «Enterado»', '#7c3aed', 'Ver', 'garDirAbrir()')); }
-  (_dirCorr||[]).forEach(x=>{ mark(x.mod,'rojo','🔧 por corregir'); const f = dirCorrFila(x); D.push(fila((x.tipo==='noCorte'||x.tipo==='hcCalc'||x.tipo==='hcMal')?'✂️':(x.tipo==='aud'||x.tipo==='cuadre')?'🔍':'🔧', f.t, f.s, '#dc2626', x.tipo==='noCorte'?'Decidir':x.tipo==='hcMal'?'Ver':'Corregir', `dirCorrAbrir('${x.id}')`)); });
+  (_dirCorr||[]).forEach(x=>{ mark(x.mod,'rojo','🔧 por corregir'); const f = dirCorrFila(x); D.push(fila((x.tipo==='noCorte'||x.tipo==='hcCalc'||x.tipo==='hcMal')?'✂️':x.tipo==='puertasAud'?'🚪':(x.tipo==='aud'||x.tipo==='cuadre')?'🔍':'🔧', f.t, f.s, '#dc2626', (x.tipo==='noCorte'||x.tipo==='puertasAud')?'Decidir':x.tipo==='hcMal'?'Ver':'Corregir', `dirCorrAbrir('${x.id}')`)); });
   (_dirRotos||[]).forEach(x=>mark(x.n.modulo,'rojo','🔁 cambio sin terminar'));
   if((_dirRotos||[]).length){ const ms = [...new Set(_dirRotos.map(x=>x.n.modulo))]; D.push(fila('🔁', `Cambio de modelo sin terminar: ${_dirRotos.length}`, _dirRotos.map(x=>x.n.modulo+' · '+(x.n.calle||'')).join(' · ')+' · está descontado dos veces', '#dc2626', 'Ver', `verifDia='';verifMod='${ms[0]}';verifPanel=null;irA('verif')`)); }
   Object.keys(_dirDifs||{}).forEach(k=>{ mark(k,'rojo','💰 '+_dirDifs[k]+(_dirDifs[k]===1?' diferencia':' diferencias')); D.push(fila('💰', `Diferencias por decidir: ${_dirDifs[k]}`, k+' · de la hoja del día o la auditoría · nada se cobra solo', '#ca8a04', 'Decidir', `irDifs('${k}')`)); });
@@ -19552,8 +19584,20 @@ function pzpDiaCierre(D, dia, t0){
   return D._diasCierre.find(x=>x>=dia) || null;
 }
 // Motor de la prueba. `hasta` (YYYY-MM-DD) corta la cuenta en ese día; `borrador` reemplaza la captura de su día.
+// v383 (Dirección, 19-dic: «aplicar la auditoría es un nuevo punto de partida en inventario e inventario de piezas»): la última
+// auditoría APLICADA (todas sus diferencias decididas) es el punto de partida. Los números ya salían de ahí (sus diferencias son
+// movimientos); lo que no: avisos, días sin hoja de corte, «sin capturar» y desperdicio seguían contando desde el conteo inicial.
+function audAplicada(a){ return !!a && a.tipo==='audVerif' && !!(a.tomado||a.fecha) && (a.difs||[]).every(x=>(a.resol||{})[x.k]); }
+function audPartida(D, hasta){ const tope = hasta ? String(hasta) : '', porHora = tope.length > 10;
+  const L = ((D && D.audv) || []).filter(a=>audAplicada(a) && (!tope || (porHora ? String(a.tomado||a.fecha) <= tope : diaLocal(a.tomado||a.fecha) <= tope)))
+    .sort((a,b)=>String(a.tomado||a.fecha).localeCompare(String(b.tomado||b.fecha)));
+  const a = L[L.length-1]; return a ? {id:a.id, a, t:String(a.tomado||a.fecha), dia:diaLocal(a.tomado||a.fecha)} : null; }
+// Lo de un día ya contado por esa auditoría: los días antes y el mismo día si no se cortó después de contar.
+function audAbsorbe(P, movs, mod){ return dia => !!P && !!dia && (dia < P.dia || (dia === P.dia && !(movs||[]).some(m=>m.tipo==='corte' && (!mod || m.modulo===mod) && !m.anulado && m.estado!=='rechazado' && m.fecha && m.fecha > P.t && diaLocal(m.fecha)===dia))); }
+const pzpAvVig = R => ((R && R.avisos) || []).filter(a=>!a.antes); // v383: avisos de después de la auditoría aplicada
 function pzpCalcular(D, hasta, borrador){
   const base = D.cfg && D.auds.find(a=>a.id===D.cfg.auditoriaId); if(!base) return null;
+  const hasta0 = hasta;
   // v231: `hasta` puede ser una hora exacta (conteo final entre semana): solo cuenta lo capturado ANTES de esa hora.
   const hastaT = (hasta && hasta.length>10) ? hasta : null; if(hastaT) hasta = diaLocal(hastaT);
   const T = {}, N = {}, ret = {}, des = {}, pend = {}, pendIni = {}, sinCap = {}, vie = {}, avisos = [], mermaPz = {}, pendInfo = {};
@@ -19582,6 +19626,8 @@ function pzpCalcular(D, hasta, borrador){
     else if(r.clase==='medida' && Number(r.ancho)>0 && Number(r.alto)>0){ addA(pendIni, it.id, q*Number(r.ancho)*Number(r.alto)); }
     else if(Number(r.ancho)>0 && Number(r.alto)>0) addA(ret, it.id, q*Number(r.ancho)*Number(r.alto)); });
   const t0 = base.fecha, d0 = diaLocal(base.fecha);
+  const partida = (()=>{ const P = audPartida(D, hasta0); return P && P.t > t0 ? P : null; })(), absorbido = audAbsorbe(partida, D.movs);
+  let des0 = {}, sinCap0 = {};
   const dias = new Set(), cortes = {}, otros = {};
   D.movs.forEach(m=>{
     if(!((m.fecha||'') > t0) || !esHojaId(m.itemId) || !cuentaEnInventario(m)) return;
@@ -19733,9 +19779,11 @@ function pzpCalcular(D, hasta, borrador){
       if(s<0 && Number(o.sobQ)>0) sacaSob(Math.min(q, Number(o.sobQ))); // v345: garantía con piezas y algo a la medida
       if(o.extraRet) addA(ret, m.itemId, s*o.extraRet); // v250: piezas a la medida (puertas) que regresaron o se apartaron
       let aBase = 0;
+      // v383: lo que movió la auditoría que es el punto de partida se marca aparte («Contaste»); el de otra auditoría, como «auditoría».
+      const srcO = String(m.hojaDiaId||'').startsWith('audv_') ? (partida && m.hojaDiaId===partida.id ? 'audAj' : 'audAj2') : (s>0?'regreso':'salida');
       if(o.modo==='retazo'){ addA(ret, m.itemId, s*q*PZP_A); aBase = q*PZP_A; }
-      else (o.piezas||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); if(P && r.q>0){ add(m.itemId, P.dim, s*r.q, P.nombre, s>0?'regreso':'salida'); aBase += r.q*pzpArea(P.dim); }
-        else if(!P && r.dim && r.q>0){ add(m.itemId, r.dim, s*r.q, r.n||'Pieza', s>0?'regreso':'salida'); aBase += r.q*pzpArea(r.dim); } }); // v351: pieza sin clave (fijo, extensión) por su medida
+      else (o.piezas||[]).forEach(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); if(P && r.q>0){ add(m.itemId, P.dim, s*r.q, P.nombre, srcO); aBase += r.q*pzpArea(P.dim); }
+        else if(!P && r.dim && r.q>0){ add(m.itemId, r.dim, s*r.q, r.n||'Pieza', srcO); aBase += r.q*pzpArea(r.dim); } }); // v351: pieza sin clave (fijo, extensión) por su medida
       // Merma (pedido por el usuario): "Se tiró completa" = sale y ya; "Se aprovechó lo bueno" = de esa merma
       // salieron piezas nuevas (suben) y lo que sobra es retazo o desperdicio.
       if(s<0 && m.tipo==='merma' && o.dest==='aprov'){
@@ -19753,6 +19801,7 @@ function pzpCalcular(D, hasta, borrador){
     // v341: lo que el coordinador contestó «No sé» (o de antes) deja la pieza en cero, no en negativo; Dirección decide si se cobra.
     // v345: auditoría con retazos medidos: el retazo queda como se contó y lo que estaba en negativo, en 0.
     (D.audv||[]).filter(a=>diaLocal(a.tomado||a.fecha)===dia && (a.tomado||a.fecha) > t0).forEach(a=>{ Object.keys(a.retAj||{}).forEach(id=>addA(ret, id, Number(a.retAj[id])||0));
+      if(Array.isArray(a.arm)) arm = a.arm.map(x=>Object.assign({}, x)); // v383: los muebles armados quedan como se contaron (antes seguían los del conteo inicial)
       Object.keys(a.pendAj||{}).forEach(id=>{ pend[id] = Math.max(0, (pend[id]||0) - (Number(a.pendAj[id])||0)); if(pend[id] <= 0.005*PZP_A){ pend[id] = 0; delete pendInfo[id]; } }); // lo apartado se midió como retazo
       (a.negAj||[]).forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'auditoria'); });
       Object.keys(a.retAj||{}).forEach(id=>{ pendIni[id] = 0; }); }); // v353: lo apartado del conteo se midió como retazo en la auditoría
@@ -19762,12 +19811,17 @@ function pzpCalcular(D, hasta, borrador){
     if(antesSx && antesSx.hasta===dia) antesSx.items.forEach(e=>{ const q = Number(e.q)||0; if(sxSinCaptura(e)){ sxFuera.push(Object.assign({dia}, e)); return; } if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'sinExplicar'); });
     if(!c && (Object.keys(cutH).length || info.otros.some(m=>!pzpOtroAuto(D, m)))) avisos.push({dia, falta:true, t:'Falta capturar la hoja de corte de este día.'});
     porDia[dia] = info;
+    if(partida && dia===partida.dia){ des0 = Object.assign({}, des); sinCap0 = Object.assign({}, sinCap); } // v383: lo de hasta la auditoría
   });
   const AC = {};
   arm.forEach(a=>pzpContArmado(a).forEach(p=>{ const k = pzpKey(p.itemId, p.dim); AC[k] = (AC[k]||0) + p.q; if(!N[k]) N[k] = {itemId:p.itemId, dim:pzpNormPz(p.dim), n:pzpNombre(p.dim, p.n), area:pzpArea(p.dim)}; }));
-  Object.keys(N).forEach(k=>{ const su = fmtNum((T[k]||0) - (AC[k]||0)); if(su < 0) avisos.push({id:N[k].itemId, t:pzpColor(N[k].itemId)+': faltan '+fmtNum(-su)+' '+N[k].n+' sueltas (se usó o armó más de lo anotado en el corte).'}); });
+  // v383: la lista de armados no baja cuando se instala uno armado; dentro de armados nunca hay más piezas que las que debe haber
+  // (antes salían «faltan N sueltas» falsas: 34 avisos el 18-dic). Solo queda el aviso cuando de verdad faltan (total en negativo).
+  Object.keys(AC).forEach(k=>{ AC[k] = Math.min(AC[k], Math.max(0, T[k]||0)); });
+  Object.keys(N).forEach(k=>{ const su = fmtNum((T[k]||0) - (AC[k]||0)); if(su < 0) avisos.push({id:N[k].itemId, t:pzpColor(N[k].itemId)+': faltan '+fmtNum(-su)+' '+N[k].n+' (se usaron más de las que se anotaron en el corte).'}); });
   Object.keys(ret).forEach(id=>{ if(ret[id] < -PZP_A*0.02) avisos.push({id, t:pzpColor(id)+': el retazo quedó en negativo ('+pzpH(ret[id])+' hojas). Se usó material que no estaba anotado.'}); });
-  return {base, T, N, F, FD, AC, ret, des, pend, pendIni, pendInfo, sinCap, vie, arm, avisos, dias:lista, capt, porDia, sxFuera};
+  avisos.forEach(a=>{ if(a.dia && absorbido(a.dia)) a.antes = true; }); // v383: ya lo contó la auditoría aplicada
+  return {base, T, N, F, FD, AC, ret, des, pend, pendIni, pendInfo, sinCap, vie, arm, avisos, dias:lista, capt, porDia, sxFuera, partida, absorbido, des0, sinCap0};
 }
 // Resumen por material (hojas por área).
 function pzpResumen(R){
@@ -19777,7 +19831,8 @@ function pzpResumen(R){
     Object.keys(R.N).forEach(k=>{ const n = R.N[k]; if(n.itemId!==id) return; const su = (R.T[k]||0) - (R.AC[k]||0); pzs += su*n.area; arm += (R.AC[k]||0)*n.area; });
     const it = CATALOGO.find(i=>i.id===id);
     let of = null; try{ if(pzpD && pzpD.mod===modulo()) of = calcFormula(id).cortado; }catch(e){}
-    return {id, viejo:((R.vie||{})[id]||0)/PZP_A, nombre:it?it.nombre:id, sueltas:pzs/PZP_A, armados:arm/PZP_A, retazo:(R.ret[id]||0)/PZP_A, apartado:((R.pend[id]||0)+((R.pendIni||{})[id]||0))/PZP_A, sinCap:(R.sinCap[id]||0)/PZP_A, desperdicio:(R.des[id]||0)/PZP_A, oficial:of};
+    // v383: «sin capturar» y desperdicio, desde la auditoría aplicada (lo de antes ya lo contó la auditoría)
+    return {id, viejo:((R.vie||{})[id]||0)/PZP_A, nombre:it?it.nombre:id, sueltas:pzs/PZP_A, armados:arm/PZP_A, retazo:(R.ret[id]||0)/PZP_A, apartado:((R.pend[id]||0)+((R.pendIni||{})[id]||0))/PZP_A, sinCap:((R.sinCap[id]||0)-((R.sinCap0||{})[id]||0))/PZP_A, desperdicio:((R.des[id]||0)-((R.des0||{})[id]||0))/PZP_A, oficial:of};
   }).filter(x=>Math.abs(x.sueltas)+Math.abs(x.armados)+Math.abs(x.retazo)+x.apartado+Math.abs(x.sinCap)+x.desperdicio > 0.0005)
     .sort((a,b)=>a.nombre.localeCompare(b.nombre));
 }
@@ -19816,7 +19871,7 @@ function pzpRender(){
   const C = _pzpCfgs || {};
   let h = `<div class="card" style="border:2px solid #7c3aed;padding:12px 14px">
     <div style="font-size:17px;font-weight:800">✂️ Inventario de piezas · ${D.mod}</div>
-    <p class="hint" style="margin:2px 0 0">Solo Dirección. Lo alimenta la hoja de corte del coordinador. ${D.cfg && D.cfg.modo==='real' ? '<strong>REAL:</strong> la merma del corte sí se descuenta del inventario oficial (hasta 10 % sola; más, la apruebas tú)' : '<strong>No cambia el inventario oficial (en hojas)</strong>'}; el coordinador no ve esto.${activo && D.cfg.auditoriaId ? (()=>{ const a = D.auds.find(y=>y.id===D.cfg.auditoriaId); return a ? ` Empezó con el conteo del <strong>${fCorta(diaLocal(a.fecha))}</strong>.` : ''; })() : ''}</p>
+    <p class="hint" style="margin:2px 0 0">Solo Dirección. Lo alimenta la hoja de corte del coordinador. ${D.cfg && D.cfg.modo==='real' ? '<strong>REAL:</strong> la merma del corte sí se descuenta del inventario oficial (hasta 10 % sola; más, la apruebas tú)' : '<strong>No cambia el inventario oficial (en hojas)</strong>'}; el coordinador no ve esto.${activo && D.cfg.auditoriaId ? (()=>{ const a = D.auds.find(y=>y.id===D.cfg.auditoriaId); const P = audPartida(D); return P ? ` Empieza en la <strong>auditoría del ${fCorta(P.dia)}</strong> (aplicada): lo de antes ya quedó contado.` : (a ? ` Empezó con el conteo del <strong>${fCorta(diaLocal(a.fecha))}</strong>.` : ''); })() : ''}</p>
     <div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px">${MODULOS.map(m=>{ const on = !!(C[m.nombre] && C[m.nombre].activo), sel = m.nombre===D.mod;
       return `<button class="chip ${sel?'on':''}" style="flex:none;white-space:nowrap" onclick="pzpElegirMod('${m.nombre}')">${on?'🟣 ':'⚪ '}${m.nombre}</button>`; }).join('')}</div>
   </div>`;
@@ -19893,8 +19948,9 @@ let _hcDias = {};
 function hcDiasCon(mod){
   const c = _hcDias[mod];
   if(!c || Date.now()-c.t > 60000){ _hcDias[mod] = Object.assign({}, c||{fechas:null}, {t:Date.now()});
-    db.collection('piezasPrueba').where('modulo','==',mod).get().then(sn=>{ const hs = sn.docs.map(d=>d.data()).filter(x=>x.tipo==='dia' && x.hojaCoord), docs = {}; hs.forEach(x=>{ docs[x.fecha] = x; });
-      const antes = JSON.stringify(hcFaltantes(mod)); _hcDias[mod] = {t:Date.now(), fechas:new Set(hs.map(x=>x.fecha)), docs}; // v360: las hojas, para saber si están completas
+    db.collection('piezasPrueba').where('modulo','==',mod).get().then(sn=>{ const all = sn.docs.map(d=>d.data()), hs = all.filter(x=>x.tipo==='dia' && x.hojaCoord), docs = {}; hs.forEach(x=>{ docs[x.fecha] = x; });
+      const partida = audPartida({audv:all.filter(x=>x.tipo==='audVerif')}); // v383: lo de antes de la última auditoría aplicada ya no falta
+      const antes = JSON.stringify(hcFaltantes(mod)); _hcDias[mod] = {t:Date.now(), fechas:new Set(hs.map(x=>x.fecha)), docs, partida}; // v360: las hojas, para saber si están completas
       if(JSON.stringify(hcFaltantes(mod))===antes && c && c.fechas) return; if(current==='home') renderHome(); if(current==='cierre') renderCierre(); }).catch(()=>{}); }
   return (_hcDias[mod]||{}).fechas || null;
 }
@@ -19905,8 +19961,8 @@ function hcFaltantes(mod){
   const C = hcCortesPorDia(mod, desde);
   // v360 (pedido por Dirección: «ocupo que anoten la hoja de corte diario»): desde V360_DESDE, una hoja guardada a la que le falta
   // un color que cortó el cierre (sin piezas ni «No se cortó») cuenta como hoja que falta.
-  const docs = (_hcDias[mod]||{}).docs || {};
-  return Object.keys(C).filter(d=>!hay.has(d) || (d >= V360_DESDE && hcColoresFaltan(docs[d], C[d]).length)).sort();
+  const docs = (_hcDias[mod]||{}).docs || {}, abs = audAbsorbe((_hcDias[mod]||{}).partida, movs, mod); // v383: lo que ya contó la última auditoría aplicada no falta
+  return Object.keys(C).filter(d=>!abs(d) && (!hay.has(d) || (d >= V360_DESDE && hcColoresFaltan(docs[d], C[d]).length))).sort();
 }
 function hcCortesPorDia(mod, desde){ const C = {};
   (movs||[]).filter(m=>m.tipo==='corte' && m.modulo===mod && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && m.fecha && diaLocal(m.fecha) > desde)
@@ -19958,8 +20014,8 @@ function hcActivo(mod){ const c = hcCfgDe(mod||modulo()); return !!(c && c.activ
 async function hcPdfBloqueo(mod, d){
   if(!esCoordinador() || !hcActivo(mod)) return false;
   try{ if(localStorage.getItem(hcDesbKey(mod))==='1') return false; }catch(e){}
-  try{ const sn = await db.collection('piezasPrueba').where('modulo','==',mod).get(); const hs = sn.docs.map(x=>x.data()).filter(x=>x.tipo==='dia' && x.hojaCoord), docs = {};
-    hs.forEach(x=>{ docs[x.fecha] = x; }); _hcDias[mod] = {t:Date.now(), fechas:new Set(hs.map(x=>x.fecha)), docs}; }catch(e){}
+  try{ const sn = await db.collection('piezasPrueba').where('modulo','==',mod).get(); const all = sn.docs.map(x=>x.data()), hs = all.filter(x=>x.tipo==='dia' && x.hojaCoord), docs = {};
+    hs.forEach(x=>{ docs[x.fecha] = x; }); _hcDias[mod] = {t:Date.now(), fechas:new Set(hs.map(x=>x.fecha)), docs, partida:audPartida({audv:all.filter(x=>x.tipo==='audVerif')})}; }catch(e){}
   const fs = hcFaltantes(mod).filter(x=>x <= d); if(!fs.length) return false;
   v360Ov('v361-pdf', hcBloqueoHtml(fs, 'pdf')); return true; }
 const hcBorrKey = (mod, f) => 'hcBorr_'+mod+'_'+f;
@@ -21187,7 +21243,7 @@ function pzpCapturaHtml(){
   const D = pzpD, R = pzpCalcular(D, pzpFecha, pzpCap), R0 = pzpCalcular(D, pzpDiaAntes(pzpFecha));
   if(!R) return '<div class="card">Falta elegir el conteo inicial.</div>';
   const info = R.porDia[pzpFecha] || {cortes:{}, puertas:{}, otros:[], insts:[]};
-  const faltan = R.avisos.filter(a=>a.falta && a.dia!==pzpFecha).map(a=>a.dia);
+  const faltan = pzpAvVig(R).filter(a=>a.falta && a.dia!==pzpFecha).map(a=>a.dia); // v383: sin lo de antes de la auditoría aplicada
   const guardada = D.dias.some(x=>x.fecha===pzpFecha);
   let h = `<div class="card">
     <div class="hint" style="margin:0 0 6px">📷 Con la foto de la Hoja de corte del cortador de ${D.mod}.</div>
@@ -21447,7 +21503,7 @@ function pzpCompararHtml(D, fin){
     const vA = (pzValorMedida(n.dim)*PZP_A) || n.area; // v276: misma valuación que el inventario (medida + sierra)
     pc.ap += p*vA; pc.ac += c*vA; pc.filas.push({k, n, p:fmtNum(p), c:fmtNum(c), d:fmtNum(c-p)}); });
   const okPieza = f => { const P = PIEZAS_AUDIT.find(x=>pzpNorm(x.dim)===f.n.dim); if(!P || !PZP_PRINCIPALES.includes(P.key)) return null; return Math.abs(f.d) <= Math.max(2, Math.abs(f.p)*0.05); };
-  const dias = R.dias.length, faltan = R.avisos.filter(a=>a.falta).length;
+  const dias = R.dias.length, faltan = pzpAvVig(R).filter(a=>a.falta).length;
   let todoBien = faltan===0;
   // v275: arriba los colores con diferencia; en cada color solo se ven los renglones que no cuadran
   // (los que cuadran quedan en "Ver las que cuadran"), para que no sea una lista enorme.
@@ -21479,9 +21535,9 @@ function pzpCompararHtml(D, fin){
 function pzpResumenHtml(){
   const R = pzpCalcular(pzpD); if(!R) return '';
   const rs = pzpResumen(R);
-  const faltan = R.avisos.filter(a=>a.falta).length;
+  const faltan = pzpAvVig(R).filter(a=>a.falta).length, P = R.partida, nD = P ? R.dias.filter(d=>!R.absorbido(d)).length : R.dias.length;
   return `<div class="card"><h3>¿Cuadran las piezas con las hojas?</h3>
-    <p class="hint" style="margin-top:0">Desde el conteo del ${new Date(R.base.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short'})} · ${R.dias.length} día(s) · ${faltan?`<span class="neg">${faltan} sin capturar</span>`:'todos capturados'}. Todo en hojas, medido por área real. "Oficial" es el cortado de la app (por rendimiento), solo de referencia: lo que manda es el conteo.</p>
+    <p class="hint" style="margin-top:0">${P?`Desde la auditoría del ${fCorta(P.dia)} (aplicada)`:`Desde el conteo del ${new Date(R.base.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short'})}`} · ${nD} día(s) · ${faltan?`<span class="neg">${faltan} sin capturar</span>`:'todos capturados'}. Todo en hojas, medido por área real. "Oficial" es el cortado de la app (por rendimiento), solo de referencia: lo que manda es el conteo.</p>
     <div class="wrap-x"><table><tr><th>Material</th><th style="text-align:right">Piezas</th><th style="text-align:right">Retazo</th><th style="text-align:right">Desp.</th><th style="text-align:right">Oficial</th></tr>
     ${rs.map(x=>`<tr><td><strong>${x.nombre.replace('Melamina ','')}</strong>${x.apartado>0.005?`<div class="hint" style="margin:0">apartado puertas ${fmtNum(x.apartado)}</div>`:''}${x.viejo>0.005?`<div class="hint" style="margin:0;color:#16a34a">♻️ ${fmtNum(x.viejo)} de retazo de antes</div>`:''}${Math.abs(x.sinCap)>0.005?`<div class="hint" style="margin:0;color:var(--bad)">sin capturar ${fmtNum(x.sinCap)}</div>`:''}</td><td style="text-align:right">${fmtNum(x.sueltas+x.armados)}<div class="hint" style="margin:0">${fmtNum(x.armados)} armadas</div></td><td style="text-align:right" class="${x.retazo<-0.01?'neg':''}">${fmtNum(x.retazo)}</td><td style="text-align:right">${fmtNum(x.desperdicio)}</td><td style="text-align:right">${x.oficial===null?'—':fmtNum(x.oficial)}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">Sin datos todavía.</td></tr>'}
     </table></div></div>`;
@@ -21496,20 +21552,40 @@ function pzpPiezasHtml(){
     <div class="wrap-x" style="margin-top:8px"><table><tr><th>Pieza</th><th style="text-align:right">Sueltas</th><th style="text-align:right">En armados</th><th style="text-align:right">Total</th></tr>
     ${ks.map(k=>{ const su = fmtNum((R.T[k]||0)-(R.AC[k]||0)); return `<tr><td>${R.N[k].n}<div class="hint" style="margin:0">${R.N[k].dim}</div></td><td style="text-align:right" class="${su<0?'neg':''}">${su}</td><td style="text-align:right">${fmtNum(R.AC[k]||0)}</td><td style="text-align:right"><strong>${fmtNum(R.T[k]||0)}</strong></td></tr>`; }).join('') || '<tr><td colspan="4" class="hint">Sin piezas.</td></tr>'}
     </table></div>
-    <p class="hint">Retazo: ${pzpH(R.ret[pzpColorDet]||0)} hojas · Desperdicio acumulado: ${pzpH(R.des[pzpColorDet]||0)} hojas</p></div>`;
+    <p class="hint">Retazo: ${pzpH(R.ret[pzpColorDet]||0)} hojas · Desperdicio ${R.partida?'desde la auditoría':'acumulado'}: ${pzpH((R.des[pzpColorDet]||0)-((R.des0||{})[pzpColorDet]||0))} hojas</p></div>`;
 }
 // ===== v258 (pedido por el usuario): "Debe haber" y conteo rápido diario =====
 // Por pieza y color: con cuántas iniciaste (conteo), cuántas se cortaron, cuántas se fueron en instalaciones,
 // otros movimientos, y cuántas debe haber hoy (sueltas + en armados).
 function pzpFlujo(R, k){
-  const f = (R.F||{})[k] || {}, g = x => f[x]||0;
-  return {ini:g('ini'), cort:g('corte')+g('ret'), inst:g('inst'), otros:g('regreso')+g('salida')+g('recorte')+g('otro')+g('correccion')+g('sinExplicar'), debe:R.T[k]||0, arm:R.AC[k]||0};
+  const f = (R.F||{})[k] || {}, g = x => f[x]||0, P = R.partida;
+  // otros = todo lo que no es conteo, corte ni instalación (antes no sumaba «auditoria» y la cuenta no daba)
+  if(!P) return {ini:g('ini'), cort:g('corte')+g('ret'), inst:g('inst'), otros:Object.keys(f).filter(s=>!['ini','corte','ret','inst'].includes(s)).reduce((t,s)=>t+(f[s]||0),0), debe:R.T[k]||0, arm:R.AC[k]||0};
+  // v383: desde la auditoría aplicada: lo que contaste + lo que pasó después. Lo que movió esa auditoría (aunque se aplicara
+  // otro día) es parte de lo que contaste, no un movimiento de después.
+  const fd = (R.FD||{})[k] || {}; let cort = 0, inst = 0, otros = 0;
+  Object.keys(fd).filter(d=>d > P.dia).forEach(d=>{ const o = fd[d]; Object.keys(o).forEach(s=>{ const v = Number(o[s])||0; if(s==='audAj') return;
+    if(s==='corte' || s==='ret') cort += v; else if(s==='inst') inst += v; else otros += v; }); });
+  return {desde:P, cont:(R.T[k]||0) - cort - inst - otros, cort, inst, otros, debe:R.T[k]||0, arm:R.AC[k]||0};
+}
+// v383: desde la auditoría aplicada, una pieza en 0 que no se contó ni se movió después no sale (antes salían todas las de la historia)
+function pzpFlujoMueve(R, k){ const x = pzpFlujo(R, k); return Math.abs(x.desde ? x.cont : (x.ini||0)) + Math.abs(x.cort) + Math.abs(x.inst) + Math.abs(x.otros) > 0.0005; }
+// v383: renglones del «día por día» desde la auditoría aplicada (o desde el conteo inicial si no hay)
+function pzpDiaPorDia(R, k){
+  const fd = (R.FD||{})[k] || {}, P = R.partida, x = P ? pzpFlujo(R, k) : null, out = []; let acum = 0;
+  if(P){ acum = x.cont; out.push({d:P.dia, txt:['📋 contaste en la auditoría'], ent:0, sal:0, acum, cont:true}); }
+  Object.keys(fd).sort().filter(d=>!P || d > P.dia).forEach(d=>{ const o = fd[d]; let ent = 0, sal = 0; const txt = [];
+    Object.keys(o).forEach(s=>{ if(P && s==='audAj') return; const v = Number(o[s])||0; if(v>0) ent += v; else sal += v; });
+    if(o.ini) txt.push('conteo inicial'); if(o.corte) txt.push('corte'); if(o.ret) txt.push('de retazo'); if(o.inst) txt.push('instalaciones'); if(o.regreso) txt.push('regresos'); if(o.salida) txt.push('garantía/merma'); if(o.recorte) txt.push('recorte'); if(o.correccion) txt.push('corrección de Dirección');
+    if(o.auditoria || o.audAj2 || (!P && o.audAj)) txt.push('auditoría'); if(o.sinExplicar) txt.push('sin explicar');
+    if(Math.abs(ent)+Math.abs(sal) < 0.0005) return; acum += ent + sal; out.push({d, txt, ent, sal, acum}); });
+  return out;
 }
 let pzpDebeAbiertas = new Set();
 function pzpDebeHtml(){
   const R = pzpCalcular(pzpD); if(!R) return '';
-  const ult = R.dias[R.dias.length-1], faltan = R.avisos.filter(a=>a.falta).map(a=>a.dia);
-  const keysDe = id => Object.keys(R.N).filter(k=>R.N[k].itemId===id && Object.keys(R.F[k]||{}).length && (Math.abs(R.T[k]||0) > 0.0005 || Object.values(R.F[k]).some(v=>Math.abs(v)>0.0005)));
+  const ult = R.dias[R.dias.length-1], faltan = pzpAvVig(R).filter(a=>a.falta).map(a=>a.dia), P = R.partida; // v383: lo de antes de la auditoría ya no falta
+  const keysDe = id => Object.keys(R.N).filter(k=>R.N[k].itemId===id && Object.keys(R.F[k]||{}).length && (Math.abs(R.T[k]||0) > 0.0005 || (P ? pzpFlujoMueve(R, k) : Object.values(R.F[k]).some(v=>Math.abs(v)>0.0005))));
   const ids = [...new Set(Object.values(R.N).map(n=>n.itemId))].filter(id=>keysDe(id).length).sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b)));
   if(!pzpColorDet || !ids.includes(pzpColorDet)) pzpColorDet = ids[0] || null;
   const negDe = id => keysDe(id).filter(k=>fmtNum((R.T[k]||0)-(R.AC[k]||0)) < 0).length;
@@ -21518,7 +21594,7 @@ function pzpDebeHtml(){
   const pill = (t, col, bg) => `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;color:${col};background:${bg};margin:2px 4px 0 0;white-space:nowrap">${t}</span>`;
   let h = `<div class="card" style="border:2px solid #7c3aed">
     <h3 style="margin:0">📋 ¿Cuántas piezas debe haber?</h3>
-    <p class="hint" style="margin:4px 0 0">Al cierre del <strong>${ult?pzpFmtDia(ult):'—'}</strong>. Cuenta: <strong>lo que había</strong> en el conteo inicial <strong>+ lo que se cortó − lo que se instaló</strong> (± regresos, garantías y mermas).</p>
+    <p class="hint" style="margin:4px 0 0">Al cierre del <strong>${ult?pzpFmtDia(ult):'—'}</strong>. Cuenta: ${P?`<strong>lo que contaste</strong> en la auditoría del ${pzpFmtDia(P.dia)}`:'<strong>lo que había</strong> en el conteo inicial'} <strong>+ lo que se cortó − lo que se instaló</strong> (± regresos, garantías y mermas).</p>
     ${faltan.length?`<div class="warn" style="margin-top:8px">⏳ Faltan ${faltan.length} día(s) por capturar (${faltan.map(pzpFmtDia).join(', ')}): estos números todavía no están completos.</div>`:''}
   </div>
   <div style="display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;margin:0 0 4px">${ids.map(id=>{ const on = id===pzpColorDet, n = negDe(id);
@@ -21531,14 +21607,9 @@ function pzpDebeHtml(){
   </div>`;
   h += ks.map(k=>{
     const N = R.N[k], x = pzpFlujo(R, k), su = fmtNum(x.debe - x.arm), op = pzpDebeAbiertas.has(k);
-    const flujo = [x.ini?pill('Había '+fmtNum(x.ini),'#334155','#e2e8f0'):'', x.cort?pill('+'+fmtNum(x.cort)+' cortadas','#15803d','#dcfce7'):'', x.inst?pill('−'+fmtNum(-x.inst)+' instaladas','#b91c1c','#fee2e2'):'', x.otros?pill((x.otros>0?'+':'−')+fmtNum(Math.abs(x.otros))+' otros','#92400e','#fef3c7'):''].join('');
-    // día por día
-    const fd = (R.FD||{})[k] || {}, dias = Object.keys(fd).sort(); let acum = 0;
-    const filas = dias.map(d=>{ const o = fd[d]; let ent = 0, sal = 0, txt = [];
-      Object.keys(o).forEach(src=>{ const v = o[src]; if(v>0) ent += v; else sal += v; });
-      if(o.ini) txt.push('conteo inicial'); if(o.corte) txt.push('corte'); if(o.ret) txt.push('de retazo'); if(o.inst) txt.push('instalaciones'); if(o.regreso) txt.push('regresos'); if(o.salida) txt.push('garantía/merma'); if(o.recorte) txt.push('recorte'); if(o.correccion) txt.push('corrección de Dirección');
-      acum += ent + sal;
-      return `<tr><td style="white-space:nowrap">${pzpFmtDia(d)}<div class="hint" style="margin:0">${txt.join(', ')}</div></td><td style="text-align:right;color:#15803d">${ent?'+'+fmtNum(ent):''}</td><td style="text-align:right;color:#b91c1c">${sal?'−'+fmtNum(-sal):''}</td><td style="text-align:right;font-weight:800" class="${fmtNum(acum)<0?'neg':''}">${fmtNum(acum)}</td></tr>`; }).join('');
+    const flujo = [x.desde?pill('Contaste '+fmtNum(x.cont),'#334155','#e2e8f0'):(x.ini?pill('Había '+fmtNum(x.ini),'#334155','#e2e8f0'):''), x.cort?pill('+'+fmtNum(x.cort)+' cortadas','#15803d','#dcfce7'):'', x.inst?pill('−'+fmtNum(-x.inst)+' instaladas','#b91c1c','#fee2e2'):'', Math.abs(x.otros)>0.0005?pill((x.otros>0?'+':'−')+fmtNum(Math.abs(x.otros))+' otros','#92400e','#fef3c7'):''].join('');
+    // día por día (v383: desde la auditoría aplicada)
+    const filas = pzpDiaPorDia(R, k).map(f=>`<tr><td style="white-space:nowrap">${pzpFmtDia(f.d)}<div class="hint" style="margin:0">${f.txt.join(', ')}</div></td><td style="text-align:right;color:#15803d">${f.ent?'+'+fmtNum(f.ent):''}</td><td style="text-align:right;color:#b91c1c">${f.sal?'−'+fmtNum(-f.sal):''}</td><td style="text-align:right;font-weight:800" class="${fmtNum(f.acum)<0?'neg':''}">${fmtNum(f.acum)}</td></tr>`).join('');
     return `<details class="card" style="padding:0" ${op?'open':''} ontoggle="if(this.open)pzpDebeAbiertas.add('${k}');else pzpDebeAbiertas.delete('${k}')">
       <summary class="pzp-sum" style="list-style:none;cursor:pointer;padding:12px 14px;display:block"><div style="width:100%">
         <div class="row" style="justify-content:space-between;gap:10px;flex-wrap:nowrap;align-items:flex-start">
@@ -21556,16 +21627,17 @@ async function pzpDebePDF(){
   const R = pzpCalcular(pzpD); if(!R) return;
   const MOR=[109,40,217], VER=[22,128,74], ROJ=[185,28,28];
   const ult = R.dias[R.dias.length-1];
-  const S = herrPdfBase('Closets Vera · Piezas: cuantas debe haber · '+pzpD.mod, `Desde el conteo del ${new Date(R.base.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short'})} hasta el ${ult?pzpFmtDia(ult):'-'}  ·  Debe haber = Inicio + Cortadas - Instaladas +/- Otros`, MOR);
+  const P = R.partida; // v383: desde la auditoría aplicada, «Inicio» es lo que se contó
+  const S = herrPdfBase('Closets Vera · Piezas: cuantas debe haber · '+pzpD.mod, `${P?'Desde la auditoria del '+pzpFmtDia(P.dia)+' (Inicio = lo que se conto)':'Desde el conteo del '+new Date(R.base.fecha).toLocaleDateString('es-MX',{day:'numeric',month:'short'})} hasta el ${ult?pzpFmtDia(ult):'-'}  ·  Debe haber = Inicio + Cortadas - Instaladas +/- Otros`, MOR);
   const ids = [...new Set(Object.values(R.N).map(n=>n.itemId))].sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b)));
   const fm = v => v ? String(fmtNum(v)) : '-';
   ids.forEach(id=>{
-    const ks = Object.keys(R.N).filter(k=>R.N[k].itemId===id && Object.keys(R.F[k]||{}).length).sort((a,b)=>R.N[b].area-R.N[a].area);
+    const ks = Object.keys(R.N).filter(k=>R.N[k].itemId===id && Object.keys(R.F[k]||{}).length && (!P || Math.abs(R.T[k]||0) > 0.0005 || pzpFlujoMueve(R, k))).sort((a,b)=>R.N[b].area-R.N[a].area);
     if(!ks.length) return;
     S.banda(String(pzpColor(id)), '', MOR);
     S.tabla([{t:'Pieza',w:54},{t:'Inicio',w:16},{t:'Cortadas',w:19},{t:'Instaladas',w:21},{t:'Otros',w:16},{t:'Debe haber',w:22},{t:'Sueltas / armadas',w:30}],
       ks.map(k=>{ const x = pzpFlujo(R, k), su = fmtNum(x.debe - x.arm);
-        return [String(R.N[k].n)+' '+String(R.N[k].dim), fm(x.ini), {t:x.cort?'+'+fmtNum(x.cort):'-', col:VER}, {t:x.inst?String(fmtNum(x.inst)):'-', col:ROJ}, x.otros?(x.otros>0?'+':'')+String(fmtNum(x.otros)):'-', {t:String(fmtNum(x.debe)), b:true}, {t:String(su)+' / '+String(fmtNum(x.arm)), col:su<0?ROJ:undefined}]; }), MOR);
+        return [String(R.N[k].n)+' '+String(R.N[k].dim), fm(x.desde ? x.cont : x.ini), {t:x.cort?'+'+fmtNum(x.cort):'-', col:VER}, {t:x.inst?String(fmtNum(x.inst)):'-', col:ROJ}, Math.abs(x.otros)>0.0005?(x.otros>0?'+':'')+String(fmtNum(x.otros)):'-', {t:String(fmtNum(x.debe)), b:true}, {t:String(su)+' / '+String(fmtNum(x.arm)), col:su<0?ROJ:undefined}]; }), MOR);
   });
   await S.fin(`Piezas_debe_haber_${pzpD.mod}.pdf`, 'Closets Vera · Inventario de piezas · '+pzpD.mod);
 }
@@ -21704,14 +21776,15 @@ async function pzpChkGuardar(){
 }
 function pzpComoVaHtml(){
   const R = pzpCalcular(pzpD); if(!R) return '';
-  const faltan = [...new Set(R.avisos.filter(a=>a.falta).map(a=>a.dia))], av = R.avisos.filter(a=>!a.falta);
-  const capt = R.dias.filter(d=>pzpD.dias.some(x=>x.fecha===d)).length;
+  // v383: desde la auditoría aplicada (lo de antes ya quedó contado)
+  const faltan = [...new Set(pzpAvVig(R).filter(a=>a.falta).map(a=>a.dia))], av = pzpAvVig(R).filter(a=>!a.falta), diasV = R.partida ? R.dias.filter(d=>!R.absorbido(d)) : R.dias;
+  const capt = diasV.filter(d=>pzpD.dias.some(x=>x.fecha===d)).length;
   const ch = (pzpD.chks||[]).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha))[0];
   const chMal = ch ? (ch.piezas||[]).filter(p=>p.dif < -1).length : 0;
   const tile = (n, t, col, sub) => `<div style="flex:1;min-width:0;padding:10px;border-radius:12px;background:${col}1a;border:1px solid ${col}55;text-align:center"><div style="font-size:22px;font-weight:900;color:${col}">${n}</div><div style="font-size:12px;font-weight:700">${t}</div>${sub?`<div class="hint" style="margin:2px 0 0;font-size:11px">${sub}</div>`:''}</div>`;
   let h = `<div class="card"><h3 style="margin-top:0">📊 Cómo va el inventario de piezas</h3>
     <div style="display:flex;gap:8px">
-      ${tile(capt+' / '+R.dias.length, 'días capturados', faltan.length?'#d97706':'#16a34a', faltan.length?faltan.length+' por capturar':'al corriente')}
+      ${tile(capt+' / '+diasV.length, R.partida?'días desde la auditoría':'días capturados', faltan.length?'#d97706':'#16a34a', faltan.length?faltan.length+' por capturar':'al corriente')}
       ${tile(av.length, 'avisos', av.length?'#dc2626':'#16a34a', av.length?'revisar abajo':'todo en orden')}
       ${tile(ch?(chMal?'⚠️ '+chMal:'✅'):'—', 'último conteo', ch?(chMal?'#dc2626':'#16a34a'):'#64748b', ch?pzpFmtDia(ch.fecha):'sin conteos')}
     </div>
@@ -21724,7 +21797,7 @@ function pzpComoVaHtml(){
 }
 function pzpAvisosHtml(){
   const R = pzpCalcular(pzpD); if(!R) return '';
-  const av = R.avisos.filter(a=>!a.falta).sort((a,b)=>(b.dia||'9').localeCompare(a.dia||'9'));
+  const av = pzpAvVig(R).filter(a=>!a.falta).sort((a,b)=>(b.dia||'9').localeCompare(a.dia||'9')); // v383: sin lo de antes de la auditoría aplicada
   return `<div class="card"><h3>⚠️ Avisos para revisar</h3>${av.length ? av.map(a=>`<div class="warn" style="${a.falta?'':'background:#fdecec;border-color:#f0a9a6;border-left-color:#e0453f;color:#8a1f1b'}">${a.dia?`<strong>${pzpFmtDia(a.dia)}</strong> · `:''}${a.t}${a.falta?` <button class="btn small" style="min-height:30px;padding:4px 10px;margin-left:6px" onclick="pzpFecha='${a.dia}';pzpCap=null;pzpTab='captura';pzpRender()">Capturar</button>`:''}</div>`).join('') : '<p class="hint">✅ Sin avisos.</p>'}
     <p class="hint">Los avisos no cambian nada: son para revisar con el coordinador.</p></div>`;
 }
@@ -22827,11 +22900,18 @@ async function dirCorrCargar(forzar){
           const por = modCoordNombre(mod);
           if(calc.length) out.push({tipo:'hcCalc', id:'hcc_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:calc, re:calc.every(f=>f.re)});
           if(mal.length) out.push({tipo:'hcMal', id:'hcm_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:mal}); });
-      }catch(e){ console.warn('v376 cuadre / hoja de corte', e); } }
+      }catch(e){ console.warn('v376 cuadre / hoja de corte', e); }
+      // v383 (Dirección, 19-dic): lo que la última auditoría aplicada dejó sin terminar: lo cortado para puertas que se quitó sin medirlo
+      // y el cuadre del cortado que quedó en «Recontar» (no se movía nada y la app no daba cómo terminarlo).
+      try{ const aus = P.filter(x=>x.tipo==='audVerif' && x.modulo===mod).sort((a,b)=>String(a.tomado||a.fecha).localeCompare(String(b.tomado||b.fecha))), ua = aus[aus.length-1];
+        if(ua && audAplicada(ua) && diaLocal(ua.tomado||ua.fecha) >= hace14){ const x = await audPendCalc(mod, ua, mm, I); if(x) out.push(x); } }catch(e){ console.warn('v383 puertas / recontar', e); } }
   }catch(e){ console.warn('dirCorr', e); return; }
   const firma = xs => JSON.stringify(xs.map(x=>x.id+'|'+((x.filas||[]).length)));
   const cambio = firma(out)!==firma(_dirCorr); _dirCorr = out; if(cambio && current==='home' && typeof enDirModo==='function' && enDirModo()) renderHomeDir(); }
 function dirCorrFila(x){ // renglón de «Por decidir»
+  if(x.tipo==='puertasAud'){ const ps = x.filas.filter(f=>f.tipo==='puerta'), rs = x.filas.filter(f=>f.tipo==='recontar'); // v383
+    return {t:`${x.mod}: ${ps.length?'puertas cortadas que la auditoría del '+fCorta(x.dia)+' quitó sin medir':'cuadre de la auditoría del '+fCorta(x.dia)+' en «Recontar»'}`,
+      s:[...ps.map(f=>`${pzpColor(f.itemId)}: ${f.calles.map(c=>c.dir).filter(Boolean).join(', ')||'sin calle'} (${fmtNum(f.D)} h)`), ...rs.map(f=>`${pzpColor(f.itemId)}: cuadre ${f.difNew>0?'+':''}${fmtNum(f.difNew)} sin aplicar`)].join(' · ')+' · tú decides'}; }
   if(x.tipo==='cierre') return {t:`${x.mod}: el cierre del ${fCorta(x.dia)} descontó de más`, s:x.filas.slice().sort((a,b)=>(b.hoja?1:0)-(a.hoja?1:0) || (b.antes-b.ahora)-(a.antes-a.ahora)).slice(0,3).map(f=>`${fmtNum(f.antes - f.ahora)} ${f.hoja?(f.deMas?'hojas de más de ':'hojas cortadas de ')+f.n.replace(/^Melamina /,''):f.u+' de '+f.n}`).join(' · ')+(x.filas.length>3?` y ${x.filas.length-3} más`:'')+' · el celular no tenía lo último'};
   if(x.tipo==='noCorte') return {t:`${x.mod}: dice que no cortó ${pzpColor(x.itemId)} el ${fCorta(x.dia)}`, s:`El cierre marcó ${fmtNum(x.q)} hoja(s) · tú decides si se quita el corte`};
   if(x.tipo==='cuadre') return {t:`${x.mod}: el cuadre del cortado de la auditoría del ${fCorta(x.dia)} quedó viejo`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: ${fmtNum(Math.abs(f.baja))} hoja(s) ${f.baja<0?'de más':'de menos'} en el cortado`).join(' · ')+' · cambió algo después de contar'};
@@ -22873,6 +22953,28 @@ function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) r
       <div class="card" style="margin-top:8px;border:2px solid ${REC_COL.ok};font-size:14.5px">${recHtml('ok', 'corrige el cuadre', 'Tú contaste las piezas: con esto el cortado queda como lo contaste. No es deuda y no cambia las hojas completas. No corrijas nada más de ese día: se descontaría dos veces.')}</div>
       <div class="card" style="margin-top:8px;border:2px solid #16a34a"><b>✅ Al corregir</b><div style="margin-top:3px;font-size:14.5px">Se anula el cuadre de cada color y se hace el nuevo. El PDF de la auditoría sale con el cuadre nuevo. Queda anotado quién lo corrigió y qué decía antes.</div>
       <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:#16a34a" onclick="dirCorrCuadre('${x.id}')">✅ Corregir el cuadre</button>${botNo}</div>`; }
+  else if(x.tipo==='puertasAud'){ // v383
+    const blk = f => { const col = herrEsc(pzpColor(f.itemId)), bot2 = 'width:100%;min-height:46px;margin-top:8px;background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none';
+      if(f.tipo==='puerta'){ const cs = f.calles.length ? f.calles : [{dir:'', dia:null, h:null, inst:false}], si = f.st==='recontar' ? fmtNum(f.difNew + f.D) : fmtNum(f.D);
+        const ret = (f.retMed||[]).length ? f.retMed.map(r=>`${fmtNum(r.w)}×${fmtNum(r.h)}${Number(r.q)>1?' ×'+r.q:''}`).join(', ') : 'ninguno';
+        const estado = f.st==='recontar' ? `El cuadre de ${col} quedó en «Recontar»: el cortado no se ha movido.` : f.st==='ok' ? `El cuadre de ${col} ya se aplicó: el cortado también bajó lo de la puerta.` : 'Por la puerta, el cortado no se movió.';
+        return `<div class="card" style="margin-top:8px;border:2px solid #7c3aed">
+          <div style="font-size:17px;font-weight:900">🚪 ${col} · ${fmtNum(f.D)} hoja(s) apartadas</div>
+          ${cs.map(c=>`<div style="font-size:14.5px;margin-top:3px">Puerta para <b>${herrEsc(c.dir||'(sin calle)')}</b>${c.h?` · ${fmtNum(c.h)} hoja(s) cortadas`:''}${c.dia?' el '+fCorta(c.dia):''} · ${c.inst?'<b style="color:#15803d">ya se instaló</b>':'<b>todavía no se instala</b>'}</div>`).join('')}
+          <div class="hint" style="margin:6px 0 0;font-size:13.5px">En la auditoría no se midió y la app la quitó de lo apartado. ${estado} Retazos de ${col} que mediste: ${ret}.</div>
+          <button class="btn" style="width:100%;min-height:50px;margin-top:10px;background:#7c3aed" onclick="dirCorrPuerta('${x.id}','${f.itemId}','esta')">✅ Estaba en el taller (no la medí)</button>
+          <div class="hint" style="margin:4px 0 0">Lo cortado para la puerta regresa${cs.some(c=>c.inst)?' (como retazo: ya se instaló)':' a lo apartado'} y ${Math.abs(si)<0.0005?'el cortado no se mueve':`el cortado ${si<0?'baja':'sube'} ${fmtNum(Math.abs(si))}`}${f.st==='recontar'?' (lo demás del cuadre)':''}.</div>
+          <button class="btn" style="${bot2}" onclick="dirCorrPuerta('${x.id}','${f.itemId}','no')">📏 La medí como retazo, o ya no estaba</button>
+          <div class="hint" style="margin:4px 0 0">${f.st==='recontar' ? (Math.abs(f.difNew)<0.0005?'Se termina el cuadre: el cortado no se mueve.':`Se aplica el cuadre completo: el cortado ${f.difNew<0?'baja':'sube'} ${fmtNum(Math.abs(f.difNew))}.`) : 'No se mueve nada.'}</div></div>`; }
+      return `<div class="card" style="margin-top:8px;border:2px solid #0e7490">
+        <div style="font-size:17px;font-weight:900">🔁 ${col} · cuadre en «Recontar»</div>
+        <div style="font-size:14.5px;margin-top:3px">Lo que contaste (piezas y retazos) es <b>${fmtNum(Math.abs(f.difNew))}</b> hoja(s) ${f.difNew<0?'menos':'más'} que el cortado de la app. Quedó sin aplicar.</div>
+        <button class="btn" style="width:100%;min-height:50px;margin-top:10px;background:#0e7490" onclick="dirCorrPuerta('${x.id}','${f.itemId}','aplicar')">✅ Aplicar el cuadre (el cortado ${f.difNew<0?'baja':'sube'} ${fmtNum(Math.abs(f.difNew))})</button>
+        <button class="btn" style="${bot2}" onclick="dirCorrPuerta('${x.id}','${f.itemId}','dejar')">Dejarlo así (se ajusta en la próxima auditoría)</button></div>`; };
+    const ps = x.filas.filter(f=>f.tipo==='puerta');
+    html = `<div style="font-size:19px;font-weight:900;padding:0 4px">🔍 ${x.mod} · auditoría del ${fCorta(x.dia)}</div>
+      ${ps.length?`<div class="card" style="margin-top:8px;border:2px solid ${REC_COL.ojo};font-size:14.5px">${recHtml('ojo', 'pregúntale a '+herrEsc(modCoordNombre(x.mod)), `si ${ps.length===1?'esa puerta estaba':'esas puertas estaban'} en el taller cuando contaste. ${ps.length===1?'Si estaba y no la mediste':'Si estaban y no las mediste'} como retazo: «✅ Estaba en el taller». Así no se descuentan dos veces.`)}</div>`:''}
+      ${x.filas.map(blk).join('')}`; }
   else if(x.tipo==='hcCalc'){ // v376
     html = `<div style="font-size:19px;font-weight:900;padding:0 4px">✂️ ${x.mod} · hoja de corte del ${fCorta(x.dia)}</div>
       <div class="card" style="margin-top:8px;border:2px solid #ca8a04"><b>Qué pasó</b><div style="margin-top:3px;font-size:14.5px">${herrEsc(x.por||'El coordinador')} anotó un poco más de lo que se cortó porque el retazo salió de lo que sobró de las hojas para puertas. La app no contaba ese retazo ahí: tomó la hoja como error y <b>no calculó la merma</b>. Ese material sigue en el cortado.</div>
@@ -23008,6 +23110,45 @@ async function audCuadreRecalcPend(hid, C){ const g = await db.collection('pieza
   const difs = (h.difs||[]).map(d=>{ const f = C.find(z=>z.k===d.k); if(!f || (h.resol||{})[d.k]) return d;
     return Object.assign({}, d, {teo:f.teoNew, dif:fmtNum((Number(d.dif)||0) + (Number(d.teo)||0) - f.teoNew), tarde:{antes:d.teo}}); });
   await db.collection('piezasPrueba').doc(hid).update({difs, cuadreCorr:(h.cuadreCorr||[]).concat([{en:new Date().toISOString(), por:getCurrentUserEmail?getCurrentUserEmail():'', antesDeAplicar:true, filas:C.map(f=>({k:f.k, teoOld:f.teoOld, teoNew:f.teoNew}))}])}); }
+// v383: lo pendiente de la última auditoría aplicada: lo apartado para puertas que se quitó sin medir (pendAj) y los cuadres en «Recontar».
+async function audPendCalc(mod, h, mm, I){
+  const t = h.tomado || h.fecha, rev = h.pendRev || {}, resol = h.resol || {}, pa = h.pendAj || {}, filas = [];
+  const cu = id => (h.difs||[]).find(d=>d.k==='c_'+id && d.cuadre);
+  // el cuadre con lo de antes de contar que cambió después (igual que v376)
+  const difNew = d => { let cN = Number(d.teo)||0; try{ cN = fmtNum(cortadoHastaMod(mod, d.itemId, t, mm, I)); }catch(e){} return fmtNum((Number(d.dif)||0) + (Number(d.teo)||0) - cN); };
+  const ids = Object.keys(pa).filter(id=>Number(pa[id]) > 0.05*PZP_A && !rev[id]);
+  let D = null, R0 = null;
+  if(ids.length){ D = await pzpLeer(mod); R0 = pzpCalcular(Object.assign({}, D, {audv:(D.audv||[]).filter(a=>a.id!==h.id)}), t); }
+  ids.forEach(id=>{ const d = cu(id), st = d ? (((resol[d.k]||{}).acc)||null) : null, ap = Number(pa[id])||0, pi = ((R0 && R0.pendInfo)||{})[id] || {ap:[]};
+    const us = (D.logs||[]).filter(l=>(l.fecha||'') > t && !l.cambiadaPor && l.estado!=='rechazado' && (pzpInstPiezas(l)||[]).some(q=>q.itemId===id && PZP_A_LA_MEDIDA.includes(q.n))).map(l=>({dia:l.fechaDia||diaLocal(l.fecha), calle:l.calle||''}));
+    filas.push({tipo:'puerta', itemId:id, k:'c_'+id, ap, D:fmtNum(ap/PZP_A), st, difNew:d?difNew(d):0, calles:(pi.ap||[]).map(a=>({dir:String(a.dir||'').trim(), dia:a.dia, h:a.h, inst:!pzpApAbierta(a, us)})), retMed:(h.retMed||{})[id]||[]}); });
+  (h.difs||[]).filter(d=>d.cuadre && String(d.k).startsWith('c_') && d.itemId && ((resol[d.k]||{}).acc)==='recontar' && !ids.includes(d.itemId) && !rev[d.itemId])
+    .forEach(d=>filas.push({tipo:'recontar', itemId:d.itemId, k:d.k, st:'recontar', difNew:difNew(d)}));
+  return filas.length ? {tipo:'puertasAud', id:'pa_'+h.id, mod, audId:h.id, dia:diaLocal(t), filas} : null;
+}
+async function dirCorrPuerta(id, itemId, acc){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return; const f = x.filas.find(z=>z.itemId===itemId); if(!f) return;
+  const col = pzpColor(itemId), quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), terminaCuadre = f.st==='recontar' && acc!=='dejar';
+  let mover = 0, piezas = null; // mover: lo que cambia el cortado (+ sube, − baja)
+  if(f.tipo==='puerta'){ if(acc==='esta'){ mover = f.st==='recontar' ? fmtNum(f.difNew + f.D) : fmtNum(f.D); piezas = (f.calles||[]).some(c=>c.inst) ? 'retazo' : 'apartado'; } else mover = f.st==='recontar' ? fmtNum(f.difNew) : 0; }
+  else if(acc==='aplicar') mover = fmtNum(f.difNew);
+  const txt = acc==='dejar' ? 'Se queda en «Recontar» (no se mueve nada) y ya no te sale.' : `${Math.abs(mover)>0.0005 ? `El cortado de ${col} ${mover<0?'baja':'sube'} ${fmtNum(Math.abs(mover))} hoja(s).` : 'El cortado no se mueve.'}${piezas==='apartado'?' Lo cortado para la puerta regresa a lo apartado.':piezas==='retazo'?' Lo de la puerta queda como retazo (ya se instaló).':''}`;
+  if(!confirm(`${x.mod} · auditoría del ${fCorta(x.dia)} · ${col}\n\n${txt}\n\n¿Seguir?`)) return;
+  if(Math.abs(mover) > 0.0005 && !(await v360Pin('mover el cortado de '+col))) return;
+  try{ const ref = db.collection('piezasPrueba').doc(x.audId), g = await ref.get(), h = g && g.data ? g.data() : null; if(!h) return alert('No encontré la auditoría.');
+    const it = CATALOGO.find(i=>i.id===itemId)||{}, k = f.k;
+    if(Math.abs(mover) > 0.0005){ const base = {modulo:x.mod, itemId, itemNombre:it.nombre||itemId, fecha:ahora, estado:'aprobado', creadoPor:quien, hojaDiaId:x.audId, difK:terminaCuadre ? k : k+'#puertas', motivo:'audCortado',
+        nota:`Auditoría ${fCorta(x.dia)} · Cortado: cuadre con las piezas y retazos contados · ${f.tipo==='puerta' ? (acc==='esta' ? 'la puerta cortada ('+((f.calles||[]).map(c=>c.dir).filter(Boolean).join(', ')||'sin calle')+') estaba en el taller y no se midió' : 'la puerta se midió como retazo o ya no estaba') : 'cuadre que estaba en «Recontar»'}`};
+      if(mover < 0) await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'merma', lado:'cortado', cantidad:-mover}));
+      else await db.collection('movimientos').doc(cryptoId()).set(Object.assign({}, base, {tipo:'ajuste', cantidad:mover, completasDelta:0, cortadoDelta:mover})); }
+    const upd = {pendRev:Object.assign({}, h.pendRev||{}, {[itemId]:{acc, por:quien, en:ahora, mover, piezas, ap:f.ap||0}})};
+    if(terminaCuadre){ upd.resol = Object.assign({}, h.resol||{}, {[k]:{acc:'ok', por:quien, en:ahora, desdeRecontar:true}}); upd.recontar = (h.recontar||[]).filter(z=>z!==k); }
+    if(piezas==='apartado'){ const pa = Object.assign({}, h.pendAj||{}); delete pa[itemId]; upd.pendAj = pa; }
+    if(piezas==='retazo') upd.retAj = Object.assign({}, h.retAj||{}, {[itemId]:Math.round((Number((h.retAj||{})[itemId])||0) + (Number(f.ap)||0))});
+    await ref.update(upd);
+  }catch(e){ return alert('Error: '+e.message); }
+  toast('✅ Listo'); _dirCorrT = 0; _dirHCT = 0; await dirCorrCargar(true);
+  if((_dirCorr||[]).some(z=>z.id===id)) dirCorrAbrir(id); else { const ov = document.getElementById('dir-corr'); if(ov) ov.remove(); }
+  if(current==='home') renderHome(); }
 async function dirCorrCuadre(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return;
   if(!(await v360Pin('corregir el cuadre de la auditoría del '+fCorta(x.dia)))) return;
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
@@ -23052,6 +23193,7 @@ async function audTardeAntes(hid){ const h = (_hdDifs.docs||[]).find(x=>x.id===h
   toast('✅ Diferencias actualizadas con lo que llegó después. Revísalas y decide.'); renderHome(); return true; }
 dirCorrCierre = unaSolaVez('dirCorrCierre', dirCorrCierre); dirCorrNoCorte = unaSolaVez('dirCorrNoCorte', dirCorrNoCorte); dirCorrAud = unaSolaVez('dirCorrAud', dirCorrAud); dirCorrNoEs = unaSolaVez('dirCorrNoEs', dirCorrNoEs);
 dirCorrCuadre = unaSolaVez('dirCorrCuadre', dirCorrCuadre); dirCorrHc = unaSolaVez('dirCorrHc', dirCorrHc); // v376
+dirCorrPuerta = unaSolaVez('dirCorrPuerta', dirCorrPuerta); // v383
 
 
 // ===== v363 · Te recomiendo (pedido por Dirección, 9-dic: «¿hay manera de que yo lo solucione sin preguntarte?») =====
