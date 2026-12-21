@@ -92,6 +92,11 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Sistema nuevo por módulo** (v296+): Paso 0 / conteo inicial → cierre del turno → hoja de corte del cortador →
   hoja del día (conteo diario con firma) → actas firmadas. El conteo inicial deja el módulo exactamente con lo contado (`resets`).
   **Lo anterior al reset ya no afecta** el inventario.
+  **Desde v383 la última auditoría APLICADA es el nuevo punto de partida** (pedido por Dirección, 19-dic: todas sus diferencias decididas,
+  `audAplicada`, `audPartida`): lo de ese día o antes (`audAbsorbe`; el mismo día solo si no se cortó después de contar) ya no sale como pendiente
+  en ¿Todo fluye? (movimientos del cortado sin piezas, hoja de corte que falta), «Antes de contar», el candado del coordinador (`hcFaltantes`) ni
+  el inventario de piezas («Contaste X», `R.partida`, `R.absorbido`, `R.des0`, `R.sinCap0`, `pzpAvVig`; lo que movió esa auditoría es la fuente
+  `audAj`). Los números no cambian: sus diferencias ya eran movimientos. Si agregas un aviso o pendiente con fecha, que respete el punto de partida.
   Dirección captura el conteo inicial desde «🧮 Conteo inicial (lo capturas tú)» en el Inicio del módulo (`audConteoDir`, v335); la pestaña 📋 Auditoría en módulos del sistema nuevo abre la auditoría de verificación.
   **Desde v339 el conteo de un módulo del sistema nuevo se pasa a hojas por medida** (`audValMedida`, `valorMedida`), igual que
   descuentan las instalaciones y la hoja de corte; un conteo con receta se revalúa al usarlo (`audRevaluarMedida`). Para los ya
@@ -118,7 +123,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   de más por datos viejos (`cierreViejoCalc`), ✂️ «No se cortó» del coordinador y 🔍 auditoría con la hoja de corte de un día anterior que llegó tarde
   (`audTardeCalc`). Desde v376 también: 🔍 cuadre del cortado de la última auditoría que quedó viejo porque después cambió algo de antes de contar
   (`audCuadreFilas`, `dirCorrCuadre`) y ✂️ hojas de corte de después de la última auditoría sin merma porque «no cabían» por poquito (`hcCalc`,
-  «Calcular la merma», `dirCorrHc`) o que de verdad no cuadran (`hcMal`). Si agregas otro error que se pueda corregir solo, que salga ahí con su explicación y su botón.
+  «Calcular la merma», `dirCorrHc`) o que de verdad no cuadran (`hcMal`). Desde v383: 🚪 lo que la última auditoría aplicada dejó sin terminar
+  (`audPendCalc`, `dirCorrPuerta`, `pendRev`): lo cortado para puertas que quitó sin medir (`pendAj`; «✅ Estaba en el taller» lo regresa y mueve el
+  cortado solo lo demás del cuadre) y el cuadre en «Recontar» («Aplicar» o «Dejarlo así»). Si agregas otro error que se pueda corregir solo, que salga ahí con su explicación y su botón.
   Desde v363 («💡 Te recomiendo», `recMerma`, `recSx`, `recHerr`) cada cosa que decide Dirección dice qué haría la app y por qué (solo enseña).
   Si agregas algo nuevo a «Por decidir», ponle su recomendación; lo que solo se sabe en el taller va como «Pregúntale a …».
   Domingo no se revisa nada del día. Los celulares de cada módulo cuentan solo coordinadores; los demás aparatos van a `A`.
@@ -197,9 +204,13 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - PDF: Debe haber · Hay · Falta/Sobra (sin la decisión, v350), hojas completas, herrajes y conteo de piezas. Desde v354 el cuadre
     del cortado sale aparte en el PDF («Ajuste del cortado»).
   - Desde v350 salen todas las piezas de todos los colores; las que la app dice 0 (`cero`) solo cuentan si encuentras alguna (`audVCta`).
-  - **Desde v345 la auditoría es el punto de partida de piezas y cortado:** se miden los retazos por color (`retMed`, también lo
-    apartado para puertas); al guardar, el inventario de piezas queda como se contó (`audVAjustePz`) y el renglón de cuadre por color
-    (`audVCuadre`, motivo `audCortado`, excluido del inventario de piezas) deja el cortado oficial igual. El cuadre no es deuda automática.
+  - **Desde v345 la auditoría es el punto de partida de piezas y cortado:** se miden los retazos por color (`retMed`); al guardar, el
+    inventario de piezas queda como se contó (`audVAjustePz`) y el renglón de cuadre por color (`audVCuadre`, motivo `audCortado`, excluido del
+    inventario de piezas) deja el cortado oficial igual. El cuadre no es deuda automática. Desde v383 lo cortado para puertas que no se han
+    instalado tiene su renglón 🚪 por color con la calle (`ap_<color>`, `apart`): «✅ Sí está» lo deja apartado y cuenta en el cuadre; solo
+    «❌ No está» lo quita (`pendAj`; antes se quitaba al revisar el retazo del color). «✅ Lo demás de este grupo sí está» no contesta los
+    retazos de un color con retazo anotado ni las puertas (`audVTodoNo`), y antes de guardar avisa lo que se va a borrar sin medir.
+    Los muebles armados contados en la auditoría son la lista de armados desde ahí.
 - **Cierre y hoja de corte al día** (v360, sección «v360 · Cierre y hoja de corte al día»):
   - Antes del cierre y de la hoja del día, `alDiaRevisar` (usa `revisarAlDia` de `db.js`) y `cierreSinLlegar`: si un día con trabajo no tiene cierre
     en ESE celular, pregunta «¿Hiciste el cierre del sáb 5?»; si sí, no sigue hasta que llegue (Dirección desbloquea con PIN). Origen: Saltillo, lun 7

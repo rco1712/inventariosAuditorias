@@ -4,6 +4,33 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v383 — 21-dic-2026
+
+- **La auditoría aplicada es el nuevo punto de partida.** Dirección, 19-dic: «cuando yo aplico una auditoría debería empezar todo de ahí… aplicar
+  la auditoría es un nuevo punto de partida en inventario e inventario de piezas». Los números ya salían de la auditoría (sus diferencias son
+  movimientos); lo que no: avisos y pantallas seguían contando desde el conteo inicial. Ahora la última auditoría aplicada (todas sus diferencias
+  decididas, `audAplicada`/`audPartida`) es el punto de partida y lo de ese día o antes (`audAbsorbe`) ya no sale:
+  - ¿Todo fluye?: «movimientos del cortado sin piezas» (Escobedo 26-nov y 1-dic, Apodaca 27 y 29-nov) y «falta la hoja de corte».
+  - «Antes de contar» y el candado de la hoja de corte del coordinador (`hcFaltantes`) tampoco cuentan días que ya contó la auditoría.
+  - Inventario de piezas: «Empieza en la auditoría del …»; «📋 Debe haber» dice «Contaste X» (lo que movió esa auditoría, aunque se aplicara otro
+    día, va dentro de lo contado: fuente `audAj`) y el día por día empieza ahí; «Cómo va», avisos, «sin capturar» y desperdicio, desde la auditoría
+    (`R.partida`, `R.absorbido`, `R.des0`, `R.sinCap0`). Una pieza en 0 que no se movió después ya no sale.
+  - Muebles armados: los contados en la auditoría (antes seguían los del conteo inicial) y nunca más piezas en armados que las que debe haber:
+    se quitaron 34 avisos falsos «faltan N sueltas». Solo avisa cuando el total queda en negativo.
+  - No cambia ningún número del inventario ni de piezas (revisado con el respaldo del 18-dic: total, retazo, apartado, desperdicio y piezas
+    contra cortado iguales en los 3 módulos).
+- **Por decidir: 🚪 lo que la última auditoría aplicada dejó sin terminar** (`audPendCalc`, `dirCorrPuerta`). Lo cortado para puertas que la auditoría
+  quitó sin medirlo (`pendAj`) — Apodaca 18-dic: Terni 206 (Gris 1.97) y Valencia 203 (Cenizo 1.08); Saltillo 14-dic: Retorno de los osos #310
+  (Choco 2.62) — y el cuadre del cortado que quedó en «Recontar» (no se movía nada y la app no daba cómo terminarlo). «✅ Estaba en el taller (no la
+  medí)»: lo apartado regresa (como retazo si la puerta ya se instaló) y el cortado se mueve solo lo demás del cuadre (o sube lo que se descontó de la
+  puerta si el cuadre ya se aplicó). «📏 La medí como retazo, o ya no estaba»: se aplica el cuadre como estaba. Un «Recontar» sin puertas: «Aplicar
+  el cuadre» o «Dejarlo así». Solo la última auditoría aplicada del módulo, 14 días. Recomienda preguntarle al coordinador. Con PIN.
+- **La auditoría ya no borra retazos ni puertas sin medirlos.** «✅ Lo demás de este grupo sí está» ya no dice «No hay retazos» de un color con
+  retazos anotados (antes los borraba y bajaba el cortado: Escobedo y Saltillo nunca midieron un retazo en sus 5 auditorías; 13.7 y 5.9 hojas) ni
+  contesta las puertas. Lo cortado para puertas que no se han instalado tiene su renglón 🚪 por color, con la calle (`ap_<color>`, «✅ Sí está» /
+  «❌ No está»): si está, se queda apartado y cuenta en el cuadre; solo «No está» lo quita (`pendAj`). Antes de guardar, un aviso con lo que se va a
+  borrar sin medir. El PDF de la auditoría enseña ese renglón. «Recontar» de un cuadre dice que te sale en «Por decidir».
+
 ## v382 — 18-dic-2026
 
 - **Vehículos: kilometraje y qué se le hizo en cada mantenimiento, y los vehículos van en el respaldo.** Dirección, 18-dic (se lo pidieron: «reporte
