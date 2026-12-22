@@ -4,6 +4,12 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v386 — 22-dic-2026
+
+- **Taquetes en bolsitas de 100.** Dirección, 22-dic: «si meten 10, son 10 bolsitas de 100». La unidad dice «bolsitas de 100» y la app ya no
+  sugiere dividir entre 100: lo que se escribe es lo que se guarda. Desde 100 solo confirma «¿Son 113 BOLSITAS?»; en el cierre no pregunta si es
+  lo que hay o menos. Origen: Saltillo, 10 y 15-dic, 123 y 119 bolsitas quedaron en 1.22 y 1.19 por aceptar la conversión de la v251.
+
 ## v385 — 21-dic-2026
 
 - **Puertas: el alto otra vez hasta 3.20 m.** Dirección, 21-dic: con la puerta de 2.00 × 3.65 m se vio que el fijo de 202 × 138 no sale; «estaba bien el candado que tenía antes». Se deshace la v384 (`PUERTA_MED.alMax` 320).
