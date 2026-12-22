@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v388';
+const APP_VERSION = 'v389';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -1440,6 +1440,7 @@ const HOME_SECCIONES = {
   veh:{t:'Vehículos', c:'#0369a1'}
 };
 function renderHome(){
+  document.body.classList.toggle('dir3', esAdmin()); // v389: relieve en los botones de Dirección
   if(esAdmin()) return dirModo ? renderHomeDir() : renderHomeModDir(); // Dirección (v178)
   const sec = {mat:[], dia:[], dir:[], ped:[], herr:[], veh:[]};
   const t = (icon, titulo, sub, js, s, badge) => sec[s].push(`<button class="tile" style="--tc:${HOME_SECCIONES[s].c}" onclick="${js}" title="${String(sub).replace(/"/g,'&quot;')}">${badge?`<span class="tile-b ${badge.k}">${badge.t}</span>`:''}<span class="tile-ic">${homeIcon(icon)}</span><span class="tile-t">${titulo}</span><span class="tile-s">${sub}</span></button>`);
@@ -8768,7 +8769,7 @@ function verifDetalleHtml(l){
   const hojas = cs.filter(x=>esHoja(x.it)), otros = cs.filter(x=>!esHoja(x.it));
   const fila = x => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)"><span>${x.it.nombre}</span><strong style="white-space:nowrap">${fmtNum(x.q)} ${x.it.unidad}</strong></div>`;
   const cap = l.fecha ? new Date(l.fecha).toLocaleString('es-MX',{weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
-  return `${l.salioOk && !l.noSalio && !(l.verif&&l.verif.estado)?`<div style="margin:4px 0;padding:6px 8px;border-radius:8px;background:rgba(22,163,74,.12);color:#15803d;font-weight:800;font-size:13px">🚚 El coordinador dice que sí salió (Hoja del día ${fCorta(diaLocal(l.salioOk.en))})</div>`:''}${l.noSalio && !(l.verif&&l.verif.estado)?`<div style="margin:4px 0;padding:6px 8px;border-radius:8px;background:rgba(220,38,38,.12);color:#dc2626;font-weight:800;font-size:13px">⚠️ El coordinador dice que NO salió (Hoja del día ${fCorta(diaLocal(l.noSalio.en))})</div>`:''}${extrasLogHtml(l)}
+  return `${l.salioOk && !l.noSalio && !(l.verif&&l.verif.estado)?`<div style="margin:4px 0;padding:6px 9px;border-radius:9px;background:#16994a;color:#fff;font-weight:800;font-size:13px">🚚 El coordinador dice que sí salió (Hoja del día ${fCorta(diaLocal(l.salioOk.en))})</div>`:''}${l.noSalio && !(l.verif&&l.verif.estado)?`<div style="margin:4px 0;padding:6px 9px;border-radius:9px;background:#dc1f2e;color:#fff;font-weight:800;font-size:13px">⚠️ El coordinador dice que NO salió (Hoja del día ${fCorta(diaLocal(l.noSalio.en))})</div>`:''}${extrasLogHtml(l)}
     <details style="margin-top:4px"><summary style="cursor:pointer;font-size:12.5px;color:var(--sub);list-style:none">📦 ${verifMat(l)} <span style="color:var(--brand);font-weight:700;white-space:nowrap">· Ver todo ▾</span></summary>
       <div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:13px">
         ${hojas.length?`<div style="font-weight:800;margin-bottom:2px">🪵 Melamina / MDF</div>${hojas.map(fila).join('')}`:''}
@@ -8848,7 +8849,7 @@ function verifIrA(id){ const l = (verifLogs||[]).find(x=>x.id===id); if(!l) retu
 // v341 (pedido por el usuario: «la app es un espejo de lo que hay físico»): 📄 Ficha de la instalación. En un solo
 // lugar, todo lo que le pasó: quién la capturó y cuándo, tu verificación, lo que decidió el coordinador, el acta de
 // regreso y CADA movimiento de material con su estado. Solo consulta: no mueve nada.
-function instFichaLinkHtml(l){ return (l && esAdmin()) ? `<button class="btn small" style="margin:6px 0 0;padding:4px 10px;min-height:30px;font-size:12.5px;background:transparent;color:#0e7490;border:1px solid #0e7490;box-shadow:none" onclick="event.stopPropagation();instFicha('${l.id}')">📄 Ficha completa</button>` : ''; }
+function instFichaLinkHtml(l){ return (l && esAdmin()) ? `<button class="b3 b3a" style="margin:6px 0 0;padding:5px 11px 9px;border-radius:10px;font-weight:800;font-size:13px" onclick="event.stopPropagation();instFicha('${l.id}')">📄 Ficha completa</button>` : ''; }
 async function instFicha(id){
   const L = (verifLogs && verifLogs.length) ? verifLogs : (instLog||[]);
   const l = L.find(x=>x.id===id); if(!l) return;
@@ -9010,7 +9011,8 @@ function verifPintar(){
   const pend = delDia.filter(verifPorRevisar).sort(porCalle), hechas = delDia.filter(l=>!verifPorRevisar(l)).sort(porCalle);
   const nCalle = {}; pend.forEach(l=>{ const k = calleK(l); if(k) nCalle[k] = (nCalle[k]||0)+1; });
   const rojo = pend.length && verifDiasAtras(verifDia)>VERIF_DIAS_ROJO;
-  const btn = (id, acc, t, c) => `<button class="btn small" style="min-height:44px;padding:6px 8px;${verifPanel&&verifPanel.id===id&&verifPanel.acc===acc?`background:${c}`:`background:transparent;color:${c};border:1.5px solid ${c};box-shadow:none`}" onclick="verifAccion('${id}','${acc}')">${t}</button>`;
+  // v389: botones con relieve, dibujo y qué va a pasar (los colores dicen qué hacen). La lista sigue completa, como siempre.
+  const btn = (id, acc, t, d, cl, ic) => `<button class="b3 b3f ${cl}${verifPanel&&verifPanel.id===id&&verifPanel.acc===acc?' on':''}" onclick="verifAccion('${id}','${acc}')">${ico3(ic,23,3)}<span style="min-width:0">${t}${d?`<small>${d}</small>`:''}</span></button>`;
   const tarjeta = l => { const M = MODULOS.find(m=>m.nombre===l.modulo)||{color:'#666'};
     if(verifOcupadas.has(l.id)) return verifOcupadaHtml(l);
     if(verifReinstPend(l)) return `<div class="card" style="padding:12px;border-left:6px solid ${M.color};border-top:2px solid #0e7490;border-right:2px solid #0e7490;border-bottom:2px solid #0e7490">
@@ -9020,7 +9022,7 @@ function verifPintar(){
         <div class="hint" style="margin:2px 0 0">${l.modulo}${verifQuien(l)?' · '+verifQuien(l):''} · el ${fCorta(l.fechaDia)} no se instalaron; el coordinador dice que ya se instalaron</div>
         <div class="hint" style="margin:2px 0 0;font-size:12.5px">Ya estaban descontadas: no se mueve material.</div></div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
-        ${btn(l.id,'reok','✅ Sí se instalaron','#16a34a')}${btn(l.id,'reno','❌ No se instalaron','#dc2626')}</div></div>`;
+        ${btn(l.id,'reok','Sí se instalaron','No mueve material','b3v','ok')}${btn(l.id,'reno','No se instalaron','Sigue pendiente','b3r','no')}</div></div>`;
     return `<div class="card" style="padding:12px;border-left:6px solid ${M.color}">
       <div style="display:flex;gap:8px;align-items:flex-start"><span style="font-size:22px">${l.categoria==='Puerta'?'🚪':'🗄️'}</span><div style="flex:1;min-width:0">
         <strong style="font-size:15px">${l.descripcion}</strong>${calleHtml(l,true)}
@@ -9028,16 +9030,17 @@ function verifPintar(){
         ${verifPospHtml(l)}
         ${(l.fechaDia && l.fecha && diaLocal(l.fecha)!==l.fechaDia && !l.verif && !l.pospuesta) ? `<div style="margin:8px 0 0;padding:9px 11px;border-radius:10px;background:#fde047;color:#1a1a1a;border:2px solid #d97706;font-size:13.5px"><strong>⚠️ Se capturó el ${fCorta(diaLocal(l.fecha))}, pero dice que se instaló el ${fCorta(l.fechaDia)}.</strong> Revisa que sí esté en el reporte del grupo del ${fCorta(l.fechaDia)}.${true?`<div style="margin-top:6px"><button class="btn small" style="background:#b45309" onclick="verifCambiarFecha('${l.id}')">📅 Es del ${fCorta(diaLocal(l.fecha))}: cambiar la fecha</button></div>`:''}</div>` : ''}
         ${verifDetalleHtml(l)}${instFichaLinkHtml(l)}</div></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
-        ${btn(l.id,'ok','✅ Se instaló','#16a34a')}${btn(l.id,'no','❌ No se instaló','#dc2626')}
-        ${btn(l.id,'modelo','❓ No coincide o faltó algo','#3E5CDE')}${esAdmin()?btn(l.id,'dup','🗂️ Se capturó de más','#6b7280'):''}
-        ${reagendable(l)?`<div style="grid-column:1/-1;display:grid">${btn(l.id,'otro','⏳ Se instala otro día (solo puertas)','#7c3aed')}</div>`:''}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px">
+        ${btn(l.id,'ok','Se instaló','Queda descontado','b3v','ok')}${btn(l.id,'no','No se instaló','Regresa el material','b3r','no')}
+        ${btn(l.id,'modelo','No coincide','O faltó algo','b3n','ed')}${esAdmin()?btn(l.id,'dup','Se capturó de más','Está repetida','b3s','cp'):''}
+        ${reagendable(l)?`<div style="grid-column:1/-1;display:grid">${btn(l.id,'otro','Se instala otro día','Solo puertas','b3m','reloj')}</div>`:''}</div>
       ${verifPanel && verifPanel.id===l.id ? verifPanelHtml(l) : ''}</div>`; };
   $('#main').innerHTML = `${esAdmin()?cambiosRotosHtml():''}
     <div class="card" style="padding:12px;border:2px solid ${rojo?'#dc2626':'#0e7490'}">
       <div style="font-size:17px;font-weight:900">🔍 Verificar instalaciones</div>
       ${modChips?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${modChips}</div>`:''}
       <p class="hint" style="margin:10px 0 0">${verifDia?`<strong>${verifMod}</strong> · instaladas el <strong>${nomDia(verifDia)}</strong>`:'No hay instalaciones'} · compáralas con el reporte del grupo de instalaciones de ese día.</p>
+      ${delDia.length?`<div style="margin-top:9px"><div style="display:flex;justify-content:space-between;font-weight:900;font-size:14px"><span>Llevas ${hechas.length} de ${delDia.length}</span><span>${pend.length?`faltan ${pend.length}`:'✅ listo'}</span></div><div style="height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:5px"><div style="height:100%;border-radius:9px;width:${Math.round(hechas.length/delDia.length*100)}%;background:${pend.length?'linear-gradient(90deg,#fbbf24,#e4600a)':'#16994a'}"></div></div></div>`:''}
       ${rojo?`<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(220,38,38,.12);color:#dc2626;font-weight:700">⚠️ Estas tienen ${verifDiasAtras(verifDia)} días sin revisar.</div>`:''}
       ${chips?`<div class="chips" style="margin-top:8px;flex-wrap:wrap">${chips}</div>`:''}
     </div>
@@ -10646,16 +10649,16 @@ function renderMasCoordNuevo(){
 // Una lista para Dirección y otra para el coordinador. Al final, «📖 Qué quiere decir cada palabra», con las palabras
 // que usa la app en todos lados. Para agregar una duda: un renglón [ícono, pregunta, [pasos], js de «Llévame ahí»].
 const AYUDA_DIR = [
-  ['🔍','Verificar las instalaciones', ['🏠 Hoy → 🧭 Tu día → 1 🔍 Verificar.','Compara cada una con el reporte de instalaciones y el grupo.','Elige: ✅ Se instaló · ❌ No se instaló · ❓ No coincide o faltó algo · 🗂️ Se capturó de más.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
+  ['🔍','Verificar las instalaciones', ['🏠 Hoy → «Instalaciones por verificar» (si no hay, el botón «Verificar» de abajo).','Compara cada una con el reporte de instalaciones y el grupo.','Elige: ✅ Se instaló · ❌ No se instaló · ❓ No coincide o faltó algo · 🗂️ Se capturó de más.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
   ['🗂️','Una instalación se capturó dos veces', ['En 🔍 Verificar abre la que sobra y toca «🗂️ Se capturó de más».','Te enseña las otras capturas de esa calle: revisa que de verdad sea la repetida.','Elige si su material regresa al inventario (lo normal) o no.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
   ['❌','No se instaló o se instaló otra cosa', ['No se hizo: en 🔍 Verificar toca «❌ No se instaló». El coordinador decide a dónde va el material y firma el Acta de regreso.','Otro modelo o faltó algo: toca «❓ No coincide». El coordinador captura lo que de verdad se instaló y te vuelve a salir.','La merma del acta te llega a ✅ Por decidir.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
-  ['✅','Aprobar o rechazar lo pendiente', ['🏠 Hoy → 🧭 Tu día → 2 ✅ Por decidir.','Ahí está, en una sola lista, todo lo que solo tú decides.','Toca el botón de cada renglón.'], "_dirPasoAbierto[2]=true;setView('home');window.scrollTo(0,0)"],
+  ['✅','Aprobar o rechazar lo pendiente', ['🏠 Hoy → «Por decidir» (lo rojo).','Ahí está, en una sola lista, todo lo que solo tú decides.','Toca el botón de cada renglón.'], "_dirPasoAbierto[2]=true;setView('home');window.scrollTo(0,0)"],
   ['🧩','Piezas sin explicar', ['En ✅ Por decidir toca «🧩 Piezas sin explicar».','Lee lo que contestó el coordinador de cada pieza.','💰 Cobrar = deuda del coordinador (no vuelve a descontar material) · No cobrar = queda anotado.'], 'pzSxDirAbrir()'],
-  ['✏️','Corregir un número mal capturado', ['Si la app ya lo encontró, sale en 2 ✅ Por decidir con su botón «Corregir» o «Decidir» (un cierre que descontó de más, «no se cortó», una auditoría con datos que llegaron tarde o una puerta cortada que la auditoría quitó sin medir).','Si no: 🏠 Hoy → 4 ✏️ Hacer un movimiento → módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
-  ['✂️','Corregir la hoja de corte', ['4 ✏️ Hacer un movimiento → módulo → «✂️ Hoja de corte».','Cambia la fecha al día que quieres corregir.','Una pieza anotada con otro nombre: «🔁 Corregir pieza mal anotada», abajo en esa pantalla.'], 'dirMovAbrir()'],
-  ['📋','Hacer la auditoría y sacar su PDF', ['Pestaña 📋 Auditoría → escoge el módulo → «▶ Empezar». El 📌 Paso 0 no es para la auditoría: va solo con el conteo inicial («🧮 Arrancar desde cero»).','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','En cada color mide los ♻️ retazos (ancho × alto × cuántos) y contesta 🚪 si está lo cortado para puertas que no se han instalado (no lo midas como retazo). Al aplicar, el renglón «Cortado: cuadre» deja el cortado igual a lo contado (no es deuda).','Al aplicarla, la auditoría es el nuevo punto de partida: lo de antes ya no te sale como pendiente. Si algo quedó sin terminar (un «Recontar» del cortado o una puerta cortada que no se midió), te sale en 2 ✅ Por decidir con su botón.','Luego, en 📋 Auditoría → «💰 Diferencias por decidir»: primero contesta «🔎 Antes de aplicar» (la app te enseña solo lo raro: números muy distintos, lo que más falta, cortado que se va a quitar…) y entonces sale el botón de aplicar. Si se te pasó medir un retazo o una puerta cortada, ahí mismo toca «📐 Medir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'audDirAbrir()'],
-  ['📱','Un celular no tiene la versión nueva', ['En 3 🚦 ¿Todo fluye? sale qué celular está atrasado.','Pídele al coordinador que cierre la app por completo y la vuelva a abrir.','Si le sale «Hay una versión nueva», que toque «Actualizar».'], "_dirPasoAbierto[3]=true;setView('home');window.scrollTo(0,0)"],
-  ['💾','Descargar el respaldo para la revisión', ['🏠 Hoy → 🌙 Revisión de la noche → «💾 Descargar respaldo» (también en ☰ Más).','Mándalo después de los cierres (alrededor de las 10 pm).'], 'respaldoDesdeInicio()']
+  ['✏️','Corregir un número mal capturado', ['Si la app ya lo encontró, sale en «Por decidir» con su botón «Corregir» o «Decidir» (un cierre que descontó de más, «no se cortó», una auditoría con datos que llegaron tarde o una puerta cortada que la auditoría quitó sin medir).','Si no: 🏠 Hoy → «Hacer un movimiento» → módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
+  ['✂️','Corregir la hoja de corte', ['🏠 Hoy → «Hacer un movimiento» → módulo → «✂️ Hoja de corte».','Cambia la fecha al día que quieres corregir.','Una pieza anotada con otro nombre: «🔁 Corregir pieza mal anotada», abajo en esa pantalla.'], 'dirMovAbrir()'],
+  ['📋','Hacer la auditoría y sacar su PDF', ['Pestaña 📋 Auditoría → escoge el módulo → «▶ Empezar». El 📌 Paso 0 no es para la auditoría: va solo con el conteo inicial («🧮 Arrancar desde cero»).','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','En cada color mide los ♻️ retazos (ancho × alto × cuántos) y contesta 🚪 si está lo cortado para puertas que no se han instalado (no lo midas como retazo). Al aplicar, el renglón «Cortado: cuadre» deja el cortado igual a lo contado (no es deuda).','Al aplicarla, la auditoría es el nuevo punto de partida: lo de antes ya no te sale como pendiente. Si algo quedó sin terminar (un «Recontar» del cortado o una puerta cortada que no se midió), te sale en «Por decidir» con su botón.','Luego, en 📋 Auditoría → «💰 Diferencias por decidir»: primero contesta «🔎 Antes de aplicar» (la app te enseña solo lo raro: números muy distintos, lo que más falta, cortado que se va a quitar…) y entonces sale el botón de aplicar. Si se te pasó medir un retazo o una puerta cortada, ahí mismo toca «📐 Medir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'audDirAbrir()'],
+  ['📱','Un celular no tiene la versión nueva', ['En 🏠 Hoy → «Sin prisa» → «Celulares sin actualizar» sale quién está atrasado.','Pídele al coordinador que cierre la app por completo y la vuelva a abrir.','Si le sale «Hay una versión nueva», que toque «Actualizar».'], "_dirPasoAbierto[3]=true;setView('home');window.scrollTo(0,0)"],
+  ['💾','Descargar el respaldo para la revisión', ['🏠 Hoy → «Respaldo de la noche» → «Descargar» (también en ☰ Más).','Mándalo después de los cierres (alrededor de las 10 pm).'], 'respaldoDesdeInicio()']
 ];
 const AYUDA_COORD = [
   ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
@@ -15311,14 +15314,19 @@ async function cargarPendDir(forzar){
 // sola: hoja del día, reporte de salida, cierre, hoja de corte, piezas contra cortado, celulares) · 4 ✏️ Hacer un movimiento.
 // Solo acomoda lo que ya existía: cada renglón lleva a la pantalla de siempre y no mueve nada del inventario.
 // v388 (pedido por Dirección, 22-dic: «se ve muy apagado», colores por importancia): color lleno. 🔴 decides tú · 🟠 no fluye · 🟡 sin prisa.
-const PRI = {rojo:{o:0, ic:'🔴', n:'Decides tú', bg:'linear-gradient(135deg,#e11d2e,#a80f1d)', c:'#e11d2e', tx:'#fff', sub:'#ffe4e6'},
-  nar:{o:1, ic:'🟠', n:'No fluye', bg:'linear-gradient(135deg,#f26a0a,#c2410c)', c:'#f26a0a', tx:'#fff', sub:'#fff1e6'},
-  ama:{o:2, ic:'🟡', n:'Sin prisa', bg:'linear-gradient(135deg,#fde047,#fbbf24)', c:'#eab308', tx:'#3b2503', sub:'#5c3d07'},
-  ok:{o:3, ic:'🟢', n:'Al día', bg:'linear-gradient(135deg,#1fae54,#14803c)', c:'#16a34a', tx:'#fff', sub:'#dcfce7'}};
+// v389 (Dirección, 22-dic, escogió la 1 y la 5): botones con relieve y dibujo; el color dice qué hace: verde sí · rojo no · naranja corregir · azul abrir · gris dejarlo.
+const ICO3 = {ok:'<path d="M4 12.5l5 5L20 6.5"/>', no:'<path d="M6 6l12 12M18 6L6 18"/>', ed:'<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/>', cp:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>', lupa:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/>', puerta:'<rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M14.5 12v1"/>', envio:'<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', cel:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>', lista:'<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', reloj:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', dinero:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M14.8 9.2c-.6-.8-1.6-1.2-2.8-1.2-1.6 0-2.8.8-2.8 2s1.200 1.700 2.800 2 2.800.8 2.800 2-1.200 2-2.800 2c-1.200 0-2.300-.5-2.900-1.300"/>', pieza:'<rect x="3.500" y="3.500" width="7" height="17" rx="1"/><rect x="13.500" y="3.500" width="7" height="8" rx="1"/><rect x="13.500" y="14.500" width="7" height="6" rx="1"/>', alerta:'<path d="M12 3.500L21.500 20h-19z"/><path d="M12 10v4.500M12 17.300v.1"/>', herr:'<path d="M14.500 6.500a4 4 0 015-3.800l-2.600 2.600 1.800 1.800 2.600-2.600a4 4 0 01-5.300 4.900L8.500 17a2.100 2.100 0 01-3-3l7.500-7.500"/>', carro:'<path d="M3 16V7h10v9M13 10h4.500L21 13v3h-8"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>', nube:'<path d="M12 4v10M8 10.500l4 4 4-4M5 19h14"/>', mover:'<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>', duda:'<circle cx="12" cy="12" r="8.500"/><path d="M9.600 9.500a2.500 2.500 0 114 2c-.9.700-1.600 1.200-1.600 2.200M12 16.800v.1"/>', ir:'<path d="M9 5l7 7-7 7"/>', abajo:'<path d="M5 9l7 7 7-7"/>'};
+const ico3 = (k, t, w) => `<svg width="${t||24}" height="${t||24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||2.6}" stroke-linecap="round" stroke-linejoin="round">${ICO3[k]||ICO3.alerta}</svg>`;
+const ico3De = t => /verificar/i.test(t) ? 'lupa' : /aprobar/i.test(t) ? 'lista' : /puerta/i.test(t) ? 'puerta' : /reporte de salida/i.test(t) ? 'envio' : /celular/i.test(t) ? 'cel' : /saldar|diferencia/i.test(t) ? 'dinero' : /piezas|cortado|hoja de corte/i.test(t) ? 'pieza' : /cierre|firmar|hoja del d/i.test(t) ? 'reloj' : /cuadre|corregir|ajust|cambio de modelo/i.test(t) ? 'ed' : 'alerta';
+const PRI = {rojo:{o:0, c2:'#e5484d', ic:'🔴', n:'Decides tú', bg:'#dc1f2e', c:'#e11d2e', tx:'#fff', sub:'#ffe4e6'},
+  nar:{o:1, c2:'#f0761d', ic:'🟠', n:'No fluye', bg:'#d95400', c:'#f26a0a', tx:'#fff', sub:'#fff1e6'},
+  ama:{o:2, c2:'#d39a08', ic:'🟡', n:'Sin prisa', bg:'#fbbf24', c:'#eab308', tx:'#3b2503', sub:'#5c3d07'},
+  ok:{o:3, c2:'#16a34a', ic:'🟢', n:'Al día', bg:'#16994a', c:'#16a34a', tx:'#fff', sub:'#dcfce7'}};
 const PRI_BAJA = /^Celular sin actualizar|sin saldar$|sin explicar de antes/; // lo que puede esperar
 const priMod = x => !x ? 'ok' : x.rojo ? 'rojo' : (x.w||[]).some(y=>y.k==='nar') ? 'nar' : (x.w||[]).length ? 'ama' : 'ok';
 function pendDirHtml(){
   const fila = (ic, t, sub, c, btn, js) => `<div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:linear-gradient(0deg,${c}1f,${c}1f),var(--card);border:1px solid ${c};margin-top:8px"><span style="font-size:20px">${ic}</span><div style="flex:1;min-width:0"><strong style="font-size:14px">${t}</strong>${sub?`<div class="hint" style="margin:2px 0 0;font-size:12.5px">${sub}</div>`:''}</div>${btn?`<button class="btn small" style="background:${c};flex:none" onclick="${js}">${btn}</button>`:''}</div>`;
+  const SU = [], suelto = (k, ico, t, d, btn, js) => { SU.push({k, ico, t, d:d||'', btn, js}); }; // v389: lo que no es de un módulo
   const MS = {}; // semáforo: rojo = te toca decidir · nar = algo no fluye
   // v387: además guarda POR QUÉ (w): corto para el botón (s), completo (t), detalle (d) y a dónde lleva (js)
   const mark = (mod, k, lab, js, t, d, pri) => { if(!mod) return; const x = (MS[mod] = MS[mod] || {rojo:0, nar:0, tl:[], w:[]}); x[k]++; if(lab && x.tl.length < 2) x.tl.push(lab);
@@ -15333,6 +15341,7 @@ function pendDirHtml(){
   if(nApr) D.push(fila('✅', `${nApr} captura${nApr===1?'':'s'} por aprobar`, apr.map(k=>k+' '+_dirAprPorMod[k]).join(' · ')+' · mermas, garantías, entradas, salidas…', '#16a34a', 'Aprobar', "irA('apr')"));
   // v360: lo que se corrige con un botón (cierre con datos viejos, «No se cortó», auditoría con datos que llegaron tarde)
   if((_garDir.xs||[]).length){ const xs = _garDir.xs, nr = xs.filter(l=>l.retorno.noRegreso).length;
+    suelto('rojo','ok',`${xs.length} garantía${xs.length===1?'':'s'} ya contestada${xs.length===1?'':'s'}`,[...new Set(xs.map(l=>l.modulo))].join(' · ')+(nr?` · ${nr} no regresó`:''),'Ver','garDirAbrir()');
     D.push(fila('🛠️', `${xs.length} garantía(s) ya contestaron si regresó el material`, [...new Set(xs.map(l=>l.modulo))].join(' · ')+(nr?` · ${nr} no regresó`:'')+' · tú solo tocas «Enterado»', '#7c3aed', 'Ver', 'garDirAbrir()')); }
   (_dirCorr||[]).forEach(x=>{ const f = dirCorrFila(x); mark(x.mod,'rojo','🔧 algo por corregir', `dirCorrAbrir('${x.id}')`, String(f.t).replace(x.mod+': ','').replace(/^./,c=>c.toUpperCase()), f.s); D.push(fila((x.tipo==='noCorte'||x.tipo==='hcCalc'||x.tipo==='hcMal')?'✂️':x.tipo==='puertasAud'?'🚪':(x.tipo==='aud'||x.tipo==='cuadre')?'🔍':'🔧', f.t, f.s, '#dc2626', (x.tipo==='noCorte'||x.tipo==='puertasAud')?'Decidir':x.tipo==='hcMal'?'Ver':'Corregir', `dirCorrAbrir('${x.id}')`)); });
   (_dirRotos||[]).forEach(x=>mark(x.n.modulo,'rojo','🔁 cambio sin terminar', `verifDia='';verifMod='${x.n.modulo}';verifPanel=null;irA('verif')`, 'Cambio de modelo sin terminar', x.n.calle||''));
@@ -15341,28 +15350,30 @@ function pendDirHtml(){
   { const hn = herrNoCuadran(); if(hn.length){ const por = {}; hn.forEach(c=>{ por[c.modulo]=(por[c.modulo]||0)+c.herrajes.filter(h=>!h.ok).length; });
     Object.keys(por).forEach(k=>mark(k,'rojo','🔩 herrajes del cierre', "irA('herrcuad')", 'Herrajes del cierre que no cuadran'));
     D.push(fila('🔩', `Herrajes del cierre que no cuadran: ${Object.values(por).reduce((a,b)=>a+b,0)}`, Object.keys(por).map(k=>k+' '+por[k]).join(' · ')+' · aceptas o rechazas lo que contó el coordinador', '#dc2626', 'Decidir', "irA('herrcuad')")); } }
-  { const gs = prestFaltGrupos(''); if(gs.length){ gs.forEach(g=>{ mark(g.a,'rojo','🚚 no llegó completo', "_dirPasoAbierto[2]=true;setView('home')", 'Un envío no llegó completo', g.itemNombre||''); });
+  { const gs = prestFaltGrupos(''); if(gs.length){ gs.forEach(g=>{ mark(g.a,'rojo','🚚 no llegó completo', "const e=document.getElementById('prest-falt'); if(e) e.scrollIntoView({behavior:'smooth'})", 'Un envío no llegó completo', g.itemNombre||''); });
     D.push(fila('🚚', `No llegó completo: ${gs.length}`, gs.slice(0,3).map(g=>g.de+' → '+g.a+' · '+g.itemNombre).join(' · '), '#dc2626', 'Ver', "const e=document.getElementById('prest-falt'); if(e) e.scrollIntoView({behavior:'smooth'})")); } }
-  { const ms = Object.keys(_dirSobAnt||{}); if(ms.length) D.push(fila('♻️', `Sobrantes de antes: ${ms.reduce((t,k)=>t+_dirSobAnt[k],0)}`, ms.map(k=>k+' '+_dirSobAnt[k]).join(' · ')+' · si siguen en el taller, pásalos a retazos; si no, ciérralos', '#16a34a', 'Ver', `entrarModulo('${ms[0]}','sob')`)); } // v356
+  { const ms = Object.keys(_dirSobAnt||{}); if(ms.length) suelto('ama','pieza',`Sobrantes de antes: ${ms.reduce((t,k)=>t+_dirSobAnt[k],0)}`,ms.map(k=>k+' '+_dirSobAnt[k]).join(' · '),'Ver',`entrarModulo('${ms[0]}','sob')`); if(ms.length) D.push(fila('♻️', `Sobrantes de antes: ${ms.reduce((t,k)=>t+_dirSobAnt[k],0)}`, ms.map(k=>k+' '+_dirSobAnt[k]).join(' · ')+' · si siguen en el taller, pásalos a retazos; si no, ciérralos', '#16a34a', 'Ver', `entrarModulo('${ms[0]}','sob')`)); } // v356
+  if(_dirCpz) suelto('rojo','pieza',`Conteo de piezas por decidir: ${_dirCpz}`,'','Decidir',"irA('cpz')");
   if(_dirCpz) D.push(fila('🧩', `Conteo de piezas por decidir: ${_dirCpz}`, 'Revisa y decide si se aplica', '#0e7490', 'Ver', "irA('cpz')"));
   { const ms = Object.keys(_dirSx||{}).filter(k=>(_dirSx[k].pend||[]).length), q = k => _dirSx[k].pend.reduce((t,e)=>t+(Number(e.q)||0),0); // v341
     if(ms.length){ ms.forEach(k=>mark(k,'rojo','🧩 piezas sin explicar', 'pzSxDirAbrir()', q(k)+' piezas sin explicar'));
       D.push(fila('🧩', `Piezas sin explicar: ${ms.reduce((t,k)=>t+q(k),0)}`, ms.map(k=>k+' '+q(k)).join(' · ')+' · tú decides si se cobran', '#c2410c', 'Decidir', 'pzSxDirAbrir()')); } }
   (_valPend||[]).forEach(x=>{ mark(x.mod,'rojo','🔧 ajuste del conteo', `valAbrir('${x.mod}')`, 'Falta ajustar el conteo inicial'); D.push(fila('🔧', `${x.mod}: falta ajustar el conteo inicial`, fmtNum(Math.abs(x.total))+' hojas de cortado', '#dc2626', 'Ver', `valAbrir('${x.mod}')`)); });
-  const H = herrCache, Vh = vehCache, A = [];
-  if(H){ const nP = herrPendientes(H).length; if(nP) D.push(fila('🧰', `${nP} de herramienta por aprobar`, 'Compras, altas y correcciones', '#c2410c', 'Aprobar', "irA('herrapr')"));
+  const H = herrCache, Vh = vehCache, A = [], filaA = (k, ico, ic, t, sub, c, btn, js) => { suelto(k, ico, t, sub, btn, js); return fila(ic, t, sub, c, btn, js); };
+  if(H){ const nP = herrPendientes(H).length; if(nP) suelto('rojo','herr',`${nP} de herramienta por aprobar`,'Compras, altas y correcciones','Aprobar',"irA('herrapr')"); if(nP) D.push(fila('🧰', `${nP} de herramienta por aprobar`, 'Compras, altas y correcciones', '#c2410c', 'Aprobar', "irA('herrapr')"));
     const nRec = herrPorRecibir(H).length, avD = herrAvisosDir(H), fR = ferRecibidosSinVer(H), nRecEnv = herrEnviosRecibidos(H).length;
-    if(nRec) A.push(fila('🏢', `${nRec} herramienta${nRec===1?'':'s'} en camino al almacén`, 'Toca "Ya la recibí" cuando la tengas', '#0891b2', 'Ver', "herrAlmSec='herr';herrAlmTab='recibir';irA('alm')"));
-    if(avD.length) A.push(fila('🏢', `El Auditor recogió ${avD.length} herramienta${avD.length===1?'':'s'}`, 'Ya regresaron al almacén general', '#0891b2', 'Ver', "herrAlmSec='herr';herrAlmTab='buenas';irA('alm')"));
-    if(fR.length) A.push(fila('📦', 'Ya recibieron la ferretería', [...new Set(fR.map(m=>m.modulo))].join(', '), '#16a34a', 'Ver', "herrAlmSec='fer';irA('alm')"));
-    if(nRecEnv) A.push(fila('📦', `Ya recibieron ${nRecEnv} envío${nRecEnv===1?'':'s'} de herramienta`, 'Confirmado por el módulo', '#16a34a', 'Ver', "irA('alm')"));
+    if(nRec) A.push(filaA('nar','herr', '🏢', `${nRec} herramienta${nRec===1?'':'s'} en camino al almacén`, 'Toca "Ya la recibí" cuando la tengas', '#0891b2', 'Ver', "herrAlmSec='herr';herrAlmTab='recibir';irA('alm')"));
+    if(avD.length) A.push(filaA('ama','herr', '🏢', `El Auditor recogió ${avD.length} herramienta${avD.length===1?'':'s'}`, 'Ya regresaron al almacén general', '#0891b2', 'Ver', "herrAlmSec='herr';herrAlmTab='buenas';irA('alm')"));
+    if(fR.length) A.push(filaA('ama','ok', '📦', 'Ya recibieron la ferretería', [...new Set(fR.map(m=>m.modulo))].join(', '), '#16a34a', 'Ver', "herrAlmSec='fer';irA('alm')"));
+    if(nRecEnv) A.push(filaA('ama','ok', '📦', `Ya recibieron ${nRecEnv} envío${nRecEnv===1?'':'s'} de herramienta`, 'Confirmado por el módulo', '#16a34a', 'Ver', "irA('alm')"));
   } else herrCargar().then(()=>{ if(current==='home' && enDirModo()) renderHomeDir(); }).catch(()=>{});
   if(Vh){ const av = vehAvisos(Vh, ''), vp = vehPendientes(Vh, '').length;
+    if(vp) suelto('rojo','carro',`${vp} cambio${vp===1?'':'s'} de vehículos por aprobar`,'','Aprobar',"vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')");
     if(vp) D.push(fila('🚐', `${vp} cambio${vp===1?'':'s'} de vehículos por aprobar`, '', '#0369a1', 'Ver', "vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')"));
-    if(av.length){ const venc = av.filter(a=>a.e.k==='venc').length; A.push(fila('🚐', `${av.length} aviso${av.length===1?'':'s'} de vehículos${venc?' · '+venc+' vencido'+(venc===1?'':'s'):''}`, av.slice(0,2).map(a=>a.que.replace(/^\S+\s/,'')+' '+(a.v.carro||'')+' ('+a.v.modulo+')').join(' · '), '#0369a1', 'Ver', "vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')")); }
+    if(av.length){ const venc = av.filter(a=>a.e.k==='venc').length; A.push(filaA('ama','carro', '🚐', `${av.length} aviso${av.length===1?'':'s'} de vehículos${venc?' · '+venc+' vencido'+(venc===1?'':'s'):''}`, av.slice(0,2).map(a=>a.que.replace(/^\S+\s/,'')+' '+(a.v.carro||'')+' ('+a.v.modulo+')').join(' · '), '#0369a1', 'Ver', "vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')")); }
   } else vehCargar().then(()=>{ if(current==='home' && enDirModo()) renderHomeDir(); }).catch(()=>{});
   const dR = diasSinRespaldo();
-  if(dR>=7) A.push(fila('💾', dR===Infinity ? 'No has descargado un respaldo en este aparato' : `Hace ${dR} días que no descargas un respaldo`, 'Un archivo con toda la información, por si acaso', '#16a34a', 'Descargar', 'respaldoDesdeInicio()'));
+  if(dR>=7) A.push(filaA('ama','nube', '💾', dR===Infinity ? 'No has descargado un respaldo en este aparato' : `Hace ${dR} días que no descargas un respaldo`, 'Un archivo con toda la información, por si acaso', '#16a34a', 'Descargar', 'respaldoDesdeInicio()'));
   // ---- 3 · ¿Todo fluye? (cada módulo del sistema nuevo) ----
   const hoy = fechaHoyLocal(), tarde = esHoraDeCierre(), vv = versionesViejas(); if(tarde) cargarCierresMovHoy();
   const mods = MODULOS.filter(m=>sisNuevoMod(m.nombre)), chk = {};
@@ -15390,41 +15401,71 @@ function pendDirHtml(){
     chk[k] = L; L.filter(x=>!x.ok).forEach(x=>mark(k,'nar',x.t.split(':')[0], x.js, x.t, '', PRI_BAJA.test(x.t)?'ama':'')); });
   { const hace1 = new Date(Date.now()-864e5).toISOString(), xs = (prestamos||[]).filter(p=>p.estado==='encamino' && (p.fecha||'')<hace1);
     const ys = (prestamos||[]).flatMap(p=>(p.envios||[]).filter(e=>e.estado==='encamino' && (e.fecha||'')<hace1).map(e=>({p,e})));
-    if(xs.length || ys.length) A.unshift(fila('🚚', `Material en camino sin confirmar: ${xs.length+ys.length}`, [...xs.map(p=>`${p.origen} → ${p.destino}`), ...ys.map(({p})=>`${p.destino} → ${p.origen}`)].join(' · ')+' · más de 1 día', '#0891b2', 'Ver', "traspSub='historial';irA('trasp')")); }
+    if(xs.length || ys.length) A.unshift(filaA('nar','carro', '🚚', `Material en camino sin confirmar: ${xs.length+ys.length}`, [...xs.map(p=>`${p.origen} → ${p.destino}`), ...ys.map(({p})=>`${p.destino} → ${p.origen}`)].join(' · ')+' · más de 1 día', '#0891b2', 'Ver', "traspSub='historial';irA('trasp')")); }
   { const otros = vv.filter(v=>!(v.rol==='coordinador' && mods.some(m=>m.nombre===v.modulo)));
-    if(otros.length) A.push(fila('📱', `Otros aparatos sin actualizar: ${otros.length}`, otros.map(v=>String(v.email||v.id).split('@')[0]+' '+v.version).join(' · ')+' · la nueva es '+APP_VERSION, '#64748b', 'Ver', 'verVersiones()')); }
+    if(otros.length) A.push(filaA('ama','cel', '📱', `Otros aparatos sin actualizar: ${otros.length}`, otros.map(v=>String(v.email||v.id).split('@')[0]+' '+v.version).join(' · ')+' · la nueva es '+APP_VERSION, '#64748b', 'Ver', 'verVersiones()')); }
   const nMal = Object.values(chk).reduce((s,L)=>s+L.filter(x=>!x.ok).length, 0) + A.length;
   _dirChk = chk; _dirMS = MS; // v358: para «📍 Módulo hoy» dentro de cada módulo
   // ---- dibujo ----
   const cargando = _dirAprPorMod===null;
-  const sem = mods.map(m=>{ const x = MS[m.nombre] || {rojo:0, nar:0, tl:[], w:[]}, P = PRI[priMod(x)], w = x.w||[];
-    return `<button onclick="entrarModulo('${m.nombre}','home')" style="flex:1;min-width:0;border:0;border-radius:14px;padding:10px 4px;background:${P.bg};box-shadow:0 3px 12px ${P.c}66;font:inherit;color:${P.tx};cursor:pointer;text-align:center">
-      <div style="font-weight:900;font-size:15px">${m.nombre}</div><div style="font-size:${w.length?24:20}px;font-weight:900;line-height:1.15">${w.length||'✓'}</div>
-      <div style="font-size:11.5px;font-weight:800;line-height:1.2">${w.length>1 ? 'cosas' : w.length ? herrEsc(w[0].s.replace(/^\d+ /,'')) : 'al día'}</div></button>`; }).join('');
-  // v387 (pedido por Dirección, 22-dic: «¿por qué Saltillo no fluye?»): el semáforo dice por qué y cada razón lleva a donde se resuelve.
-  const porque = mods.map(m=>({m, x:MS[m.nombre]})).filter(z=>z.x && z.x.w.length).sort((a,b)=>PRI[priMod(a.x)].o-PRI[priMod(b.x)].o).map(({m, x})=>{ const w = x.w.slice().sort((a,b)=>PRI[a.k].o-PRI[b.k].o), id = 'pq_'+m.nombre, M = PRI[priMod(x)];
-    const ren = y => { const P = PRI[y.k]; return `<div onclick="${y.js}" style="display:flex;gap:9px;align-items:center;padding:11px 12px;margin-top:7px;border-radius:12px;background:${P.bg};color:${P.tx};cursor:pointer;box-shadow:0 2px 8px ${P.c}55"><span style="flex:1;min-width:0;font-size:15.5px;line-height:1.3"><b>${herrEsc(y.t)}</b>${y.d?`<span style="display:block;margin-top:2px;font-size:13px;color:${P.sub}">${herrEsc(y.d)}</span>`:''}</span><span style="font-weight:900;font-size:22px;line-height:1">›</span></div>`; };
-    const cu = ['rojo','nar','ama'].map(k=>[k, w.filter(y=>y.k===k).length]).filter(z=>z[1]).map(([k,n])=>`<span style="white-space:nowrap">${PRI[k].ic} ${n}</span>`).join(' ');
-    const abierto = _dirPasoAbierto[id]===undefined ? w.length===1 : _dirPasoAbierto[id];
-    return `<details ${abierto?'open':''} ontoggle="_dirPasoAbierto['${id}']=this.open" style="border:2.5px solid ${M.c};border-radius:14px;padding:10px;margin-top:8px"><summary style="cursor:pointer;font-size:16.5px;font-weight:900"><span style="display:inline-flex;width:calc(100% - 22px);justify-content:space-between;align-items:center;gap:8px;vertical-align:middle"><span>${m.nombre}</span><span style="font-size:15px">${cu}</span></span></summary>${w.map(ren).join('')}</details>`; }).join('');
-  const paso = (n, c, t, sub, cnt, cuerpo, js) => {
-    const cab = `<div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:50%;background:${c};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none">${n}</span><div style="flex:1;min-width:0"><div style="font-weight:900;font-size:16px">${t}</div><div class="hint" style="margin:1px 0 0;font-size:12.5px">${sub}</div></div>${cnt!=null?`<span style="background:${cnt?c:'#16a34a'};color:#fff;border-radius:999px;padding:2px 10px;font-weight:900;font-size:14px;flex:none">${cnt||'✓'}</span>`:''}</div>`;
-    const box = `border:2px solid ${c};border-radius:14px;padding:10px;margin-top:9px;background:linear-gradient(0deg,${c}10,${c}10),var(--card)`;
-    if(cuerpo==null) return `<div style="${box};cursor:pointer" onclick="${js}">${cab}</div>`;
-    return `<details ${_dirPasoAbierto[n]?'open':''} ontoggle="_dirPasoAbierto[${n}]=this.open" style="${box}"><summary style="list-style:none;cursor:pointer">${cab}</summary>${cuerpo}</details>`; };
-  const p1 = paso(1, '#2563eb', '🔍 Verificar instalaciones', nVer ? Object.keys(V.porMod).map(k=>k+' '+V.porMod[k]).join(' · ')+' · con el reporte y el grupo' : 'No hay instalaciones de días anteriores sin verificar', nVer, null, "verifDia='';verifMod='';verifPanel=null;irA('verif')");
-  const p2 = paso(2, '#dc2626', '✅ Por decidir', D.length ? 'Todo lo que solo tú decides, en una sola lista' : 'No tienes nada por decidir', D.length, D.length ? D.join('') : `<div class="hint" style="margin:8px 0 0">✅ Nada por decidir.</div>`);
+  // v389 (pedido por Dirección, 22-dic: «¿se puede hacer algo con los anuncios repetidos?»): cada pendiente sale UNA vez, con los módulos que lo tienen
+  // (antes el mismo salía por módulo, otra vez en Por decidir y otra en ¿Todo fluye?). La revisión completa, con lo que sí está bien, queda cerrada abajo.
+  const TIPOS = [['ver',/por verificar$/,'Instalaciones por verificar','lupa','Verificar',"verifDia='';verifMod='';verifPanel=null;irA('verif')"], ['apr',/por aprobar$/,'Capturas por aprobar','lista','Aprobar',"irA('apr')"], ['dif',/por decidir$/,'Diferencias por decidir','dinero','Decidir',''],
+    ['rep',/reporte de salida/,'Falta el reporte de salida','envio','Avisar',''], ['hd',/^Falta firmar la hoja/,'Falta firmar la hoja del día','reloj','Avisar',''], ['cie',/^Falta el cierre/,'Falta el cierre del turno','reloj','Avisar',''], ['hc',/^Falta la hoja de corte/,'Falta la hoja de corte','reloj','Avisar',''],
+    ['pzc',/^Piezas contra cortado/,'Piezas que no cuadran con el cortado','pieza','Ver',''], ['sal',/sin saldar$/,'Faltantes de auditoría sin saldar','dinero','Ver',''], ['cel',/^Celular sin actualizar/,'Celulares sin actualizar','cel','Ver','verVersiones()'],
+    ['spz',/del cortado sin piezas/,'Movimientos del cortado sin piezas','pieza','Ver',''], ['sxa',/sin explicar de antes/,'Piezas sin explicar de antes','pieza','Ver','pzSxDirAbrir()'], ['sx',/sin explicar$/,'Piezas sin explicar','pieza','Decidir','pzSxDirAbrir()']];
+  const tipoDe = y => { const T = TIPOS.find(z=>z[1].test(y.t)), gen = y.t.split(':')[0].replace(/^\d+ /,'').replace(/^./,c=>c.toUpperCase()); return {T, gen, key: T ? T[0] : gen}; };
+  if(_dirSel && (!mods.some(m=>m.nombre===_dirSel) || Date.now()-_dirSelT > 6e5)) _dirSel = ''; // a los 10 min vuelve a enseñar todos
+  const GR = {}; mods.filter(m=>!_dirSel || m.nombre===_dirSel).forEach(m=>((MS[m.nombre]||{}).w||[]).forEach(y=>{ const {T, gen, key} = tipoDe(y), g = GR[key] = GR[key] || {key, t:T?T[2]:gen, ico:T?T[3]:ico3De(y.t), btn:T?T[4]:(y.k==='rojo'?'Decidir':'Ver'), js:T?T[5]:'', k:y.k, xs:[]};
+    if(PRI[y.k].o < PRI[g.k].o) g.k = y.k; const n = (y.t.match(/^(\d+) /)||[])[1], det = y.t.includes(':') ? y.t.split(':').slice(1).join(':').trim() : /hoja de corte del/.test(y.t) ? y.t.replace(/^.*del /,'') : '';
+    g.xs.push({mod:m.nombre, n:n?Number(n):null, det:det.replace(/^\S+ tiene la /,''), d:y.d, js:y.js, t:y.t}); }));
+  { const o = _dirSel ? -1 : SU.findIndex(x=>x.ico==='cel'); if(o>=0){ const x = SU.splice(o,1)[0]; (GR.cel = GR.cel || {key:'cel', t:'Celulares sin actualizar', ico:'cel', btn:'Ver', js:'verVersiones()', k:'ama', xs:[]}).xs.push({mod:'Otros', n:null, det:(x.t.match(/\d+/)||[''])[0], d:'', js:x.js, t:x.t}); } } // los demás aparatos, en el mismo renglón
+  Object.values(GR).forEach(g=>g.xs.sort((a,b)=>(b.n||0)-(a.n||0)));
+  if(!_dirSel) SU.filter(x=>x.ico!=='nube').forEach((x,i)=>{ GR['su'+i] = {key:'su'+i, t:x.t, d:x.d, ico:x.ico, btn:x.btn, js:x.js, k:x.k, xs:[]}; });
+  const gs = Object.values(GR), nP = k => gs.filter(g=>g.k===k).length;
+  _dirAvisar = {};
+  const ren = g => { const P = PRI[g.k], tot = g.xs.reduce((t,x)=>t+(x.n||0),0), num = g.xs.length>0 && g.xs.every(x=>x.n), largo = !num && g.xs.some(x=>x.det.length>14 || (x.d && x.d.length>2)), nota = num ? g.xs.filter(x=>x.d && !/^De la hoja/.test(x.d)).map(x=>_dirSel ? herrEsc(x.d.charAt(0).toUpperCase()+x.d.slice(1)) : `<b>${x.mod}:</b> ${herrEsc(x.d)}`).join('<br>') : ''; if(g.btn==='Avisar') _dirAvisar[g.key] = g.xs.map(x=>({mod:x.mod, t:x.t}));
+    const js = g.btn==='Avisar' ? `dirAvisar('${g.key}')` : (_dirSel ? (g.xs[0]||{}).js : g.js) || (g.xs[0]||{}).js || g.js || '';
+    const chip = x => `<button onclick="${x.js}">${x.mod}${x.n?`<b>${x.n}</b>`:x.det?`<i>${herrEsc(x.det)}</i>`:''}</button>`;
+    const lin = x => `<button onclick="${x.js}"><span><b>${x.mod}${x.n?` · ${x.n}`:''}</b>${herrEsc(String(x.det || x.d).replace(/ · tú decides$/,''))}</span>${ico3('ir',16,3)}</button>`;
+    const nu = tot || Number((g.t.match(/^(\d+) |: (\d+)$/)||[]).slice(1).find(Boolean)) || 0, ti = tot ? g.t : g.t.replace(/^\d+ |: \d+$/,'').replace(/^Puertas cortadas que la auditoría del (\S+ \d+) de \S+ quitó/,'Puertas que la auditoría del $1 quitó');
+    return `<div class="dr${g.k==='ama'?' lis':''}" style="--c:${P.bg};--t:${P.tx};--n:${P.c2}"><div class="dr1" onclick="${js}"><span class="drn">${nu || ico3(g.ico,30,2.3)}</span><div class="drt">${herrEsc(ti.charAt(0).toUpperCase()+ti.slice(1))}${g.d?`<small>${herrEsc(g.d)}</small>`:''}</div>${g.btn?`<button class="drb">${g.btn}</button>`:''}</div>
+      ${g.xs.length ? `${_dirSel ? (g.xs[0].det || (!num && g.xs[0].d) ? `<div class="drw">${herrEsc(String(g.xs[0].det || g.xs[0].d).replace(/ · tú decides$/,''))}</div>` : '') : `<div class="drm${largo?' v':g.xs.length>3?' g2':''}">${g.xs.map(largo?lin:chip).join('')}</div>`}${nota && !largo?`<div class="drw">${nota}</div>`:''}` : ''}</div>`; };
+  const bloque = (k, t, sub) => { const xs = gs.filter(g=>g.k===k), P = PRI[k]; if(xs.length && k==='ama') // sin prisa: cajón cerrado, para que no estorbe
+      return `<details class="hg" ${_dirPasoAbierto.ama?'open':''} ontoggle="_dirPasoAbierto.ama=this.open"><summary><div class="dr" style="--c:${P.bg};--t:${P.tx}"><div class="dr1"><span class="drn">${xs.length}</span><div class="drt">${t}<small>${herrEsc(xs.map(g=>g.t.replace(/ sin saldar$| sin actualizar$/,'').replace(/[:·].*$/,'').replace(/^\d+ /,'').trim()).map((z,i)=>i?z.charAt(0).toLowerCase()+z.slice(1):z.charAt(0).toUpperCase()+z.slice(1)).slice(0,3).join(', '))}</small></div><span class="hv">${ico3('abajo',22,3)}</span></div></div></summary>${xs.map(ren).join('')}</details>`;
+    return xs.length ? `<section class="hg"><div class="hst">${t}<small>${sub}</small></div>${xs.map(ren).join('')}</section>` : ''; };
+  const tot = nP('rojo')+nP('nar')+nP('ama'), fecha = ahora.toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'});
+  // el clóset: un cuerpo por módulo; cada pendiente es un cajón abierto con el color de su importancia (lo más urgente, más abierto). Lo que se resuelve se cierra a la vista.
+  const wDe = m => ((MS[m.nombre]||{}).w||[]).slice().sort((a,b)=>PRI[a.k].o-PRI[b.k].o), caj = Math.min(9, Math.max(6, ...mods.map(m=>wDe(m).length))), ya = Date.now();
+  const mod3 = mods.map((m,im)=>{ const k = m.nombre, w = wDe(m), n = w.length, ks = w.map(y=>({key:tipoDe(y).key, k:y.k}));
+    if(!cargando){ (_cloAnt[k]||[]).filter(a=>!ks.some(b=>b.key===a.key)).forEach(a=>{ (_cloCie[k] = _cloCie[k] || []).push({k:a.k, t:ya}); }); _cloAnt[k] = ks; }
+    const ce = (_cloCie[k] = (_cloCie[k]||[]).filter(x=>ya-x.t < 900));
+    const ab = y => `<span class="cj on" style="--c:${PRI[y.k].bg};--t:${PRI[y.k].tx};--h:${[8,6,3][PRI[y.k].o]}px"><i></i><u></u></span>`, cer = x => `<span class="cj${x?' ce':''}"${x?` style="--c:${PRI[x.k].bg};animation-delay:-${ya-x.t}ms"`:''}></span>`;
+    return `<button class="cb${_dirSel===k?' si':''}" aria-pressed="${_dirSel===k}" onclick="dirSel('${k}')"><span class="cbn">${k}<small>${n ? n+(n===1?' pendiente':' pendientes') : 'Al día'}</small></span><span class="cbh${im%3===1?' e':''}">${CLO_DIB[im%3]}</span>${Array.from({length:caj},(_,i)=>w[i] ? ab(w[i]) : cer(ce[i-n])).join('')}</button>`; }).join('');
   const cuerpo3 = mods.map(m=>{ const L = chk[m.nombre]||[], mal = L.filter(x=>!x.ok).length;
-      return `<div id="fluye-${m.nombre}" style="margin-top:10px;border-left:5px solid ${m.color};padding:2px 0 2px 9px"><div style="font-weight:900;font-size:15px">${m.nombre} ${mal?`<span style="color:#ea580c;font-size:13px">· ${mal} por revisar</span>`:'<span style="color:#16a34a;font-size:13px">· todo bien</span>'}</div>
-        ${L.map(x=>`<div ${x.js?`onclick="${x.js}"`:''} style="display:flex;gap:7px;align-items:flex-start;padding:5px 0;${x.js?'cursor:pointer;':''}font-size:14px;${x.ok?'color:var(--sub)':'font-weight:800'}"><span>${x.esp?'⏳':x.ok?'✅':'⚠️'}</span><span style="flex:1">${x.t}</span>${x.ok?'':avisoBtn(m.nombre, x.t)+'<span style="color:var(--brand)">›</span>'}</div>`).join('')}</div>`; }).join('')
-    + (A.length ? `<div style="margin-top:12px;font-weight:900;font-size:13px;color:var(--sub)">AVISOS GENERALES</div>${A.join('')}` : '')
+      return `<div id="fluye-${m.nombre}" style="margin-top:12px"><div style="font-weight:900;font-size:15px">${m.nombre} ${mal?`<span style="color:#ea580c;font-size:13px">· ${mal} por revisar</span>`:'<span style="color:#16a34a;font-size:13px">· todo bien</span>'}</div>
+        ${L.map(x=>`<div ${x.js?`onclick="${x.js}"`:''} style="display:flex;gap:7px;align-items:flex-start;padding:5px 0;${x.js?'cursor:pointer;':''}font-size:14px;${x.ok?'color:var(--sub)':'font-weight:800'}"><span>${x.esp?'⏳':x.ok?'✅':'⚠️'}</span><span style="flex:1">${x.t}</span>${x.ok?'':avisoBtn(m.nombre, x.t)}</div>`).join('')}</div>`; }).join('')
     + `<p class="hint" style="margin:10px 0 0">La app revisa esto sola cada 10 minutos. Piezas contra cortado: solo salen los colores con 1 hoja o más de diferencia.</p>`;
-  const p3 = paso(3, '#ea580c', '🚦 ¿Todo fluye?', nMal ? 'Lo que no está bien en cada módulo' : 'Todos los módulos van bien', nMal, cuerpo3);
-  const p4 = paso(4, '#7c3aed', '✏️ Hacer un movimiento', 'Corregir, entrada, salida, piezas encontradas, conteo o auditoría', null, null, 'dirMovAbrir()');
-  return `<div class="card" id="pend-dir" style="padding:12px;border:2px solid #3E5CDE"><div class="row" style="justify-content:space-between"><strong style="font-size:17px">🧭 Tu día</strong><span class="hint" style="margin:0">${cargando?'revisando…':''}</span></div>
-    ${sem?`<div style="display:flex;gap:6px;margin-top:10px">${sem}</div><div class="hint" style="text-align:center;margin:4px 0 0;font-size:12px">Toca un módulo para entrar</div>${porque?`<div style="margin-top:10px;font-weight:900;font-size:14px">¿Por qué no está en verde?</div><div style="font-size:12.5px;font-weight:700;color:var(--sub);margin-top:2px">🔴 decides tú · 🟠 no fluye · 🟡 sin prisa</div>${porque}`:''}`:''}
-    ${p1}${p2}${p3}${p4}${ayudaBotonHtml()}</div>`;
+  const acc = (ico, t, js) => `<button class="ha" onclick="${js}"><span class="hi">${ico3(ico,24,2.2)}</span>${t}</button>`;
+  const quien = String((getCurrentUserEmail?getCurrentUserEmail():'')||'').split('@')[0];
+  return `<div id="pend-dir"><div class="hh"><small>Hola${quien?', '+herrEsc(quien):''}. ${fecha.charAt(0).toUpperCase()+fecha.slice(1)}</small><b>${cargando ? 'Revisando tus módulos…' : _dirSel ? `${_dirSel}: ${nP('rojo') ? nP('rojo')+' por decidir' : tot ? 'nada por decidir' : 'todo en su lugar'}` : nP('rojo') ? `Tienes ${nP('rojo')} cosa${nP('rojo')===1?'':'s'} por decidir` : tot ? 'Nada por decidir' : 'Todo está en su lugar'}</b><div class="clo${_dirSel?' sel':''}">${mod3}</div></div>
+    ${_dirSel ? `<div class="cla"><button class="b3 b3a" onclick="entrarModulo('${_dirSel}','home')">Entrar a ${_dirSel}</button><button class="b3 b3s" onclick="dirSel('')">Ver todos</button></div>` : ''}
+    ${bloque('rojo','Por decidir','Solo tú lo puedes resolver')}${bloque('nar','No va fluyendo','Falta algo del módulo')}${bloque('ama','Sin prisa','')}
+    <div class="has">${GR.ver||_dirSel?'':acc('lupa','Verificar',"verifDia='';verifMod='';verifPanel=null;irA('verif')")}${GR.apr||_dirSel?'':acc('lista','Aprobar',"irA('apr')")}${acc('mover','Hacer un movimiento','dirMovAbrir()')}${acc('duda','¿Cómo hago…?','ayudaAbrir()')}</div>
+    <details class="hg hs" style="margin-bottom:10px" ${_dirPasoAbierto[3]?'open':''} ontoggle="_dirPasoAbierto[3]=this.open"><summary><div class="hr1"><span class="hi">${ico3('ok',24,2.3)}</span><div class="ht">Revisión completa<span>También lo que sí está bien</span></div><span class="hv">${ico3('abajo',20,3)}</span></div></summary>${cuerpo3}</details></div>`;
 }
+// v389: «Avisar» de un pendiente que tienen varios módulos: escoges a quién y se abre su mensaje ya escrito.
+let _dirAvisar = {};
+// v389: el clóset de Hoy. _dirSel = módulo tocado (abajo sale solo lo suyo); _cloAnt/_cloCie = qué cajones estaban abiertos, para cerrar a la vista el que se resolvió.
+let _dirSel = '', _dirSelT = 0, _cloAnt = {}, _cloCie = {};
+function dirSel(k){ _dirSel = _dirSel===k ? '' : k; _dirSelT = Date.now(); renderHomeDir(); }
+const CLO_ROPA = (x, w, h, c) => `<path d="M${x+w/2} 5v4" stroke="#4d5a8c" stroke-width="1.6"/><path d="M${x+w/2} 9l${w/2} 6v${h}h-${w}v-${h}z" fill="${c}"/><path d="M${x+w/2} 9l${w/2} 6v4l-${w/2}-6-${w/2} 6v-4z" fill="#fff" opacity=".28"/>`;
+const CLO_DIB = [ // colgado · entrepaños · colgado corto con zapatos (nunca rojo, naranja ni amarillo: esos dicen importancia)
+  `<svg viewBox="0 0 120 54" preserveAspectRatio="xMidYMin slice"><path d="M0 5h120" stroke="#6573a6" stroke-width="3"/>${CLO_ROPA(12,17,33,'#3f5fd0')}${CLO_ROPA(32,15,24,'#eef2fc')}${CLO_ROPA(50,17,36,'#6f86d6')}${CLO_ROPA(70,15,22,'#2b3a78')}${CLO_ROPA(88,18,31,'#8fa3e2')}</svg>`,
+  `<svg viewBox="0 0 120 54" preserveAspectRatio="xMidYMax slice"><path d="M0 26h120" stroke="#fff" stroke-width="3"/><rect x="12" y="19" width="30" height="5.5" rx="2" fill="#3f5fd0"/><rect x="14" y="13" width="27" height="5.5" rx="2" fill="#eef2fc"/><rect x="13" y="7" width="28" height="5.5" rx="2" fill="#6f86d6"/><rect x="66" y="8" width="38" height="16.5" rx="2" fill="#2b3a78"/><rect x="78" y="13" width="14" height="4" rx="2" fill="#8fa3e2"/><rect x="14" y="35" width="36" height="19" rx="2" fill="#8fa3e2"/><rect x="26" y="41" width="12" height="4" rx="2" fill="#2b3a78"/><rect x="66" y="48" width="38" height="6" rx="2" fill="#eef2fc"/><rect x="68" y="41.5" width="34" height="6" rx="2" fill="#3f5fd0"/><rect x="67" y="35" width="35" height="6" rx="2" fill="#6f86d6"/></svg>`,
+  `<svg viewBox="0 0 120 54" preserveAspectRatio="xMidYMin slice"><path d="M0 5h120" stroke="#6573a6" stroke-width="3"/>${CLO_ROPA(14,16,15,'#8fa3e2')}${CLO_ROPA(34,17,18,'#2b3a78')}${CLO_ROPA(55,15,13,'#eef2fc')}${CLO_ROPA(74,17,18,'#3f5fd0')}${CLO_ROPA(94,14,14,'#6f86d6')}<path d="M0 38.5h120" stroke="#fff" stroke-width="3"/><g fill="#2b3a78"><path d="M16 54v-9h6l3 4 9 2v3z"/><path d="M38 54v-9h6l3 4 9 2v3z"/></g><g fill="#3f5fd0"><path d="M68 54v-9h6l3 4 9 2v3z"/><path d="M90 54v-9h6l3 4 9 2v3z"/></g></svg>`];
+function dirAvisar(key){ const xs = _dirAvisar[key]||[]; if(xs.length===1) return avisoComponer(xs[0].mod, xs[0].t);
+  v360Ov('aviso-ov', `<div style="font-size:19px;font-weight:900;padding:0 4px">📣 ¿A quién le avisas?</div>${xs.map(x=>`<button class="b3 b3f b3a" style="margin-top:10px" onclick="avisoComponer('${x.mod}',decodeURIComponent('${encodeURIComponent(x.t).replace(/'/g,'%27')}'))">${ico3('envio',23,2.6)}<span>${herrEsc(modCoordNombre(x.mod))}<small>${x.mod}</small></span></button>`).join('')}`, '#2f63e6'); }
 // v341 · Etapa 2: «✏️ Hacer un movimiento» — primero el módulo, luego qué quieres hacer. Cada opción abre la pantalla de siempre.
 const DIR_MOV_ACC = [
   ['✏️','Corregir un artículo','Cuando un número quedó mal capturado', "setView('inv');setTimeout(()=>invCorrAbrir(),350)"],
@@ -15468,12 +15509,11 @@ function renderHomeDir(){
   const nombre = (getCurrentUserEmail?getCurrentUserEmail():'').split('@')[0];
   // v358: lo que estaba en «☰ Más» de abajo ahora es la pestaña ☰ Más (renderMasDir).
   $('#main').innerHTML = `
-    <div class="hello">Hola${nombre?' '+nombre:''} 👋<div class="hint" style="margin:2px 0 0;font-size:14px">Esto es lo que necesita tu atención hoy</div></div>
     ${pendDirHtml()}
     <div id="prest-falt">${prestFaltDirHtml()}</div>
     ${avisosCardHtml(true)}
     ${avisoInstalarHtml()}
-    <div class="card" style="padding:12px;border:2px solid #16a34a"><strong style="font-size:16px">🌙 Revisión de la noche</strong><p class="hint" style="margin:2px 0 8px">Después de los cierres (alrededor de las 10 pm), descarga el respaldo y mándalo.</p><button class="btn small" style="background:#16a34a" onclick="respaldoDesdeInicio()">💾 Descargar respaldo</button></div>
+    <section class="hs"><div class="hr1"><span class="hi" style="background:#16994a;color:#fff">${ico3('nube',24,2.3)}</span><div class="ht">Respaldo de la noche<span>${(d=>d===Infinity?'Todavía no lo descargas en este aparato':d>=7?`Hace ${d} días que no lo descargas`:'Después de los cierres, como a las 10 pm')(diasSinRespaldo())}</span></div><button class="b3 hb b3v" onclick="respaldoDesdeInicio()">Descargar</button></div></section>
     <p class="hint" style="text-align:center;margin:14px 0 4px">Versión ${APP_VERSION}${versionServidor && numVersion(versionServidor)>numVersion(APP_VERSION)?` · <a href="#" onclick="actualizarApp();return false;">hay una nueva (${versionServidor})</a>`:' · ✅ al día'}</p>`;
 }
 // Inicio de Dirección DENTRO de un módulo: todo lo de ese módulo, con "‹ Volver a Dirección".
@@ -23028,7 +23068,7 @@ function dirCorrFila(x){ // renglón de «Por decidir»
   if(x.tipo==='hcMal') return {t:`${x.mod}: la hoja de corte del ${fCorta(x.dia)} no cuadra`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: `+(f.papel!=null?`dice ${fmtNum(f.papel)} hojas y el cierre cortó ${fmtNum(f.H)}`:(f.puertas>f.H?`${fmtNum(f.puertas)} hojas para puertas de ${fmtNum(f.H)} cortadas`:`anotó ${fmtNum(f.sinPuertas)} hojas de piezas y retazos de ${fmtNum(f.H)} cortadas`))).join(' · ')+' · no se calculó la merma'};
   return {t:`${x.mod}: auditoría del ${fCorta(x.dia)} con datos que llegaron después`, s:x.filas.slice(0,2).map(f=>`${f.n}: debía haber ${fmtNum(f.dNew)}, no ${fmtNum(f.dOld)}`).join(' · ')+' · en hojas no cambia nada'}; }
 function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return toast('Ya no está pendiente.');
-  const botNo = `<button class="btn" style="width:100%;min-height:44px;margin-top:8px;background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none" onclick="dirCorrNoEs('${x.id}')">No es error (dejarlo así)</button>`;
+  const botNo = `<button class="btn" style="width:100%;min-height:50px;margin-top:9px;background:#535b78" onclick="dirCorrNoEs('${x.id}')">No es error (dejarlo así)</button>`;
   const renglon = (t, l1, l2) => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="font-weight:900;font-size:15px">${t}</div><div class="hint" style="margin:1px 0 0;font-size:13.5px">${l1}</div><div style="font-size:14.5px;margin-top:1px">${l2}</div></div>`;
   const nom = n => herrEsc(String(n||'').replace(/^Melamina /,''));
   let html;
@@ -23062,7 +23102,7 @@ function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) r
       <div class="card" style="margin-top:8px;border:2px solid #16a34a"><b>✅ Al corregir</b><div style="margin-top:3px;font-size:14.5px">Se anula el cuadre de cada color y se hace el nuevo. El PDF de la auditoría sale con el cuadre nuevo. Queda anotado quién lo corrigió y qué decía antes.</div>
       <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:#16a34a" onclick="dirCorrCuadre('${x.id}')">✅ Corregir el cuadre</button>${botNo}</div>`; }
   else if(x.tipo==='puertasAud'){ // v383
-    const blk = f => { const col = herrEsc(pzpColor(f.itemId)), bot2 = 'width:100%;min-height:46px;margin-top:8px;background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none';
+    const blk = f => { const col = herrEsc(pzpColor(f.itemId));
       if(f.tipo==='puerta'){ const cs = f.calles.length ? f.calles : [{dir:'', dia:null, h:null, inst:false}], si = f.st==='recontar' ? fmtNum(f.difNew + f.D) : fmtNum(f.D);
         const ret = (f.retMed||[]).length ? f.retMed.map(r=>`${fmtNum(r.w)}×${fmtNum(r.h)}${Number(r.q)>1?' ×'+r.q:''}`).join(', ') : 'ninguno';
         const estado = f.st==='recontar' ? `El cuadre de ${col} quedó en «Recontar»: el cortado no se ha movido.` : f.st==='ok' ? `El cuadre de ${col} ya se aplicó: el cortado también bajó lo de la puerta.` : 'Por la puerta, el cortado no se movió.';
@@ -23070,18 +23110,18 @@ function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) r
           <div style="font-size:17px;font-weight:900">🚪 ${col} · ${fmtNum(f.D)} hoja(s) apartadas</div>
           ${cs.map(c=>`<div style="font-size:14.5px;margin-top:3px">Puerta para <b>${herrEsc(c.dir||'(sin calle)')}</b>${c.h?` · ${fmtNum(c.h)} hoja(s) cortadas`:''}${c.dia?' el '+fCorta(c.dia):''} · ${c.inst?'<b style="color:#15803d">ya se instaló</b>':'<b>todavía no se instala</b>'}</div>`).join('')}
           <div class="hint" style="margin:6px 0 0;font-size:13.5px">En la auditoría no se midió y la app la quitó de lo apartado. ${estado} Retazos de ${col} que mediste: ${ret}.</div>
-          <button class="btn" style="width:100%;min-height:50px;margin-top:10px;background:#7c3aed" onclick="dirCorrPuerta('${x.id}','${f.itemId}','esta')">✅ Estaba en el taller (no la medí)</button>
-          <div class="hint" style="margin:4px 0 0">Lo cortado para la puerta regresa${cs.some(c=>c.inst)?' (como retazo: ya se instaló)':' a lo apartado'} y ${Math.abs(si)<0.0005?'el cortado no se mueve':`el cortado ${si<0?'baja':'sube'} ${fmtNum(Math.abs(si))}`}${f.st==='recontar'?' (lo demás del cuadre)':''}.</div>
-          <button class="btn" style="${bot2}" onclick="dirCorrPuerta('${x.id}','${f.itemId}','no')">📏 La medí como retazo, o ya no estaba</button>
-          <div class="hint" style="margin:4px 0 0">${f.st==='recontar' ? (Math.abs(f.difNew)<0.0005?'Se termina el cuadre: el cortado no se mueve.':`Se aplica el cuadre completo: el cortado ${f.difNew<0?'baja':'sube'} ${fmtNum(Math.abs(f.difNew))}.`) : 'No se mueve nada.'}</div></div>`; }
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px">
+          <button class="b3 b3f b3v" onclick="dirCorrPuerta('${x.id}','${f.itemId}','esta')">${ico3('ok',23,3)}<span>Sí estaba<small>No la medí · ${Math.abs(si)<0.0005?'no mueve nada':`${si<0?'baja':'sube'} ${fmtNum(Math.abs(si))}`}</small></span></button>
+          <button class="b3 b3f b3r" onclick="dirCorrPuerta('${x.id}','${f.itemId}','no')">${ico3('no',23,3)}<span>Ya no estaba<small>O la medí como retazo · ${f.st!=='recontar' || Math.abs(f.difNew)<0.0005?'no mueve nada':`${f.difNew<0?'baja':'sube'} ${fmtNum(Math.abs(f.difNew))}`}</small></span></button></div>
+          <div class="hint" style="margin:7px 0 0">Los números son hojas del cortado. Si sí estaba, lo cortado para la puerta regresa${cs.some(c=>c.inst)?' como retazo (ya se instaló)':' a lo apartado'}.</div></div>`; }
       return `<div class="card" style="margin-top:8px;border:2px solid #0e7490">
         <div style="font-size:17px;font-weight:900">🔁 ${col} · cuadre en «Recontar»</div>
         <div style="font-size:14.5px;margin-top:3px">Lo que contaste (piezas y retazos) es <b>${fmtNum(Math.abs(f.difNew))}</b> hoja(s) ${f.difNew<0?'menos':'más'} que el cortado de la app. Quedó sin aplicar.</div>
-        <button class="btn" style="width:100%;min-height:50px;margin-top:10px;background:#0e7490" onclick="dirCorrPuerta('${x.id}','${f.itemId}','aplicar')">✅ Aplicar el cuadre (el cortado ${f.difNew<0?'baja':'sube'} ${fmtNum(Math.abs(f.difNew))})</button>
-        <button class="btn" style="${bot2}" onclick="dirCorrPuerta('${x.id}','${f.itemId}','dejar')">Dejarlo así (se ajusta en la próxima auditoría)</button></div>`; };
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px"><button class="b3 b3f b3v" onclick="dirCorrPuerta('${x.id}','${f.itemId}','aplicar')">${ico3('ok',23,3)}<span>Aplicar<small>El cortado ${f.difNew<0?'baja':'sube'} ${fmtNum(Math.abs(f.difNew))}</small></span></button>
+        <button class="b3 b3f b3s" onclick="dirCorrPuerta('${x.id}','${f.itemId}','dejar')">${ico3('reloj',23,3)}<span>Dejarlo así<small>Se ajusta en la próxima auditoría</small></span></button></div></div>`; };
     const ps = x.filas.filter(f=>f.tipo==='puerta');
     html = `<div style="font-size:19px;font-weight:900;padding:0 4px">🔍 ${x.mod} · auditoría del ${fCorta(x.dia)}</div>
-      ${ps.length?`<div class="card" style="margin-top:8px;border:2px solid ${REC_COL.ojo};font-size:14.5px">${recHtml('ojo', 'pregúntale a '+herrEsc(modCoordNombre(x.mod)), `si ${ps.length===1?'esa puerta estaba':'esas puertas estaban'} en el taller cuando contaste. ${ps.length===1?'Si estaba y no la mediste':'Si estaban y no las mediste'} como retazo: «✅ Estaba en el taller». Así no se descuentan dos veces.`)}</div>`:''}
+      ${ps.length?`<div class="card" style="margin-top:8px;border:2px solid ${REC_COL.ojo};font-size:14.5px">${recHtml('ojo', 'pregúntale a '+herrEsc(modCoordNombre(x.mod)), `si ${ps.length===1?'esa puerta estaba':'esas puertas estaban'} en el taller cuando contaste. ${ps.length===1?'Si estaba y no la mediste':'Si estaban y no las mediste'} como retazo: «Sí estaba». Así no se descuentan dos veces.`)}</div>`:''}
       ${x.filas.map(blk).join('')}`; }
   else if(x.tipo==='hcCalc'){ // v376
     html = `<div style="font-size:19px;font-weight:900;padding:0 4px">✂️ ${x.mod} · hoja de corte del ${fCorta(x.dia)}</div>
