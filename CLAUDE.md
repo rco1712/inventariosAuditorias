@@ -115,6 +115,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   solo ella decide, una lista) · 3 🚦 ¿Todo fluye? (`chk` por módulo + avisos generales `A`; piezas contra cortado con `dirPzcCalc` en `dirHcCargar`)
   · 4 ✏️ Hacer un movimiento (`dirMovAbrir`, `DIR_MOV_ACC`). Semáforo por módulo (`MS`). Solo lleva a las pantallas de siempre; no mueve nada.
   Desde v387 cada razón del semáforo se guarda con `mark(mod, 'rojo'|'nar', etiqueta, js, texto, detalle)` (`MS[mod].w`) y sale en «¿Por qué no está en verde?»: si agregas un aviso, dale su texto y su `js`.
+  Desde v388 los colores son llenos y por importancia (`PRI`, `priMod`): rojo = decides tú, naranja = no fluye, amarillo = sin prisa (`PRI_BAJA`); igual en las tarjetas de «Antes de aplicar».
   Si agregas un aviso nuevo para Dirección: si ella lo decide, a `D`; si es de un módulo, una línea en `chk`; si es general, a `A`.
   En `chk`, lo que todavía está a tiempo sale ⏳ (`espera`, no pinta el semáforo) y pasa a ⚠️ a su hora (`DIR_HORA`, sacada de los
   respaldos): hoja del día 12 pm, reporte de salida 12 pm (todo módulo con sistema nuevo, decidido 2-dic, y los que lo usaron en 7 días), cierre 6 pm
@@ -202,6 +203,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     y al decidir o aplicar una guardada corrige primero lo que trajo una hoja de corte de un día anterior que llegó tarde (`audTardeAntes`).
     Desde v376, ahí mismo corrige el **cuadre del cortado** si cambió algo de antes de contar (p. ej. rechazaste una merma después de contar; `audCuadreRecalcPend`);
     en una ya aplicada (la última del módulo, 14 días) sale en «Por decidir» con lo que cambió y su botón (`dirCorrCuadre`, `cuadreRev`, `cuadreCorr`).
+    Desde v388 solo sale si corregir acerca el cortado a las piezas: un cambio de modelo hecho después de contar parecía cuadre viejo y descontaba doble.
   - El borrador se guarda en el celular 3 días (`audV_<mod>`).
   - **Correderas** (v331): juegos, hembras y machos se comparan por mitades (`audVCorrJuntar`) y solo sale el faltante real.
     Si falta una media de juegos completos, al aplicar se separan esos juegos (`rompe`).
@@ -245,7 +247,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     respaldo es «📦 Ya estaban cortadas (de otro día)» (`otroDia`, igual que «nose» para todo lo demás, `pzSxSinExp`).
   - Lo que sobró de las hojas para puertas (v346): ya no se pregunta al coordinador; sale del retazo anotado que no cabe en las demás
     hojas y lo demás se tiró (`puertasSobra.auto`). La tarjeta solo la ve Dirección. Desde v374 (`pzpApAbierta`, `V374_DESDE`), lo apartado para otra dirección
-    cuya puerta no se ha instalado no entra en «se tiró»: sigue apartado (se compara número o palabra de la calle).
+    cuya puerta no se ha instalado no entra en «se tiró»: sigue apartado (se compara número o palabra de la calle; en las que Dirección regresó con «Estaba en el taller», `rest`, el mismo número en otra calle no cuenta, v388).
   - Lo anotado tiene que caber en las hojas cortadas (`hcNoCabe`, v376): las piezas y el retazo pueden salir también de lo que sobró de las hojas para
     puertas; solo es error (no se calcula la merma) si piezas y retazos solos no caben o si hay más hojas para puertas que cortadas. Y nunca se crea una
     merma del corte nueva para un día que ya contó una auditoría aplicada (ese día o después, `audCubre`). Desde v377, el retazo de las hojas para
