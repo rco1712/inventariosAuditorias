@@ -282,6 +282,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   (zapatera, entrepañera o modelo completo, `garMueblePiezas`, misma receta que la instalación) · 🔩 Herraje.
   Desde v378 la zapatera, zapatera grande y entrepañera de 🗄️ Mueble piden color de paredes y entrepaños (`colorCuerpo`, Blanco de inicio) y del frente
   (`color`: zóclos y puerta), como el Extra («la zapatera es igual que la cajonera»).
+- **Taquetes** (v386, `ajustarCajas`): se cuentan en bolsitas de 100; el número que escriben son bolsitas y nunca se divide (la v251 lo sugería y descontaba de más).
 - **Artículo nuevo** (v367, `PRIMER_CONTEO`, `primerConteoCierre`): empieza en 0; el primer conteo en el cierre es con lo que empieza (ajuste `primerConteo`). Para otro artículo nuevo, agrégalo al catálogo y a `PRIMER_CONTEO`.
 - **Vehículos** (`veh*`, colecciones `vehiculos` y `vehMovs`; en el respaldo desde v382): el mantenimiento pide fecha, km y qué se le hizo (`VEH_TRABAJOS`, v382).
 - **Herramienta:** el stock del módulo es un fondo (v328). Funciones: `herrEsStock`, `stockFuera` y el movimiento `stockQueda`.

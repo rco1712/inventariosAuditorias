@@ -202,7 +202,7 @@ const CATALOGO = [];
   });
   // v251 (confirmado por el usuario): los taquetes se cuentan por CAJA y cada caja trae 100. Los
   // coordinadores ya los venían contando en cajas; solo se corrige la unidad para que no se confunda.
-  const tq = CATALOGO.find(x=>x.nombre==='Taquetes'); if(tq) tq.unidad = 'cajas de 100';
+  const tq = CATALOGO.find(x=>x.nombre==='Taquetes'); if(tq) tq.unidad = 'bolsitas de 100'; // v386: Dirección, 22-dic: «si meten 10, son 10 bolsitas de 100»
   // v282 (confirmado por el usuario): los clavos se cuentan por cajitas, no por pieza.
   ['Clavo 25','Clavo 30'].forEach(n=>{ const c = CATALOGO.find(x=>x.nombre===n); if(c) c.unidad = 'cajitas'; });
   // v366 (Dirección, 10-dic): Thinner, en litros. No lo lleva ningún mueble: entra y sale a mano y en el cierre se cuenta lo que queda.
@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v385';
+const APP_VERSION = 'v386';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -3494,7 +3494,7 @@ function ferQtyHtml(k, i, o, N){
   return `<input id="fer${k}-${i.id}" type="number" min="0" inputmode="decimal" placeholder="0" value="${o.cant[i.id]||''}" style="width:86px;margin:0;text-align:center;font-weight:800;font-size:16px" oninput="${ob}.cant['${i.id}']=this.value;ferResumen('${k}')">`;
 }
 async function ferGuardarCaja(id){
-  { const it0 = CATALOGO.find(i=>i.id===id); if(it0 && /^cajas/.test(it0.unidad||'')) return alert(it0.nombre+' ya se cuenta por caja en los módulos (1 caja = 100). Captúralo en cajas, no en piezas.'); }
+  { const it0 = CATALOGO.find(i=>i.id===id); if(it0 && /^(cajas|bolsitas)/.test(it0.unidad||'')) return alert(it0.nombre+' ya se cuenta por bolsitas en los módulos (1 bolsita = 100). Captúralo en bolsitas, no en piezas.'); }
   const el = document.getElementById('fercfg-'+id), N = Math.max(0, Math.round(Number(el && el.value)||0));
   const D = await herrCargar(true), doc = (D.fer||[]).find(x=>x.tipo==='ferConfig') || {id:'ferConfig', tipo:'ferConfig', modulo:ALM, estado:'aprobado', siempre:true, datos:{cajas:{}}};
   doc.datos = doc.datos||{}; doc.datos.cajas = Object.assign({}, doc.datos.cajas||{}); if(N>0) doc.datos.cajas[id] = N; else delete doc.datos.cajas[id]; doc.fecha = new Date().toISOString();
@@ -4015,15 +4015,12 @@ function badgeEstado(estado){
 }
 
 let movGuardando = false;
-// v251: artículos que se cuentan por CAJA (taquetes, 1 caja = 100). Si escriben 100 o más, casi seguro
-// escribieron piezas: se pregunta cuántas CAJAS son (con la conversión ya escrita). null = no guardar.
-function ajustarCajas(nombre, unidad, q){
-  q = Number(q)||0; if(!/^cajas/.test(unidad||'') || q < 100) return q;
-  const sug = fmtNum(q/100);
-  const r = prompt(`Escribiste ${fmtNum(q)} en ${nombre}.\n\n${nombre} se cuentan en CAJAS (1 caja = 100).\nSi fueron ${fmtNum(q)} piezas, son ${sug} cajas.\n\n¿Cuántas CAJAS son? (Cancelar = no guardar)`, sug);
-  if(r===null) return null;
-  const v = Number(String(r).replace(',','.')); if(!(v>=0)) { alert('Cantidad no válida. No se guardó nada.'); return null; }
-  return v;
+// v386 (antes v251): los taquetes se cuentan por BOLSITA (1 bolsita = 100): lo que se escribe son bolsitas y NUNCA se divide.
+// La v251 sugería dividir entre 100 y Saltillo pasó de 123 bolsitas a 1.22 (10 y 15-dic). Desde 100 solo se confirma, por si
+// escribieron piezas sueltas; en el cierre no se pregunta si es lo que la app dice o menos (hay). null = no guardar.
+function ajustarCajas(nombre, unidad, q, hay){
+  q = Number(q)||0; if(!/^(cajas|bolsitas)/.test(unidad||'') || q < 100 || (Number(hay) > 0 && q <= Number(hay))) return q;
+  return confirm(`${nombre}: ¿son ${fmtNum(q)} BOLSITAS?\n\n(1 bolsita = 100 ${nombre.toLowerCase()})\n\nAceptar = sí, son ${fmtNum(q)} bolsitas\nCancelar = corregir el número`) ? q : null;
 }
 async function registrarMovLote(){
   if(movGuardando) return; // evita guardar dos veces la misma captura con un doble toque
@@ -16359,7 +16356,7 @@ async function guardarCierre(){
   const hojasDeMas = conteoHojas.filter(x=>x.deMas>0);
   const contados = CATALOGO.filter(i=>esConsumibleCierre(i) && !vacioCierre(cierreVals[i.id]));
   for(const it of contados){ const v=Number(cierreVals[it.id]); if(!(v>=0)) return alert(`Revisa lo que escribiste en ${it.nombre}.`); }
-  for(const it of contados){ const v = ajustarCajas(it.nombre, it.unidad, cierreVals[it.id]); if(v===null) return; cierreVals[it.id] = v; }
+  for(const it of contados){ const v = ajustarCajas(it.nombre, it.unidad, cierreVals[it.id], stockEsperadoCierre(it.id)); if(v===null) return; cierreVals[it.id] = v; }
   const salidas = [], deMas = [], iguales = [], primeros = [];
   contados.forEach(it=>{ const esp = stockEsperadoCierre(it.id), hay = Number(cierreVals[it.id]); const d = fmtNum(esp - hay);
     if(d<0 && primerConteoCierre(it)) primeros.push({it, q:fmtNum(hay)}); // v367
