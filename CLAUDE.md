@@ -107,8 +107,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 
 ## 5. Flujos importantes y sus reglas
 
-- **Pestañas de Dirección (v358): 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más.** Hoy = `renderHomeDir` (Tu día + 🌙 respaldo); el semáforo
-  entra al módulo. Dentro de un módulo del sistema nuevo, `renderHomeModDir`: «📍 Módulo hoy» (`_dirChk`/`_dirMS`), diferencias cerradas
+- **Pestañas de Dirección (v358): 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más.** Hoy = `renderHomeDir` (Tu día + 🌙 respaldo); al módulo
+  se entra tocándolo en el clóset → «Entrar a …» (v389). Dentro de un módulo del sistema nuevo, `renderHomeModDir`: «📍 Módulo hoy» (`_dirChk`/`_dirMS`), diferencias cerradas
   (`irDifs`), «Ver» y «✍️ Capturar como coordinador» cerrado. 📋 Auditoría = `audDirAbrir(mod)` (la pestaña; `irA('aud')` sigue abriendo
   la auditoría directo). ☰ Más = `renderMasDir` con «🗄️ Casi no se usa». Lo que no es del día va a ☰ Más; nada se quita, se cierra.
 - **🧭 Tu día** (Inicio de Dirección, `pendDirHtml` / `cargarPendDir`, v341): sus 4 pasos — 1 🔍 Verificar · 2 ✅ Por decidir (`D`: todo lo que
@@ -116,6 +116,10 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   · 4 ✏️ Hacer un movimiento (`dirMovAbrir`, `DIR_MOV_ACC`). Semáforo por módulo (`MS`). Solo lleva a las pantallas de siempre; no mueve nada.
   Desde v387 cada razón del semáforo se guarda con `mark(mod, 'rojo'|'nar', etiqueta, js, texto, detalle)` (`MS[mod].w`) y sale en «¿Por qué no está en verde?»: si agregas un aviso, dale su texto y su `js`.
   Desde v388 los colores son llenos y por importancia (`PRI`, `priMod`): rojo = decides tú, naranja = no fluye, amarillo = sin prisa (`PRI_BAJA`); igual en las tarjetas de «Antes de aplicar».
+  **Desde v389 Hoy es UNA lista** (Dirección: «los anuncios repetidos»): los renglones de `mark` se juntan por tipo (`TIPOS`, `GR`) con sus módulos, y lo que no es de un
+  módulo entra con `suelto` (`SU`); grupos Por decidir (rojo) · No va fluyendo (naranja) · Sin prisa (amarillo, cerrado). Ya no se pintan los 4 pasos ni `D`/`A` (se siguen
+  armando); `chk` completo sale en «Revisión completa». Un aviso nuevo: `mark` (de un módulo) o `suelto` (general), nunca los dos. El clóset (`.clo`, un cuerpo `.cb` por módulo, un cajón `.cj.on` por renglón de `MS[mod].w`) y los cajones grandes (`.dr`, armados en `ren`) están en `index.html`. Tocar un módulo = `dirSel` (`_dirSel`: abajo solo lo suyo; se quita solo a los 10 min); el cajón que se resuelve se cierra con `_cloAnt`/`_cloCie`; los dibujos son `CLO_DIB`. Un tipo de aviso que puede salir en varios módulos va en `TIPOS`, para que se junte.
+  Desde v389 los botones de Dirección llevan relieve (`.b3` y `body.dir3` en `index.html`, `ico3`): verde (`b3v`) sí · rojo (`b3r`) no · naranja (`b3n`) corregir · azul (`b3a`) abrir · gris (`b3s`) dejarlo. Un botón nuevo de decidir va con `b3 b3f`, dibujo y qué va a pasar en `<small>`. Verificar enseña siempre la lista completa.
   Si agregas un aviso nuevo para Dirección: si ella lo decide, a `D`; si es de un módulo, una línea en `chk`; si es general, a `A`.
   En `chk`, lo que todavía está a tiempo sale ⏳ (`espera`, no pinta el semáforo) y pasa a ⚠️ a su hora (`DIR_HORA`, sacada de los
   respaldos): hoja del día 12 pm, reporte de salida 12 pm (todo módulo con sistema nuevo, decidido 2-dic, y los que lo usaron en 7 días), cierre 6 pm
@@ -126,7 +130,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   (`audTardeCalc`). Desde v376 también: 🔍 cuadre del cortado de la última auditoría que quedó viejo porque después cambió algo de antes de contar
   (`audCuadreFilas`, `dirCorrCuadre`) y ✂️ hojas de corte de después de la última auditoría sin merma porque «no cabían» por poquito (`hcCalc`,
   «Calcular la merma», `dirCorrHc`) o que de verdad no cuadran (`hcMal`). Desde v383: 🚪 lo que la última auditoría aplicada dejó sin terminar
-  (`audPendCalc`, `dirCorrPuerta`, `pendRev`): lo cortado para puertas que quitó sin medir (`pendAj`; «✅ Estaba en el taller» lo regresa y mueve el
+  (`audPendCalc`, `dirCorrPuerta`, `pendRev`): lo cortado para puertas que quitó sin medir (`pendAj`; «Sí estaba» lo regresa y mueve el
   cortado solo lo demás del cuadre) y el cuadre en «Recontar» («Aplicar» o «Dejarlo así»). Si agregas otro error que se pueda corregir solo, que salga ahí con su explicación y su botón.
   Desde v363 («💡 Te recomiendo», `recMerma`, `recSx`, `recHerr`) cada cosa que decide Dirección dice qué haría la app y por qué (solo enseña).
   Si agregas algo nuevo a «Por decidir», ponle su recomendación; lo que solo se sabe en el taller va como «Pregúntale a …».
@@ -247,7 +251,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     respaldo es «📦 Ya estaban cortadas (de otro día)» (`otroDia`, igual que «nose» para todo lo demás, `pzSxSinExp`).
   - Lo que sobró de las hojas para puertas (v346): ya no se pregunta al coordinador; sale del retazo anotado que no cabe en las demás
     hojas y lo demás se tiró (`puertasSobra.auto`). La tarjeta solo la ve Dirección. Desde v374 (`pzpApAbierta`, `V374_DESDE`), lo apartado para otra dirección
-    cuya puerta no se ha instalado no entra en «se tiró»: sigue apartado (se compara número o palabra de la calle; en las que Dirección regresó con «Estaba en el taller», `rest`, el mismo número en otra calle no cuenta, v388).
+    cuya puerta no se ha instalado no entra en «se tiró»: sigue apartado (se compara número o palabra de la calle; en las que Dirección regresó con «Sí estaba», `rest`, el mismo número en otra calle no cuenta, v388).
   - Lo anotado tiene que caber en las hojas cortadas (`hcNoCabe`, v376): las piezas y el retazo pueden salir también de lo que sobró de las hojas para
     puertas; solo es error (no se calcula la merma) si piezas y retazos solos no caben o si hay más hojas para puertas que cortadas. Y nunca se crea una
     merma del corte nueva para un día que ya contó una auditoría aplicada (ese día o después, `audCubre`). Desde v377, el retazo de las hojas para

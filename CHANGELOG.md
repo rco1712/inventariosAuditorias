@@ -4,6 +4,21 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v389 — 22-dic-2026
+
+- **Botones nuevos para Dirección** (escogió la 1 y la 5 de las 5 propuestas, 22-dic): con relieve y dibujo, y el color dice qué hace: verde sí ·
+  rojo no · naranja corregir · azul abrir · gris dejarlo como está. Semáforo, pendientes, los 4 pasos, Verificar, Por decidir y los demás botones.
+- **🏠 Hoy en una sola lista** («¿se puede hacer algo con los anuncios repetidos?»): cada pendiente sale una vez, con los módulos que lo tienen. Antes salía por
+  módulo, otra vez en «Por decidir» y otra en «¿Todo fluye?» (22-dic: 9 pendientes en 33 renglones). Tres grupos: Por decidir · No va fluyendo · Sin prisa
+  (cerrado). «Avisar» pregunta a qué coordinador. Abajo, Hacer un movimiento y ¿Cómo hago…? (Verificar y Aprobar solo si no están en la lista). Lo que sí está bien, en «Revisión completa».
+- **El clóset de Hoy** («me gusta eso del clóset, ¿puede mejorar?»): arriba, un clóset con una parte por módulo; cada pendiente es un cajón abierto del color de su
+  importancia (lo más urgente, más abierto). Al resolverlo, el cajón se cierra a la vista. **Al tocar un módulo, abajo sale solo lo suyo**, con «Entrar a …» y «Ver todos»
+  (antes entraba directo). Cada pendiente de la lista es un cajón grande con su número y su botón blanco. Sin nada: «Todo está en su lugar».
+- **🔍 Verificar:** sale la lista completa, como siempre («quiero que me salga toda la lista como está ahorita»); cada botón dice qué va a pasar y
+  arriba sale cuánto llevas del día («Llevas 12 de 14»).
+- **Puertas cortadas que quitó la auditoría:** los botones son «Sí estaba» y «Ya no estaba», cada uno con lo que mueve («baja 1.41»).
+- Solo cambia cómo se ve: ninguna regla ni número cambia. A los coordinadores no les cambia nada.
+
 ## v388 — 22-dic-2026
 
 - **Colores llenos por importancia** (Dirección, 22-dic: «se ve muy apagado»): semáforo, «¿Por qué no está en verde?» y «🔎 Antes de aplicar» con
