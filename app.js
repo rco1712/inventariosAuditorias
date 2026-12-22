@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v387';
+const APP_VERSION = 'v388';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -10116,10 +10116,11 @@ function audRevHtml(h){ const ex = _audRevEx[h.id];
   if(!ex){ audRevCargar(h).catch(()=>{ _audRevEx[h.id] = {t:Date.now(), merma:{}, puertas:{}}; }).then(()=>{ if(current==='home') renderHome(); }); return {falta:-1, html:'<div class="hint" style="margin:8px 0 0">🔎 Revisando la auditoría…</div>'}; }
   const C = audRevCards(h, ex), falta = C.filter(c=>!audRevOk(h,c)).length, q = k => String(k).replace(/'/g,"\\'");
   if(!C.length) return {falta:0, html:'<div style="margin-top:8px;padding:9px 11px;border-radius:12px;background:rgba(22,163,74,.12);color:#15803d;font-weight:800">🔎 Revisé la auditoría: no hay nada raro. Ya puedes aplicar.</div>'};
-  const bt = (t, js, c, lleno) => `<button class="btn small" style="margin:0;min-height:40px;${lleno?`width:100%;background:${c}`:`flex:none;background:transparent;color:${c};border:1.5px solid ${c};box-shadow:none`}" onclick="${js}">${t}</button>`;
+  const bt = (t, js, c, lleno) => `<button class="btn small" style="margin:0;min-height:40px;${lleno?`width:100%;background:${c}`:`flex:none;background:${c}`}" onclick="${js}">${t}</button>`;
+  const pri = c => PRI[({comp:'rojo',raro:'rojo',baja:'rojo',falta:'nar',cierre:'nar',sube:'nar'})[c.id]||'ama']; C.sort((a,b)=>pri(a).o-pri(b).o); // v388
   const card = c => audRevOk(h,c) ? `<div style="margin-top:7px;padding:8px 10px;border-radius:12px;border:1.5px solid #16a34a;display:flex;gap:8px;align-items:center;font-size:14px"><span>✅</span><span style="flex:1"><b>${c.t}</b> <span class="hint" style="margin:0">· ${c.ok.replace(/^✔ /,'')}</span></span><button style="all:unset;cursor:pointer;color:var(--brand);font-weight:800;font-size:13px" onclick="audRevResp('${h.id}','${c.id}',true)">Cambiar</button></div>`
-    : `<div style="margin-top:8px;padding:10px;border-radius:12px;border:2px solid #ea580c"><div style="font-weight:900;font-size:15px">${c.ic} ${c.t}</div><div class="hint" style="margin:2px 0 4px;font-size:13px">${c.txt}</div>
-      ${c.xs.slice(0,c.id==='baja'?20:6).map(x=>`<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:14px"><b>${herrEsc(x.t)}</b>${x.d?`<span class="hint" style="display:block;margin:0;font-size:12.5px">${herrEsc(x.d)}</span>`:''}</span>${x.medir?bt('📐 Medir',`audRevMedir('${h.id}','${x.id}')`,'#0369a1'):x.corr?bt('✏️ Corregir',`hdCorregirConteo('${h.id}','${q(x.k)}')`,'#0369a1'):''}</div>`).join('')}${c.id!=='baja' && c.xs.length>6?`<div class="hint" style="margin:0">y ${c.xs.length-6} más, abajo en la lista</div>`:''}
+    : `<div style="margin-top:9px;padding:0 10px 10px;border-radius:14px;border:2.5px solid ${pri(c).c};overflow:hidden"><div style="margin:0 -10px;padding:9px 12px;background:${pri(c).bg};color:${pri(c).tx};font-weight:900;font-size:16px">${c.ic} ${c.t}</div><div class="hint" style="margin:7px 0 4px;font-size:13px">${c.txt}</div>
+      ${c.xs.slice(0,c.id==='baja'?20:6).map(x=>`<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:14px"><b>${herrEsc(x.t)}</b>${x.d?`<span class="hint" style="display:block;margin:0;font-size:12.5px">${herrEsc(x.d)}</span>`:''}</span>${x.medir?bt('📐 Medir',`audRevMedir('${h.id}','${x.id}')`,'#2563eb'):x.corr?bt('✏️ Corregir',`hdCorregirConteo('${h.id}','${q(x.k)}')`,'#2563eb'):''}</div>`).join('')}${c.id!=='baja' && c.xs.length>6?`<div class="hint" style="margin:0">y ${c.xs.length-6} más, abajo en la lista</div>`:''}
       <div style="margin-top:6px">${bt(c.ok,`audRevResp('${h.id}','${c.id}')`,'#16a34a',true)}</div></div>`;
   return {falta, html:`<div id="aud-rev" style="margin-top:10px"><div style="font-weight:900;font-size:16px">🔎 Antes de aplicar ${falta?`<span style="color:#ea580c">· contesta ${falta}</span>`:'<span style="color:#16a34a">· listo</span>'}</div><div class="hint" style="margin:0">Solo sale lo raro. Contestar no mueve el inventario.</div>${C.map(card).join('')}</div>`}; }
 async function audRevResp(hid, cid, quitar){ if(!esAdmin()) return; const h = (_hdDifs.docs||[]).find(x=>x.id===hid); if(!h) return; const c = audRevCards(h, _audRevEx[hid] || await audRevCargar(h)).find(x=>x.id===cid); if(!c) return;
@@ -10164,7 +10165,7 @@ function hdDifsHtml(mod){
   const q = k => String(k).replace(/'/g,"\\'");
   return `<div class="card" id="hd-difs" style="padding:12px;border:2px solid #ca8a04"><div style="font-size:16px;font-weight:900">💰 Diferencias por decidir (${xs.length})</div><p class="hint" style="margin:2px 0 0">Tú decides cada una. Nada se cobra solo.</p>
     ${(()=>{ const au = [...new Set(xs.filter(x=>x.h.tipo==='audVerif').map(x=>x.h.id))]; return au.map(id=>{ const ys = xs.filter(x=>x.h.id===id), nF = ys.filter(x=>!x.d.sep && x.d.dif<0).length, nS = ys.filter(x=>!x.d.sep && x.d.dif>0).length, rv = audRevHtml(ys[0].h);
-      if(rv.falta) return rv.html+(rv.falta>0?`<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#94a3b8" onclick="toast('Contesta primero lo naranja');const e=document.getElementById('aud-rev');if(e)e.scrollIntoView({behavior:'smooth'})">Aplicar · contesta ${rv.falta} primero</button>`:'');
+      if(rv.falta) return rv.html+(rv.falta>0?`<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#94a3b8" onclick="toast('Contesta primero las preguntas de arriba');const e=document.getElementById('aud-rev');if(e)e.scrollIntoView({behavior:'smooth'})">Aplicar · contesta ${rv.falta} primero</button>`:'');
       return rv.html+`<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:linear-gradient(135deg,#0e7490,#155e75)" onclick="hdAplicarAud('${id}')">⚡ Aplicar toda la auditoría<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → 💰 deuda · ${nS} sobrante(s) → ✅ se suman</span></button>
         <button class="btn" style="width:100%;min-height:50px;margin-top:6px;background:#16a34a" onclick="hdAplicarAud('${id}', true)">✅ Aplicar toda SIN COBRAR<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → se dan de baja sin deuda · ${nS} sobrante(s) → se suman</span></button>
         <div class="hint" style="margin:4px 0 0">Los dos dejan el inventario y las piezas como contaste. Si alguna la quieres distinta (cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
@@ -15130,7 +15131,7 @@ let _dirHdHoy = {}, _dirPzc = {}, _dirPasoAbierto = {2:true}, _dirRIHoy = {};
 // v341 · ¿Todo fluye?: hora desde la que algo que falta sale ⚠️ (antes sale ⏳). Sacadas de los respaldos (14-nov a 1-dic):
 // la hoja del día se firma de 8 a 11; el reporte de salida casi siempre de 10 a 12; el cierre de 3:45 a 6:40 pm.
 const DIR_HORA = {hoja:12, salida:12, cierre:18};
-function dirPzcCalc(mod, R, movsMod, iniDocs){
+function dirPzcCalc(mod, R, movsMod, iniDocs, min){ // min: desde cuántas hojas sale (1 en ¿Todo fluye?)
   const out = [], r = resetMap[mod];
   CATALOGO.filter(i=>esHojaId(i.id)).forEach(it=>{ const id = it.id; let pz = 0;
     Object.keys(R.F||{}).forEach(k=>{ if(!k.startsWith(id+'|')) return; const q = Object.values(R.F[k]).reduce((t,v)=>t+(Number(v)||0),0); pz += q*pzValorMedida(k.split('|')[1]); });
@@ -15138,7 +15139,7 @@ function dirPzcCalc(mod, R, movsMod, iniDocs){
     const d = (iniDocs||[]).find(x=>x.itemId===id), b = lineaBase(r, d ? {cantidad:d.cantidad, cortado:d.cortado, fecha:d.fecha} : null);
     const lista = (movsMod||[]).filter(m=>m.itemId===id && (!b.desde || (m.fecha||'')>b.desde) && cuentaEnInventario(m));
     const c = calcularFormula(id, b.inicial, b.inicialCortado, lista).cortado, dif = fmtNum(pz - c);
-    if(Math.abs(dif) >= 1) out.push({id, n:it.nombre.replace(/^Melamina /,''), d:dif}); });
+    if(Math.abs(dif) >= (min==null?1:min)) out.push({id, n:it.nombre.replace(/^Melamina /,''), d:dif}); });
   return out.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
 }
 function dirVerTarjeta(id){ let n = 0; const t = setInterval(()=>{ const el = document.getElementById(id); if(el || ++n > 25){ clearInterval(t); if(el){ el.scrollIntoView({behavior:'smooth', block:'start'}); el.style.outline = '3px solid #f59e0b'; setTimeout(()=>el.style.outline='', 2500); } } }, 200); }
@@ -15309,12 +15310,19 @@ async function cargarPendDir(forzar){
 // 1 🔍 Verificar · 2 ✅ Por decidir (todo lo que solo ella decide, en UNA lista) · 3 🚦 ¿Todo fluye? (la app revisa cada módulo
 // sola: hoja del día, reporte de salida, cierre, hoja de corte, piezas contra cortado, celulares) · 4 ✏️ Hacer un movimiento.
 // Solo acomoda lo que ya existía: cada renglón lleva a la pantalla de siempre y no mueve nada del inventario.
+// v388 (pedido por Dirección, 22-dic: «se ve muy apagado», colores por importancia): color lleno. 🔴 decides tú · 🟠 no fluye · 🟡 sin prisa.
+const PRI = {rojo:{o:0, ic:'🔴', n:'Decides tú', bg:'linear-gradient(135deg,#e11d2e,#a80f1d)', c:'#e11d2e', tx:'#fff', sub:'#ffe4e6'},
+  nar:{o:1, ic:'🟠', n:'No fluye', bg:'linear-gradient(135deg,#f26a0a,#c2410c)', c:'#f26a0a', tx:'#fff', sub:'#fff1e6'},
+  ama:{o:2, ic:'🟡', n:'Sin prisa', bg:'linear-gradient(135deg,#fde047,#fbbf24)', c:'#eab308', tx:'#3b2503', sub:'#5c3d07'},
+  ok:{o:3, ic:'🟢', n:'Al día', bg:'linear-gradient(135deg,#1fae54,#14803c)', c:'#16a34a', tx:'#fff', sub:'#dcfce7'}};
+const PRI_BAJA = /^Celular sin actualizar|sin saldar$|sin explicar de antes/; // lo que puede esperar
+const priMod = x => !x ? 'ok' : x.rojo ? 'rojo' : (x.w||[]).some(y=>y.k==='nar') ? 'nar' : (x.w||[]).length ? 'ama' : 'ok';
 function pendDirHtml(){
   const fila = (ic, t, sub, c, btn, js) => `<div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:linear-gradient(0deg,${c}1f,${c}1f),var(--card);border:1px solid ${c};margin-top:8px"><span style="font-size:20px">${ic}</span><div style="flex:1;min-width:0"><strong style="font-size:14px">${t}</strong>${sub?`<div class="hint" style="margin:2px 0 0;font-size:12.5px">${sub}</div>`:''}</div>${btn?`<button class="btn small" style="background:${c};flex:none" onclick="${js}">${btn}</button>`:''}</div>`;
   const MS = {}; // semáforo: rojo = te toca decidir · nar = algo no fluye
   // v387: además guarda POR QUÉ (w): corto para el botón (s), completo (t), detalle (d) y a dónde lleva (js)
-  const mark = (mod, k, lab, js, t, d) => { if(!mod) return; const x = (MS[mod] = MS[mod] || {rojo:0, nar:0, tl:[], w:[]}); x[k]++; if(lab && x.tl.length < 2) x.tl.push(lab);
-    const s1 = String(lab||'').replace(/^[^\wÁÉÍÓÚáéíóúñ¿«]+/,''), t1 = t || s1; if(t1 && !x.w.some(y=>y.t===t1)) x.w.push({k, s:s1, t:t1, d:d||'', js:js||`entrarModulo('${mod}','home')`}); };
+  const mark = (mod, k, lab, js, t, d, pri) => { if(!mod) return; const x = (MS[mod] = MS[mod] || {rojo:0, nar:0, tl:[], w:[]}); x[k]++; if(lab && x.tl.length < 2) x.tl.push(lab);
+    const s1 = String(lab||'').replace(/^[^\wÁÉÍÓÚáéíóúñ¿«]+/,''), t1 = t || s1; if(t1 && !x.w.some(y=>y.t===t1)) x.w.push({k:pri||k, s:s1, t:t1, d:d||'', js:js||`entrarModulo('${mod}','home')`}); };
   // ---- 1 · Verificar ----
   const V = _dirVerif, nVer = (V && V.n) || 0;
   if(V) Object.keys(V.porMod||{}).forEach(k=>mark(k, ((V.viejoMod||{})[k]||0) > VERIF_DIAS_ROJO ? 'rojo' : 'nar', '🔍 '+V.porMod[k]+' por verificar', `verifDia='';verifMod='${k}';verifPanel=null;irA('verif')`, V.porMod[k]+(V.porMod[k]===1?' instalación':' instalaciones')+' por verificar', (V.noSalMod||{})[k] ? `${V.noSalMod[k]} no ${V.noSalMod[k]===1?'salió':'salieron'}, según la hoja del día: pregunta antes de poner «Se instaló»` : ''));
@@ -15373,13 +15381,13 @@ function pendDirHtml(){
     if(hc.length || hcHoyTarde) ok(false, 'Falta la hoja de corte del '+[...hc.map(fCorta), ...(hcHoyTarde?['hoy']:[])].join(', ')+(pz && pz.inc && hcHoyTarde?' (le falta un color)':''), jsHC);
     else if(pz && pz.espera) espera('Esperando la hoja de corte de hoy'+(pz.inc?' (le falta un color)':'')+' · se pasa después del cierre', jsHC);
     else ok(true, 'Hojas de corte al día', jsHC);
-    if(pz && !pz.espera && !hc.length) ok(!pz.length, pz.length ? 'Piezas contra cortado: '+pz.slice(0,3).map(x=>x.n+' '+(x.d>0?'+':'')+fmtNum(x.d)).join(', ')+(pz.length>3?' y '+(pz.length-3)+' más':'')+' hojas' : 'Las piezas cuadran con el cortado', `pzpVerMod('${k}')`);
+    if(pz && !pz.espera && !hc.length) ok(!pz.length, pz.length ? 'Piezas contra cortado: '+pz.slice(0,3).map(x=>x.n+' '+(x.d>0?'+':'')+fmtNum(x.d)).join(', ')+' hojas'+(pz.length>3?' y '+(pz.length-3)+(pz.length===4?' color más':' colores más'):'') : 'Las piezas cuadran con el cortado', `pzpVerMod('${k}')`);
     { const sp = (_dirSinPz||{})[k]||[]; if(sp.length) ok(false, `${sp.length} movimiento${sp.length===1?'':'s'} del cortado sin piezas: ${sp.slice(0,2).map(x=>x.c+' '+(x.q>0?'+':'')+fmtNum(x.q)).join(', ')}${sp.length>2?' y '+(sp.length-2)+' más':''}`, `dirSinPzAbrir('${k}')`); } // v344
     const esp = ((V||{}).esp||{})[k]; if(esp) ok(false, 'Material apartado sin definir: '+esp, "apMod='';irA('apart')");
     const deu = (_dirDeudas||[]).filter(d=>d.modulo===k).length; if(deu) ok(false, deu+' faltante'+(deu===1?'':'s')+' de auditoría sin saldar', `histTab='deuda';entrarModulo('${k}','hist')`);
     const sxA = ((_dirSx||{})[k]||{}).antesSin; if(sxA) ok(false, sxA+' pieza'+(sxA===1?'':'s')+' sin explicar de antes: el coordinador todavía no contesta', `pzSxDirAbrir('${k}')`); // v341
     const vk = vv.filter(v=>v.modulo===k && v.rol==='coordinador'); ok(!vk.length, vk.length ? 'Celular sin actualizar: '+vk.map(v=>String(v.email||v.id).split('@')[0]+' tiene la '+v.version).join(', ') : 'Celulares actualizados', 'verVersiones()');
-    chk[k] = L; L.filter(x=>!x.ok).forEach(x=>mark(k,'nar',x.t.split(':')[0], x.js, x.t)); });
+    chk[k] = L; L.filter(x=>!x.ok).forEach(x=>mark(k,'nar',x.t.split(':')[0], x.js, x.t, '', PRI_BAJA.test(x.t)?'ama':'')); });
   { const hace1 = new Date(Date.now()-864e5).toISOString(), xs = (prestamos||[]).filter(p=>p.estado==='encamino' && (p.fecha||'')<hace1);
     const ys = (prestamos||[]).flatMap(p=>(p.envios||[]).filter(e=>e.estado==='encamino' && (e.fecha||'')<hace1).map(e=>({p,e})));
     if(xs.length || ys.length) A.unshift(fila('🚚', `Material en camino sin confirmar: ${xs.length+ys.length}`, [...xs.map(p=>`${p.origen} → ${p.destino}`), ...ys.map(({p})=>`${p.destino} → ${p.origen}`)].join(' · ')+' · más de 1 día', '#0891b2', 'Ver', "traspSub='historial';irA('trasp')")); }
@@ -15389,15 +15397,16 @@ function pendDirHtml(){
   _dirChk = chk; _dirMS = MS; // v358: para «📍 Módulo hoy» dentro de cada módulo
   // ---- dibujo ----
   const cargando = _dirAprPorMod===null;
-  const sem = mods.map(m=>{ const x = MS[m.nombre] || {rojo:0, nar:0, tl:[]}, c = x.rojo ? '#dc2626' : x.nar ? '#ea580c' : '#16a34a';
-    return `<button onclick="entrarModulo('${m.nombre}','home')" style="flex:1;min-width:0;border:2px solid ${c};border-radius:12px;padding:7px 4px;background:linear-gradient(0deg,${c}1a,${c}1a),var(--card);font:inherit;color:var(--ink);cursor:pointer;text-align:center">
-      <div style="font-weight:900;font-size:13.5px">${m.nombre}</div><div style="font-size:15px;line-height:1.1">${x.rojo?'🔴':x.nar?'🟠':'🟢'}</div>
-      <div style="font-size:11px;font-weight:800;color:${c};line-height:1.25">${(x.w||[]).length>1 ? x.w.length+' cosas' : (x.w||[]).length ? herrEsc(x.w[0].s) : 'al día'}</div></button>`; }).join('');
+  const sem = mods.map(m=>{ const x = MS[m.nombre] || {rojo:0, nar:0, tl:[], w:[]}, P = PRI[priMod(x)], w = x.w||[];
+    return `<button onclick="entrarModulo('${m.nombre}','home')" style="flex:1;min-width:0;border:0;border-radius:14px;padding:10px 4px;background:${P.bg};box-shadow:0 3px 12px ${P.c}66;font:inherit;color:${P.tx};cursor:pointer;text-align:center">
+      <div style="font-weight:900;font-size:15px">${m.nombre}</div><div style="font-size:${w.length?24:20}px;font-weight:900;line-height:1.15">${w.length||'✓'}</div>
+      <div style="font-size:11.5px;font-weight:800;line-height:1.2">${w.length>1 ? 'cosas' : w.length ? herrEsc(w[0].s.replace(/^\d+ /,'')) : 'al día'}</div></button>`; }).join('');
   // v387 (pedido por Dirección, 22-dic: «¿por qué Saltillo no fluye?»): el semáforo dice por qué y cada razón lleva a donde se resuelve.
-  const porque = mods.map(m=>({m, x:MS[m.nombre]})).filter(z=>z.x && z.x.w.length).sort((a,b)=>(b.x.rojo?1:0)-(a.x.rojo?1:0)).map(({m, x})=>{ const w = x.w.slice().sort((a,b)=>(b.k==='rojo'?1:0)-(a.k==='rojo'?1:0)), ic = k => k==='rojo'?'🔴':'🟠', id = 'pq_'+m.nombre;
-    const ren = y => `<div onclick="${y.js}" style="display:flex;gap:8px;align-items:flex-start;padding:8px 2px;border-top:1px solid var(--line);cursor:pointer;font-size:14px"><span>${ic(y.k)}</span><span style="flex:1;min-width:0"><b>${herrEsc(y.t)}</b>${y.d?`<span class="hint" style="display:block;margin:1px 0 0;font-size:12.5px">${herrEsc(y.d)}</span>`:''}</span><span style="color:var(--brand);font-weight:900">›</span></div>`;
+  const porque = mods.map(m=>({m, x:MS[m.nombre]})).filter(z=>z.x && z.x.w.length).sort((a,b)=>PRI[priMod(a.x)].o-PRI[priMod(b.x)].o).map(({m, x})=>{ const w = x.w.slice().sort((a,b)=>PRI[a.k].o-PRI[b.k].o), id = 'pq_'+m.nombre, M = PRI[priMod(x)];
+    const ren = y => { const P = PRI[y.k]; return `<div onclick="${y.js}" style="display:flex;gap:9px;align-items:center;padding:11px 12px;margin-top:7px;border-radius:12px;background:${P.bg};color:${P.tx};cursor:pointer;box-shadow:0 2px 8px ${P.c}55"><span style="flex:1;min-width:0;font-size:15.5px;line-height:1.3"><b>${herrEsc(y.t)}</b>${y.d?`<span style="display:block;margin-top:2px;font-size:13px;color:${P.sub}">${herrEsc(y.d)}</span>`:''}</span><span style="font-weight:900;font-size:22px;line-height:1">›</span></div>`; };
+    const cu = ['rojo','nar','ama'].map(k=>[k, w.filter(y=>y.k===k).length]).filter(z=>z[1]).map(([k,n])=>`<span style="white-space:nowrap">${PRI[k].ic} ${n}</span>`).join(' ');
     const abierto = _dirPasoAbierto[id]===undefined ? w.length===1 : _dirPasoAbierto[id];
-    return `<details ${abierto?'open':''} ontoggle="_dirPasoAbierto['${id}']=this.open" style="border:1.5px solid ${x.rojo?'#dc2626':'#ea580c'};border-radius:12px;padding:8px 10px;margin-top:6px"><summary style="cursor:pointer;font-size:14.5px"><b>${m.nombre}</b> <span class="hint" style="margin:0;font-size:12.5px">${w.length===1?'1 cosa':w.length+' cosas'} · ${herrEsc(w.slice(0,2).map(y=>y.s).join(', '))}${w.length>2?'…':''}</span></summary><div style="margin-top:6px">${w.map(ren).join('')}</div></details>`; }).join('');
+    return `<details ${abierto?'open':''} ontoggle="_dirPasoAbierto['${id}']=this.open" style="border:2.5px solid ${M.c};border-radius:14px;padding:10px;margin-top:8px"><summary style="cursor:pointer;font-size:16.5px;font-weight:900"><span style="display:inline-flex;width:calc(100% - 22px);justify-content:space-between;align-items:center;gap:8px;vertical-align:middle"><span>${m.nombre}</span><span style="font-size:15px">${cu}</span></span></summary>${w.map(ren).join('')}</details>`; }).join('');
   const paso = (n, c, t, sub, cnt, cuerpo, js) => {
     const cab = `<div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:50%;background:${c};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none">${n}</span><div style="flex:1;min-width:0"><div style="font-weight:900;font-size:16px">${t}</div><div class="hint" style="margin:1px 0 0;font-size:12.5px">${sub}</div></div>${cnt!=null?`<span style="background:${cnt?c:'#16a34a'};color:#fff;border-radius:999px;padding:2px 10px;font-weight:900;font-size:14px;flex:none">${cnt||'✓'}</span>`:''}</div>`;
     const box = `border:2px solid ${c};border-radius:14px;padding:10px;margin-top:9px;background:linear-gradient(0deg,${c}10,${c}10),var(--card)`;
@@ -15413,7 +15422,7 @@ function pendDirHtml(){
   const p3 = paso(3, '#ea580c', '🚦 ¿Todo fluye?', nMal ? 'Lo que no está bien en cada módulo' : 'Todos los módulos van bien', nMal, cuerpo3);
   const p4 = paso(4, '#7c3aed', '✏️ Hacer un movimiento', 'Corregir, entrada, salida, piezas encontradas, conteo o auditoría', null, null, 'dirMovAbrir()');
   return `<div class="card" id="pend-dir" style="padding:12px;border:2px solid #3E5CDE"><div class="row" style="justify-content:space-between"><strong style="font-size:17px">🧭 Tu día</strong><span class="hint" style="margin:0">${cargando?'revisando…':''}</span></div>
-    ${sem?`<div style="display:flex;gap:6px;margin-top:10px">${sem}</div><div class="hint" style="text-align:center;margin:4px 0 0;font-size:12px">Toca un módulo para entrar</div>${porque?`<div style="margin-top:10px;font-weight:900;font-size:14px">¿Por qué no está en verde?</div>${porque}`:''}`:''}
+    ${sem?`<div style="display:flex;gap:6px;margin-top:10px">${sem}</div><div class="hint" style="text-align:center;margin:4px 0 0;font-size:12px">Toca un módulo para entrar</div>${porque?`<div style="margin-top:10px;font-weight:900;font-size:14px">¿Por qué no está en verde?</div><div style="font-size:12.5px;font-weight:700;color:var(--sub);margin-top:2px">🔴 decides tú · 🟠 no fluye · 🟡 sin prisa</div>${porque}`:''}`:''}
     ${p1}${p2}${p3}${p4}${ayudaBotonHtml()}</div>`;
 }
 // v341 · Etapa 2: «✏️ Hacer un movimiento» — primero el módulo, luego qué quieres hacer. Cada opción abre la pantalla de siempre.
@@ -19825,7 +19834,7 @@ function pzpCalcular(D, hasta, borrador){
         const pi = pendInfo[id]||{ap:[], us:[]};
         // Puertas de ese color instaladas hasta hoy (las que usaron lo apartado y las que no). Solo desde V374_DESDE: lo de antes queda como estaba.
         const vistas = (s.auto && dia >= V374_DESDE) ? insts.filter(x=>x.dia<=dia && (pzpInstPiezas(x.l)||[]).some(q=>q.itemId===id && PZP_A_LA_MEDIDA.includes(q.n))).map(x=>({dia:x.dia, calle:x.l.calle||''})).concat(pi.us) : null;
-        const abiertas = vistas ? pi.ap.filter(a=>pzpApAbierta(a, vistas)) : [], cerradas = pi.ap.filter(a=>!abiertas.includes(a));
+        const abiertas = vistas ? pi.ap.filter(a=>pzpApAbierta(a, vistas, a.rest)) : [], cerradas = pi.ap.filter(a=>!abiertas.includes(a));
         const keep = Math.min(p0, abiertas.reduce((t,a)=>t+(a.h-(a.pz||0))*PZP_A,0)), p = p0 - keep;
         if(p > 0.0005){
           const aR = s.dest==='retazo' ? Math.min(p, (s.retazos||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0)) : 0;
@@ -19891,6 +19900,7 @@ function pzpCalcular(D, hasta, borrador){
     (D.audv||[]).filter(a=>diaLocal(a.tomado||a.fecha)===dia && (a.tomado||a.fecha) > t0).forEach(a=>{ Object.keys(a.retAj||{}).forEach(id=>addA(ret, id, Number(a.retAj[id])||0));
       if(Array.isArray(a.arm)) arm = a.arm.map(x=>Object.assign({}, x)); // v383: los muebles armados quedan como se contaron (antes seguían los del conteo inicial)
       Object.keys(a.pendAj||{}).forEach(id=>{ pend[id] = Math.max(0, (pend[id]||0) - (Number(a.pendAj[id])||0)); if(pend[id] <= 0.005*PZP_A){ pend[id] = 0; delete pendInfo[id]; } }); // lo apartado se midió como retazo
+      Object.keys(a.pendRev||{}).forEach(id=>{ if((a.pendRev[id]||{}).piezas==='apartado' && pendInfo[id]) pendInfo[id].ap.forEach(x=>{ x.rest = true; }); }); // v388: Dirección dijo que esa puerta sí estaba
       (a.negAj||[]).forEach(e=>{ const q = Number(e.q)||0; if(e.itemId && e.dim && q>0) add(e.itemId, e.dim, q, e.n, 'auditoria'); });
       Object.keys(a.retAj||{}).forEach(id=>{ pendIni[id] = 0; }); }); // v353: lo apartado del conteo se midió como retazo en la auditoría
     // v353: en lo «a la medida», «no sé» solo regresa a 0 el retazo que quedó en negativo; nunca suma de más.
@@ -20243,9 +20253,15 @@ const V374_DESDE = '2026-12-14'; // v374: desde aquí lo apartado de otra direcc
 const PZP_DIR_COMUNES = ['calle','avenida','privada','colonia','fracc','fraccionamiento','residencial','puerta','puertas','norte','oriente','poniente','sur','numero'];
 function pzpDirClaves(t){ t = String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   return {n:t.match(/\d{2,}/g)||[], w:(t.match(/[a-z]{4,}/g)||[]).filter(x=>!PZP_DIR_COMUNES.includes(x))}; }
-function pzpApAbierta(a, us){ const k = pzpDirClaves(a && a.dir); if(!k.n.length && !k.w.length) return false;
+// v388 (Apodaca, 22-dic): «Terni 206» se daba por instalada porque se instaló «Brimaria 206»: el mismo número en OTRA calle no es la misma puerta.
+// Con número igual, el nombre se compara aceptando errores de dedo («Eintein» = «Einstein»). Solo para la puerta que Dirección dijo que «Estaba en el
+// taller» (`rest`): en lo demás no cambia ningún número (hay calles mal anotadas en la hoja de corte que hoy se cierran por el puro número).
+function pzpParecida(a, b){ if(a===b || a.startsWith(b) || b.startsWith(a)) return true; const m = a.length, n = b.length, d = Array.from({length:m+1},(_,i)=>[i]); for(let j=1;j<=n;j++) d[0][j] = j;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++) d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[m][n] <= Math.max(1, Math.floor(Math.max(m,n)/3)); }
+function pzpApAbierta(a, us, estricta){ const k = pzpDirClaves(a && a.dir); if(!k.n.length && !k.w.length) return false;
   const desde = (()=>{ const d = new Date(String(a.dia||'')+'T12:00:00'); d.setDate(d.getDate()-7); return d.toISOString().slice(0,10); })();
   return !(us||[]).some(u=>{ if(String(u.dia||'') < desde) return false; const c = pzpDirClaves(u.calle);
+    if(estricta && k.w.length && c.w.length) return c.w.some(x=>k.w.includes(x)) || (c.n.some(x=>k.n.includes(x)) && c.w.some(x=>k.w.some(y=>pzpParecida(x, y))));
     return c.n.some(x=>k.n.includes(x)) || c.w.some(x=>k.w.includes(x)); }); }
 function hcPuertasPend(){
   if(!pzpD || !hcCap) return [];
@@ -22969,7 +22985,11 @@ async function dirCorrCargar(forzar){
       // v376 (revisión del 17-dic): el cuadre del cortado de la última auditoría aplicada, si después cambió algo de antes de contar,
       // y las hojas de corte de después que «no cabían» por poquito (no se calculó la merma) o que de verdad no cuadran.
       try{ const ult = P.filter(x=>x.tipo==='audVerif' && x.modulo===mod && Object.keys(x.resol||{}).length).sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||'')))[0];
-        if(ult && (ult.fecha||'') >= hace14 && !ult.cuadreRev){ const fs = audCuadreFilas(ult, (id, t)=>cortadoHastaMod(mod, id, t, mm, I), true), t = ult.tomado || ult.fecha;
+        if(ult && (ult.fecha||'') >= hace14 && !ult.cuadreRev){ let fs = audCuadreFilas(ult, (id, t)=>cortadoHastaMod(mod, id, t, mm, I), true); const t = ult.tomado || ult.fecha;
+          // v388 (Escobedo, 22-dic): un cambio de modelo hecho después de contar quita la captura vieja y pone la nueva: el cortado queda igual, pero parecía
+          // «cuadre viejo» y corregirlo descontaba el mueble otra vez (3.02 hojas de Blanco). Solo sale si corregir ACERCA el cortado a las piezas.
+          if(fs.length){ const dz = {}; dirPzcCalc(mod, pzpCalcular(await pzpLeer(mod)), mm, I.filter(x=>x.modulo===mod), 0).forEach(z=>{ dz[z.id] = z.d; });
+            fs = fs.filter(f=>{ const d = Number(dz[f.itemId])||0; return Math.abs(d - f.baja) < Math.abs(d); }); }
           // qué cambió después de contar (para que Dirección lo reconozca): lo de antes de contar que se rechazó, anuló o corrigió después
           fs.forEach(f=>{ f.causas = mm.filter(m=>m.itemId===f.itemId && (m.fecha||'') <= t && ((m.estado==='rechazado' && (m.revisadoEn||'') > t) || (m.correccion && (m.correccion.fecha||'') > t)))
             .slice(0,3).map(m=>{ const rech = m.estado==='rechazado' && (m.revisadoEn||'') > t && !(m.correccion && (m.correccion.fecha||'') > t);
@@ -23270,7 +23290,9 @@ async function dirCorrHc(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x
 async function audTardeAntes(hid){ const h = (_hdDifs.docs||[]).find(x=>x.id===hid); if(!h || h.tipo!=='audVerif' || h._tardeOk) return false;
   let L = []; try{ toast('🔄 Revisando si llegó algo después de contar…'); L = await audTardePend(h); }catch(e){ return false; }
   // v376: también el cuadre del cortado (Saltillo, lun 14: se rechazaron mermas del corte después de contar y el cuadre quedó viejo)
-  let C = []; try{ if(h.modulo===modulo()) C = audCuadreFilas(h, (id, t)=>calcFormulaHasta(id, t).cortado, false); }catch(e){ C = []; }
+  let C = []; try{ if(h.modulo===modulo()) C = audCuadreFilas(h, (id, t)=>calcFormulaHasta(id, t).cortado, false);
+      if(C.length){ const mm = (await db.collection('movimientos').where('modulo','==',h.modulo).get()).docs.map(x=>({id:x.id, ...x.data()})), ii = (await db.collection('inicial').where('modulo','==',h.modulo).get()).docs.map(x=>x.data()), dz = {}; // v388: igual que en Por decidir
+        dirPzcCalc(h.modulo, pzpCalcular(await pzpLeer(h.modulo)), mm, ii, 0).forEach(z=>{ dz[z.id] = z.d; }); C = C.filter(f=>{ const d = Number(dz[f.itemId])||0; return Math.abs(d - f.difNew) < Math.abs(d - f.difOld); }); } }catch(e){ C = []; }
   if(!L.length && !C.length){ h._tardeOk = true; return false; }
   const tL = L.length ? `Cambia lo que debía haber en ${L.length} pieza(s) (en hojas no cambia nada):\n\n${L.slice(0,8).map(f=>`• ${pzpColor(f.itemId)} · ${f.n}: debía haber ${fmtNum(f.dN)}, no ${fmtNum(f.d0)} → diferencia ${f.difNew>0?'+':''}${fmtNum(f.difNew)}`).join('\n')}${L.length>8?'\n…':''}\n\n` : '';
   const tC = C.length ? `Cambió el cortado de antes de contar (por ejemplo, rechazaste una merma del corte). El cuadre del cortado cambia:\n\n${C.map(f=>`• ${pzpColor(f.itemId)}: la app decía ${fmtNum(f.teoOld)}, ahora ${fmtNum(f.teoNew)} → cuadre ${f.difOld>0?'+':''}${fmtNum(f.difOld)} → ${f.difNew>0?'+':''}${fmtNum(f.difNew)}`).join('\n')}\n\n` : '';

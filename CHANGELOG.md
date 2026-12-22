@@ -4,6 +4,16 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v388 — 22-dic-2026
+
+- **Colores llenos por importancia** (Dirección, 22-dic: «se ve muy apagado»): semáforo, «¿Por qué no está en verde?» y «🔎 Antes de aplicar» con
+  🔴 decides tú · 🟠 no fluye · 🟡 sin prisa (celular sin actualizar, faltantes sin saldar, piezas sin explicar de antes). Lo urgente sale primero.
+- **Aviso falso de «el cuadre de la auditoría quedó viejo».** Escobedo, esmeralda 124: un cambio de modelo hecho después de contar quitó la captura vieja y
+  puso la nueva; el cortado quedó igual, pero la app pedía corregir 3.02 hojas de Blanco y eso las descontaba otra vez. Ahora solo sale si corregir acerca
+  el cortado a las piezas (también al aplicar una auditoría).
+- **«✅ Estaba en el taller» ya no se pierde.** Apodaca, Terni 206: la app la volvía a tirar porque se instaló «Brimaria 206» (mismo número, otra calle).
+  Solo aplica a las puertas que Dirección regresó con ese botón; ningún otro número cambia.
+
 ## v387 — 22-dic-2026
 
 Dirección, 22-dic: «Quisiera poder resolver cosas yo para poder tomar decisiones».
