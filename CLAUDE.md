@@ -114,6 +114,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **🧭 Tu día** (Inicio de Dirección, `pendDirHtml` / `cargarPendDir`, v341): sus 4 pasos — 1 🔍 Verificar · 2 ✅ Por decidir (`D`: todo lo que
   solo ella decide, una lista) · 3 🚦 ¿Todo fluye? (`chk` por módulo + avisos generales `A`; piezas contra cortado con `dirPzcCalc` en `dirHcCargar`)
   · 4 ✏️ Hacer un movimiento (`dirMovAbrir`, `DIR_MOV_ACC`). Semáforo por módulo (`MS`). Solo lleva a las pantallas de siempre; no mueve nada.
+  Desde v387 cada razón del semáforo se guarda con `mark(mod, 'rojo'|'nar', etiqueta, js, texto, detalle)` (`MS[mod].w`) y sale en «¿Por qué no está en verde?»: si agregas un aviso, dale su texto y su `js`.
   Si agregas un aviso nuevo para Dirección: si ella lo decide, a `D`; si es de un módulo, una línea en `chk`; si es general, a `A`.
   En `chk`, lo que todavía está a tiempo sale ⏳ (`espera`, no pinta el semáforo) y pasa a ⚠️ a su hora (`DIR_HORA`, sacada de los
   respaldos): hoja del día 12 pm, reporte de salida 12 pm (todo módulo con sistema nuevo, decidido 2-dic, y los que lo usaron en 7 días), cierre 6 pm
@@ -190,6 +191,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - 3 Lo suelto, por secciones.
     - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = deuda, sobrante = se suma, recontar = nada). Desde v352,
       «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): los faltantes se dan de baja sin deuda.
+  - **🔎 Antes de aplicar (v387)**: `audRevCards(h, ex)` arma las preguntas (solo lo raro: comp, raro, falta, sobra, baja, sube, rotas, cierre), `audRevHtml` las pinta y
+    `hdAplicarAud` no aplica hasta que se contestan (`revAntes`, con `sig` de lo contado: si cambia, vuelve a preguntar). No mueve inventario. Los umbrales se midieron con las 9
+    auditorías de diciembre. «📐 Medir» (`audRevMedir`/`audRMGuardar`) agrega retazos a una auditoría guardada y sin aplicar (`retMed`, `retAj` y el cuadre `c_<color>`).
   - Desde v353, antes de aplicar se puede corregir lo contado de un renglón: «✏️ Me equivoqué al contar» (`hdCorregirConteo`).
     Desde v370 también **después** de aplicar (📜 Actas → 🔍 Auditoría → «✏️ Me equivoqué al contar (ya aplicada)», PIN; `audCorrAplAbrir`/`audCAGuardar`):
     anula el movimiento del renglón (`difK`) y hace el de la nueva diferencia con `audMovDif`; también corrige el color de un armado, cuadro y frente (v371, `audCARecolor`, `corrArm`).

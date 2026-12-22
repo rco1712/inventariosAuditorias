@@ -4,6 +4,18 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v387 — 22-dic-2026
+
+Dirección, 22-dic: «Quisiera poder resolver cosas yo para poder tomar decisiones».
+
+- **🔎 Antes de aplicar la auditoría.** En «💰 Diferencias por decidir» la app enseña solo lo raro y pregunta: hojas completas que no cuadran, números
+  muy distintos (otra unidad), lo que más falta y lo que más sobra, cortado que se va a quitar o sumar, herrajes que sobran y ya se habían dado de baja
+  por rotos, y herrajes de un cierre anterior sin decidir (se moverían dos veces). Cada renglón se corrige ahí mismo. Los botones de aplicar salen
+  cuando se contesta todo. Contestar no mueve inventario.
+- **📐 Medir** un retazo o una puerta cortada que se pasó, con la auditoría ya guardada y sin aplicar: entra a los retazos, a las piezas y al cuadre.
+- **El semáforo dice por qué.** En lugar de «algo no fluye» / «te toca decidir», cada módulo dice qué le falta («18 por verificar», «6 cosas») y abajo,
+  «¿Por qué no está en verde?», cada razón con su › para resolverla. En las instalaciones por verificar avisa cuántas no salieron según la hoja del día.
+
 ## v386 — 22-dic-2026
 
 - **Taquetes en bolsitas de 100.** Dirección, 22-dic: «si meten 10, son 10 bolsitas de 100». La unidad dice «bolsitas de 100» y la app ya no
