@@ -271,6 +271,11 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   puerta igual a una que regresó, `puertaDeRegreso` pregunta «¿Son las mismas?» para no volver a cobrar las tiras. Sobrantes de antes: `sobARetazo`.
 - **Piezas a la medida del conteo inicial** (v353, `pendIni`): son lo apartado para puertas del conteo; las puertas lo usan después de lo
   apartado en la hoja de corte y antes del retazo. No entran a `R.pend` (para que «lo que sobró de las hojas para puertas» no las tire).
+- **Cambio de modelo sin verificar** (v390): en `pzpCalcular` cuenta UNA captura. Normal: la de antes, igual que `cuentaEnInventario` (así piezas y cortado se comparan
+  parejo). Con `pzpYa(D)` (`cambioYa`): la corregida, que es la que salió (hoja del día, piezas sin explicar, merma del corte). Si agregas algo que se compare con el oficial,
+  usa el normal; si es lo físico, `pzpYa`.
+- **Nombre que se ve** (v390): `nomVer(nombre)` pone «Beige (Chardonnay)». Solo para enseñar (nunca para guardar, comparar ni buscar en `MEL_COLORES`); todo `<option>` de color lleva
+  `value="${c}"`.
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
   (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.
 - **Hoja del día** (`hdia_…`): conteo diario con firma. Sus diferencias van a «Diferencias por decidir» (`hdResolver`).

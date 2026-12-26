@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v389';
+const APP_VERSION = 'v390';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -849,6 +849,9 @@ function avisoCortePendienteHtml(lista){
 }
 // Muestra de color y barra completas/cortado en el inventario (confirmado por el usuario).
 const SWATCH_COLOR = {'Blanco':'#f7f7f4','Cenizo':'#b9b2a6','Beige':'#e3d3b5','Durango':'#9b6b43','Gris':'#8d9196','Lino':'#d8cfc0','Bco Mármol':'linear-gradient(135deg,#fafafa,#d4d4d4 55%,#fff)','Neg Mármol':'linear-gradient(135deg,#222,#5a5a5a 55%,#111)','Monarca':'#6e4a2f','Negro':'#1d1d1f','Nogal':'#5a3b26','Polar':'#e8ecef','Rioja':'#8a4b32','Roble':'#b38452','Roble Santana':'#a6784a','Choco':'#4a2e22'};
+// v390 (Saltillo, 23-dic: llegaron 20 Chardonnay y se capturaron como Roble): la melamina Beige es la que el proveedor llama Chardonnay.
+// Solo cambia el nombre que se VE donde se escoge o se cuenta; el artículo y lo guardado siguen siendo «Melamina Beige».
+function nomVer(n){ return String(n==null?'':n).replace(/^(Melamina )?Beige$/, x=>x+' (Chardonnay)'); }
 function swatchHtml(nombre){
   const c = String(nombre||'').replace(/^(Melamina|MDF)\s+/,'');
   const col = SWATCH_COLOR[c]; if(!col || c===nombre) return '';
@@ -869,18 +872,18 @@ function invCorrRender(){
   let ov = document.getElementById('inv-corr');
   if(!ov){ ov = document.createElement('div'); ov.id = 'inv-corr'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov); ov.addEventListener('click', e=>{ if(e.target===ov) invCorrCerrar(); }); }
   const q = slug(invCorr.q||''), it = CATALOGO.find(i=>i.id===invCorr.sel);
-  const lista = q ? CATALOGO.filter(i=>slug(i.nombre).includes(q) || slug(i.cat).includes(q)).slice(0,40) : [];
+  const lista = q ? CATALOGO.filter(i=>slug(nomVer(i.nombre)).includes(q) || slug(i.cat).includes(q)).slice(0,40) : [];
   const caja = (t, v, big) => `<div style="flex:1;text-align:center;background:rgba(127,127,127,.12);border-radius:12px;padding:8px"><div class="hint" style="margin:0">${t}</div><div style="font-size:${big?24:18}px;font-weight:900">${v}</div></div>`;
   let cuerpo;
   if(it){ const f = calcFormula(it.id), h = esHoja(it);
-    cuerpo = `<div style="margin-top:12px;padding:12px;border-radius:14px;background:rgba(217,119,6,.12)"><div style="font-size:16px;font-weight:900;color:#f59e0b">${it.nombre}</div><div class="hint" style="margin:0">${it.cat} · ${it.unidad}</div>
+    cuerpo = `<div style="margin-top:12px;padding:12px;border-radius:14px;background:rgba(217,119,6,.12)"><div style="font-size:16px;font-weight:900;color:#f59e0b">${nomVer(it.nombre)}</div><div class="hint" style="margin:0">${it.cat} · ${it.unidad}</div>
       ${h ? `<div class="hint" style="margin:10px 0 4px;font-weight:800">La app dice que hay</div><div style="display:flex;gap:6px">${caja('Completas', fmtNum(f.completas))}${caja('Cortado', fmtNum(f.cortado))}${caja('Total', fmtNum(f.final), true)}</div>
           <div class="hint" style="margin:10px 0 4px;font-weight:800">Lo correcto</div><div style="display:flex;gap:6px"><input id="inv-corr-c" type="number" min="0" inputmode="decimal" value="${fmtNum(f.completas)}" placeholder="Completas" style="margin:0;text-align:center;font-size:18px;font-weight:900"><input id="inv-corr-k" type="number" min="0" inputmode="decimal" value="${fmtNum(f.cortado)}" placeholder="Cortado" style="margin:0;text-align:center;font-size:18px;font-weight:900${sisNuevoMod()?';opacity:.45':''}" ${sisNuevoMod()?'disabled':''}></div><div class="hint" style="margin:2px 0 0">Hojas completas · material cortado (en hojas)</div>${sisNuevoMod() ? `<div style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(124,58,237,.12);border:1px solid #7c3aed;font-size:14px"><b>✂️ El cortado se corrige con piezas</b>, para que el inventario de piezas y el cortado digan lo mismo.<div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" style="flex:1;margin:0;background:#0e7490" onclick="invCorrCerrar();pzSetModo('enc');irA('pzenc')">🧩 Piezas encontradas (sube)</button><button class="btn small" style="flex:1;margin:0;background:#c0620f" onclick="invCorrCerrar();pzSetModo('merma');irA('pzenc')">✂️ Merma de piezas (baja)</button></div></div>` : ''}`
         : `<div style="display:flex;gap:8px;margin-top:10px;align-items:center">${caja('La app dice', fmtNum(f.final)+' <span style="font-size:12px">'+it.unidad+'</span>', true)}<div style="font-size:22px">➜</div><div style="flex:1;text-align:center"><div class="hint" style="margin:0">Lo correcto</div><input id="inv-corr-v" type="number" min="0" inputmode="decimal" placeholder="?" style="margin:2px 0 0;text-align:center;font-size:22px;font-weight:900"></div></div>`}
       <input id="inv-corr-n" placeholder="¿Por qué? Ej. el coordinador capturó 500 y eran 50" style="margin-top:10px">
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="flex:1;margin:0;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="invCorrGuardar()">✅ Guardar corrección</button><button class="btn small" style="margin:0;background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="invCorr.sel='';invCorrRender()">← Otro</button></div></div>`;
   } else cuerpo = `<input id="inv-corr-q" type="search" placeholder="🔍 Busca el artículo (ej. pijas, blanco, corredera)" value="${herrEsc(invCorr.q)}" oninput="invCorr.q=this.value;invCorrRender();const e=document.getElementById('inv-corr-q');e.focus();e.setSelectionRange(e.value.length,e.value.length)" style="margin-top:12px">
-      <div style="margin-top:6px">${q ? (lista.map(x=>`<div onclick="invCorr.sel='${x.id}';invCorrRender()" class="row" style="cursor:pointer;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 2px"><span><strong>${x.nombre}</strong><span class="hint" style="display:block;margin:0">${x.cat}</span></span><span style="font-weight:900;font-size:16px">${fmtNum(calcFormula(x.id).final)} <span class="hint" style="margin:0">${x.unidad}</span> ›</span></div>`).join('') || '<p class="hint">No se encontró.</p>') : '<p class="hint">Escribe parte del nombre para buscarlo.</p>'}</div>`;
+      <div style="margin-top:6px">${q ? (lista.map(x=>`<div onclick="invCorr.sel='${x.id}';invCorrRender()" class="row" style="cursor:pointer;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 2px"><span><strong>${nomVer(x.nombre)}</strong><span class="hint" style="display:block;margin:0">${x.cat}</span></span><span style="font-weight:900;font-size:16px">${fmtNum(calcFormula(x.id).final)} <span class="hint" style="margin:0">${x.unidad}</span> ›</span></div>`).join('') || '<p class="hint">No se encontró.</p>') : '<p class="hint">Escribe parte del nombre para buscarlo.</p>'}</div>`;
   ov.innerHTML = `<div style="width:100%;max-width:460px;background:var(--card);color:var(--ink);border:2px solid #d97706;border-radius:18px;padding:16px;margin-top:20px">
     <div class="row" style="justify-content:space-between"><div style="font-size:18px;font-weight:900">✏️ Corregir inventario</div><button onclick="invCorrCerrar()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
     <div class="hint" style="margin:2px 0 0">${modulo()} · solo Dirección · queda registrado en el historial</div>${cuerpo}</div>`;
@@ -897,7 +900,7 @@ async function invCorrGuardar(){
   else { const v = num('inv-corr-v'); if(v===null) return alert('Escribe cuánto hay de verdad (0 o más).'); dC = fmtNum(v - f.final); dK = 0; txt = `${fmtNum(f.final)} → ${fmtNum(v)} ${it.unidad}`; }
   const tot = fmtNum(dC + dK); if(Math.abs(dC)<0.0005 && Math.abs(dK)<0.0005) return alert('Es lo mismo que ya dice la app.');
   if(!nota) return alert('Escribe por qué se corrige (queda en el historial).');
-  if(!confirm(`✏️ Corregir ${it.nombre} en ${modulo()}\n\n${txt}\n(${tot>0?'+':''}${fmtNum(tot)} ${it.unidad})\n\nMotivo: ${nota}\n\n¿Guardar?`)) return;
+  if(!confirm(`✏️ Corregir ${nomVer(it.nombre)} en ${modulo()}\n\n${txt}\n(${tot>0?'+':''}${fmtNum(tot)} ${it.unidad})\n\nMotivo: ${nota}\n\n¿Guardar?`)) return;
   try{ await db.collection('movimientos').doc(cryptoId()).set({modulo:modulo(), itemId:it.id, itemNombre:it.nombre, tipo:'ajuste', motivo:'correccionDireccion', cantidad:tot, completasDelta:dC, cortadoDelta:dK,
       nota:'Corrección de Dirección · '+nota, fecha:new Date().toISOString(), estado:'aprobado', creadoPor:getCurrentUserEmail?getCurrentUserEmail():''}); }
   catch(e){ return alert('Error: '+e.message); }
@@ -946,7 +949,7 @@ function renderInv(){
     html += `<div class="invlist">${orden.map(({it,f})=>{
       const vacio = Math.abs(f.final)<0.005;
       return `<div class="invitem ${vacio?'vacio':''}">
-        <div style="min-width:0;flex:1"><div class="invname">${swatchHtml(it.nombre)}${it.nombre}</div>
+        <div style="min-width:0;flex:1"><div class="invname">${swatchHtml(it.nombre)}${nomVer(it.nombre)}</div>
           ${catHoja && !vacio ? `<div class="hint" style="margin:2px 0 0">${fmtNum(f.completas)} completas · ${fmtNum(f.cortado)} ya cortadas</div>${barraHojasHtml(f)}` : ''}</div>
         <div class="invqty ${f.final<0?'neg':''}">${fmtNum(f.final)}<span>${it.unidad}</span></div>
       </div>`; }).join('')}</div>`;
@@ -957,7 +960,7 @@ function renderInv(){
       <tr><th>Artículo</th><th>Inicial</th><th>Entr.</th><th>Sal.</th>${catHoja?'<th>Corte</th>':''}<th>Instal.</th><th>Garant.</th><th>Mermas</th><th>Ajuste</th>${catHoja?'<th>Compl.</th><th>Cortado</th>':''}<th>Final</th></tr>
       ${rows.map(it=>{ const f=calcFormula(it.id);
         return `<tr>
-          <td>${it.nombre}<div class="tag">${it.unidad}</div></td>
+          <td>${nomVer(it.nombre)}<div class="tag">${it.unidad}</div></td>
           <td>${esAdmin()?`<a href="#" onclick="editInicial('${it.id}');return false;">${fmtNum(f.inicial)}</a>`:fmtNum(f.inicial)}${catHoja&&f.inicialCortado?`<div class="hint" style="margin:2px 0 0">${fmtNum(f.inicialCortado)} cort.</div>`:''}</td>
           <td class="pos">${fmtNum(f.entradas)}</td>
           <td class="neg">${fmtNum(f.salidas)}</td>
@@ -3986,7 +3989,7 @@ function renderMov(){
   <details class="card">
     <summary><strong>Ver lo último que se anotó</strong></summary>
     <div class="wrap-x" style="margin-top:8px"><table><tr><th>Fecha</th><th>Artículo</th><th>Tipo</th><th>Cant.</th><th>Nota</th><th>Estado</th></tr>
-    ${movs.filter(m=>m.tipo!=='nota').slice(0,30).map(m=>`<tr><td>${new Date(m.fecha).toLocaleString()}</td><td>${m.itemNombre}</td>
+    ${movs.filter(m=>m.tipo!=='nota').slice(0,30).map(m=>`<tr><td>${new Date(m.fecha).toLocaleString()}</td><td>${nomVer(m.itemNombre)}</td>
       <td class="${m.tipo==='entrada'||m.tipo==='devolucion'||(m.tipo==='ajuste'&&m.cantidad>0)?'pos':(m.tipo==='corte'?'':'neg')}">${etiquetaTipoMov(m)}</td><td>${m.tipo==='ajuste'&&m.cantidad>0?'+':''}${fmtNum(m.cantidad)} ${item2unidad(m.itemId)}</td><td>${m.nota||''}</td><td>${badgeEstado(m.estado)}</td></tr>`).join('')}
     </table></div>
   </details>`;
@@ -3995,10 +3998,10 @@ function renderMov(){
 function renderMovLista(){
   const el = document.getElementById('mv-lista'); if(!el) return;
   const cats = movTipo==='corte' ? ['Melamina','MDF'] : null;
-  const items = movBuscar.trim() ? CATALOGO.filter(i=>(!cats||cats.includes(i.cat)) && coincide(i.nombre, movBuscar)).slice(0,40) : CATALOGO.filter(i=>i.cat===movCat);
+  const items = movBuscar.trim() ? CATALOGO.filter(i=>(!cats||cats.includes(i.cat)) && coincide(nomVer(i.nombre), movBuscar)).slice(0,40) : CATALOGO.filter(i=>i.cat===movCat);
   el.innerHTML = items.length ? items.map(it=>{ const f=calcFormula(it.id);
     const hay = f.esHoja ? (movTipo==='corte'||movTipo==='salida'||(movTipo==='merma'&&movLado!=='cortado') ? `${fmtNum(f.completas)} completas` : (movTipo==='merma' ? `${fmtNum(f.cortado)} ya cortadas` : `${fmtNum(f.final)} ${it.unidad}`)) : `${fmtNum(f.final)} ${it.unidad}`;
-    return `<label class="movitem"><span style="min-width:0"><span class="invname">${it.nombre}</span><span class="hint" style="display:block;margin:2px 0 0">Hay: ${hay}</span></span>
+    return `<label class="movitem"><span style="min-width:0"><span class="invname">${nomVer(it.nombre)}</span><span class="hint" style="display:block;margin:2px 0 0">Hay: ${hay}</span></span>
       <input type="number" min="0" inputmode="decimal" id="mv-${it.id}" placeholder="—" value="${movVals[it.id]||''}" oninput="movVals['${it.id}']=this.value;actualizarBotonMov()"></label>`;
   }).join('') : '<p class="hint">No se encontró ningún artículo con ese nombre.</p>';
   actualizarBotonMov();
@@ -4074,7 +4077,7 @@ async function registrarMovLote(){
   const origenTxt = tipo==='entrada' ? (movOrigen==='proveedor' ? 'Proveedor'+(movProveedor.trim()?': '+movProveedor.trim():'') : 'De '+movOrigenMod) : '';
   const destinoTxt = tipo==='salida' ? (movDestino==='modulo' ? 'A '+movDestMod+' (solo salida, sin deuda)' : movDestino==='proveedor' ? 'Regresa a proveedor: '+movDestProv.trim() : 'A: '+movDestOtro.trim()) : '';
   const verbo = (TIPO_INFO[tipo]||{}).verbo || tipo;
-  const resumen = aplicar.map(a=>`• ${fmtNum(a.cantidad)} ${item2unidad(a.itemId)} de ${a.itemNombre}`).join('\n');
+  const resumen = aplicar.map(a=>`• ${fmtNum(a.cantidad)} ${item2unidad(a.itemId)} de ${nomVer(a.itemNombre)}`).join('\n');
   if(tipo==='entrada'){
     const hace3 = new Date(Date.now()-3*86400000).toISOString(), ids = new Set(aplicar.map(a=>a.itemId));
     const conPedido = (pedidos||[]).filter(p=>p.modulo===mod && p.estado!=='cancelado' && (p.items||[]).some(i=>ids.has(i.itemId)) && (pedidoEnCamino(p) || recepcionesDe(p).some(r=>(r.fecha||'')>=hace3)));
@@ -5120,7 +5123,7 @@ function armElegir(i){ const o = ARM_OPCIONES[i]; const f = auditArmadoForm; f.t
 function armColoresHtml(campo, sel, titulo){
   const c = sel || 'Blanco';
   return `<label class="hint" style="display:block;margin-top:12px;font-weight:700">${titulo}</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${MEL_COLORES.map(x=>{ const on = x===c;
-    return `<button type="button" onclick="armSet('${campo}','${x}')" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 5px;border-radius:20px;font-size:13px;font-weight:${on?900:700};border:${on?'3px solid var(--ink)':'1px solid var(--line)'};${on?'background:rgba(127,127,127,.15)':''}"><span style="width:20px;height:20px;border-radius:50%;border:1px solid #9ca3af;background:${SWATCH_COLOR[x]||'#ccc'}"></span>${x}</button>`; }).join('')}</div>`;
+    return `<button type="button" onclick="armSet('${campo}','${x}')" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 5px;border-radius:20px;font-size:13px;font-weight:${on?900:700};border:${on?'3px solid var(--ink)':'1px solid var(--line)'};${on?'background:rgba(127,127,127,.15)':''}"><span style="width:20px;height:20px;border-radius:50%;border:1px solid #9ca3af;background:${SWATCH_COLOR[x]||'#ccc'}"></span>${nomVer(x)}</button>`; }).join('')}</div>`;
 }
 function armSiNoHtml(campo, val, t){
   const si = val!==false;
@@ -5238,7 +5241,7 @@ function armSColHtml(k, titulo){
   const sel = armS[k];
   return `<div style="font-weight:900;font-size:14px;margin-top:10px">${titulo}: <span style="color:#0e7490">${sel}</span></div>
     <div style="display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px;margin-top:5px;padding-bottom:4px">${[sel].concat(MEL_COLORES.filter(x=>x!==sel)).map(x=>{ const on = x===sel;
-      return `<button type="button" onclick="armSSet('${k}','${x}')" style="all:unset;cursor:pointer;flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 4px;border-radius:18px;font-size:12.5px;font-weight:${on?900:600};border:${on?'3px solid var(--ink)':'1px solid var(--line)'};${on?'background:rgba(127,127,127,.15)':''}"><span style="width:18px;height:18px;border-radius:50%;border:1px solid #9ca3af;background:${SWATCH_COLOR[x]||'#ccc'}"></span>${x}</button>`; }).join('')}</div>`;
+      return `<button type="button" onclick="armSSet('${k}','${x}')" style="all:unset;cursor:pointer;flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 4px;border-radius:18px;font-size:12.5px;font-weight:${on?900:600};border:${on?'3px solid var(--ink)':'1px solid var(--line)'};${on?'background:rgba(127,127,127,.15)':''}"><span style="width:18px;height:18px;border-radius:50%;border:1px solid #9ca3af;background:${SWATCH_COLOR[x]||'#ccc'}"></span>${nomVer(x)}</button>`; }).join('')}</div>`;
 }
 function armSHtml_si(k, t, val){ return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px"><span style="font-weight:700;font-size:14px">${t}</span><span style="display:flex;gap:5px">
   ${[[true,'Sí'],[false,'No']].map(([v,x])=>`<button type="button" onclick="armSSet('${k}',${v})" style="all:unset;cursor:pointer;padding:6px 14px;border-radius:9px;font-weight:800;font-size:13px;border:2px solid ${!!val===v?(v?'#16a34a':'#dc2626'):'var(--line)'};${!!val===v?(v?'background:rgba(22,163,74,.15);color:#16a34a':'background:rgba(220,38,38,.12);color:#dc2626'):''}">${x}</button>`).join('')}</span></div>`; }
@@ -5494,7 +5497,7 @@ function renderAudPiezasHtml(){
   const counts = auditPiezas[auditPiezaGrupo]||{};
   const opciones = MEL_COLORES.map(c=>{
     const n = Object.values(auditPiezas[c]||{}).filter(v=>v>0).length;
-    return `<option value="${c}" ${c===auditPiezaGrupo?'selected':''}>Melamina ${c}${n?' ✓'+n:''}</option>`;
+    return `<option value="${c}" ${c===auditPiezaGrupo?'selected':''}>Melamina ${nomVer(c)}${n?' ✓'+n:''}</option>`;
   }).join('') + (()=>{ const n=Object.values(auditPiezas[AUD_GRUPO_MDF]||{}).filter(v=>v>0).length;
     return `<option value="${AUD_GRUPO_MDF}" ${esMDF?'selected':''}>MDF (fondos de cajón/cajonera)${n?' ✓'+n:''}</option>`; })();
   return `<div class="card">
@@ -5958,7 +5961,7 @@ function renderMovHist(){
       <div><label class="hint">Desde</label><input type="date" value="${mhDesde}" style="margin-top:4px;min-width:0;width:100%;max-width:100%" onchange="mhDesde=this.value;renderMovHist()"></div>
       <div><label class="hint">Hasta</label><input type="date" value="${mhHasta}" style="margin-top:4px;min-width:0;width:100%;max-width:100%" onchange="mhHasta=this.value;renderMovHist()"></div>
       <div><label class="hint">Material</label><select style="margin-top:4px;min-width:0;width:100%" onchange="mhCat=this.value;mhItem='todos';renderMovHist()"><option value="todas">Todo</option>${cats.map(c=>`<option ${c===mhCat?'selected':''}>${c}</option>`).join('')}</select></div>
-      <div><label class="hint">Artículo</label><select style="margin-top:4px;min-width:0;width:100%" onchange="mhItem=this.value;renderMovHist()"><option value="todos">Todos</option>${CATALOGO.filter(i=>mhCat==='todas'||i.cat===mhCat).map(i=>`<option value="${i.id}" ${i.id===mhItem?'selected':''}>${i.nombre}</option>`).join('')}</select></div>
+      <div><label class="hint">Artículo</label><select style="margin-top:4px;min-width:0;width:100%" onchange="mhItem=this.value;renderMovHist()"><option value="todos">Todos</option>${CATALOGO.filter(i=>mhCat==='todas'||i.cat===mhCat).map(i=>`<option value="${i.id}" ${i.id===mhItem?'selected':''}>${nomVer(i.nombre)}</option>`).join('')}</select></div>
     </div>
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
       ${ini?`<button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="mhDesde='${aLocal(ini)}';mhHasta=fechaHoyLocal();renderMovHist()">Desde el conteo hasta hoy</button>`:''}
@@ -5976,7 +5979,7 @@ function renderMovHist(){
   ${dias.map(d=>`<div class="card">
     <strong>${new Date(d+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</strong>
     <div class="wrap-x" style="margin-top:6px"><table><tr><th>Hora</th><th>Artículo</th><th>Tipo</th><th>Cant.</th><th>Nota</th><th>Quién</th></tr>
-    ${porDia[d].map(m=>`<tr style="${m.anulado?'opacity:.55;text-decoration:line-through':(movPosibleDuplicado(m)?'background:rgba(220,38,38,.12)':'')}"><td>${new Date(m.fecha).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</td><td>${m.itemNombre||nom(m.itemId)}</td>
+    ${porDia[d].map(m=>`<tr style="${m.anulado?'opacity:.55;text-decoration:line-through':(movPosibleDuplicado(m)?'background:rgba(220,38,38,.12)':'')}"><td>${new Date(m.fecha).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</td><td>${nomVer(m.itemNombre||nom(m.itemId))}</td>
       <td class="${m.tipo==='entrada'||m.tipo==='devolucion'||(m.tipo==='ajuste'&&m.cantidad>0)?'pos':(m.tipo==='corte'?'':'neg')}">${etiquetaTipoMov(m)}${m.estado==='pendiente'?' '+badgeEstado('pendiente'):''}</td>
       <td>${m.tipo==='ajuste'&&m.cantidad>0?'+':''}${fmtNum(m.cantidad)} ${uni(m.itemId)}</td><td>${m.nota||''}</td><td>${(m.creadoPor||'').split('@')[0]}${esAdmin() && m.tipo==='corte' && m.estado!=='rechazado' ? `<button class="btn small" style="display:block;margin-top:4px;background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none;white-space:nowrap" onclick="borrarCorte('${m.id}')">🗑️ Corte mal capturado</button><button class="btn small" style="display:block;margin-top:4px;background:transparent;color:#d97706;border:1px solid #d97706;box-shadow:none;white-space:nowrap" onclick="corregirCorte('${m.id}')">✏️ Corregir hojas cortadas</button>` : ''}${movCorregible(m) ? `<button class="btn small" style="display:block;margin-top:4px;background:linear-gradient(135deg,#d97706,#b45309);white-space:nowrap" onclick="movCorrAbrir('${m.id}')">✏️ Corregir</button>` : ''}${m.anulado?`<div style="color:var(--bad);font-weight:800;font-size:12px">ANULADO</div>`:''}${!m.anulado&&movPosibleDuplicado(m)?`<div style="color:#f87171;font-weight:800;font-size:12px;white-space:nowrap">⚠️ ¿Repetida?</div>`:''}</td></tr>`).join('')}
     </table></div></div>`).join('')}`;
@@ -6015,11 +6018,11 @@ function movCorrAbrir(id){
   movCorr = {id};
   const ov = document.createElement('div'); ov.id = 'mov-corr'; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(ov);
   ov.addEventListener('click', e=>{ if(e.target===ov) movCorrCerrar(); });
-  const opts = CATALOGO.filter(i=>i.cat===it.cat).map(i=>`<option value="${i.id}" ${i.id===m.itemId?'selected':''}>${i.nombre}</option>`).join('');
+  const opts = CATALOGO.filter(i=>i.cat===it.cat).map(i=>`<option value="${i.id}" ${i.id===m.itemId?'selected':''}>${nomVer(i.nombre)}</option>`).join('');
   const tipoTxt = {entrada:'📥 Entrada', salida:'📤 Salida', merma:'⚠️ Merma'}[m.tipo];
   ov.innerHTML = `<div style="width:100%;max-width:460px;background:var(--card);color:var(--ink);border:2px solid #d97706;border-radius:18px;padding:16px;margin-top:20px">
     <div class="row" style="justify-content:space-between"><div style="font-size:18px;font-weight:900">✏️ Corregir movimiento</div><button onclick="movCorrCerrar()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
-    <div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(127,127,127,.12)"><div class="hint" style="margin:0">Así se capturó</div><div style="font-weight:900;font-size:16px">${tipoTxt} · ${fmtNum(m.cantidad)} ${item2unidad(m.itemId)} de ${m.itemNombre}</div><div class="hint" style="margin:2px 0 0">${new Date(m.fecha).toLocaleString('es-MX')} · ${(m.creadoPor||'').split('@')[0]}${m.nota?' · '+herrEsc(m.nota):''}</div></div>
+    <div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(127,127,127,.12)"><div class="hint" style="margin:0">Así se capturó</div><div style="font-weight:900;font-size:16px">${tipoTxt} · ${fmtNum(m.cantidad)} ${item2unidad(m.itemId)} de ${nomVer(m.itemNombre)}</div><div class="hint" style="margin:2px 0 0">${new Date(m.fecha).toLocaleString('es-MX')} · ${(m.creadoPor||'').split('@')[0]}${m.nota?' · '+herrEsc(m.nota):''}</div></div>
     ${esCierre ? `<p class="hint" style="margin:10px 0 0;padding:8px 10px;border-radius:10px;background:rgba(124,58,237,.15)">Esta salida la calculó el <strong>Cierre del turno</strong> (lo que había − lo que quedó). Corrige solo <strong>cuánto se gastó de verdad</strong>.</p>
       ${sugerido!==null?`<div style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(22,163,74,.15);border:1px solid #16a34a"><div style="font-weight:800">💡 Ese día se anuló una entrada repetida de ${fmtNum(anuladaAntes)} ${item2unidad(m.itemId)}</div><div class="hint" style="margin:2px 0 6px">El cierre la contó como gasto. Lo real sería ${fmtNum(m.cantidad)} − ${fmtNum(anuladaAntes)} = <strong>${sugerido}</strong>.</div><button class="btn small" style="margin:0;background:#16a34a" onclick="document.getElementById('mc-q').value='${sugerido}';document.getElementById('mc-n').value='El cierre contó como gasto la entrada repetida que se anuló'">Usar ${sugerido}</button></div>`:''}
       ${(()=>{ const fx = cierreFixes(m.loteId); return fx.length>1 ? `<button class="btn" style="width:100%;margin-top:8px;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="cierreCorregirTodo('${m.loteId}')">✅ Corregir TODO este cierre de una vez (${fx.length} artículos)</button><p class="hint" style="margin:4px 0 0">Resta la entrada repetida que se anuló en cada artículo de este cierre.</p>` : ''; })()}
@@ -6074,7 +6077,7 @@ async function movCorrGuardar(anular){
     if(itemId===m.itemId && Math.abs(q-Number(m.cantidad))<0.0005) return alert('No cambiaste nada.');
     if(m.tipo!=='entrada'){ const f = calcFormula(itemId); const extra = itemId===m.itemId ? q-Number(m.cantidad) : q; const disp = esHoja(it) ? (m.tipo==='merma'&&m.lado==='cortado'?f.cortado:f.completas) : f.final;
       if(extra > disp + 1e-9) return alert(`No alcanza: de ${it.nombre} hay ${fmtNum(disp)} y la corrección le quitaría ${fmtNum(extra)}.`); }
-    if(!confirm(`✏️ Corregir esta ${tipoTxt}:\n\nAntes: ${fmtNum(m.cantidad)} ${item2unidad(m.itemId)} de ${m.itemNombre}\nAhora: ${fmtNum(q)} ${it.unidad} de ${it.nombre}\n\nMotivo: ${nota}\n\n¿Guardar?`)) return;
+    if(!confirm(`✏️ Corregir esta ${tipoTxt}:\n\nAntes: ${fmtNum(m.cantidad)} ${item2unidad(m.itemId)} de ${nomVer(m.itemNombre)}\nAhora: ${fmtNum(q)} ${it.unidad} de ${nomVer(it.nombre)}\n\nMotivo: ${nota}\n\n¿Guardar?`)) return;
     upd = {itemId, itemNombre:it.nombre, cantidad:q, correccion:{fecha:ahora, por:quien, motivo:nota, antes}, nota:(m.nota?m.nota+' · ':'')+`✏️ Corregido por Dirección (antes: ${fmtNum(antes.cantidad)} ${antes.itemNombre}): ${nota}`};
   }
   try{ await db.collection('movimientos').doc(m.id).update(upd); Object.assign(m, upd); if(anular && VERIF_MOT_REG.includes(m.motivo)) await verifReabrirSiSeRechaza([m.instalacionId]); }catch(e){ return alert('Error: '+e.message); }
@@ -6706,7 +6709,7 @@ function audCorrRender(){
         <input id="aud-corr-n" placeholder="¿Por qué? (opcional) Ej. se equivocó al escribir" style="margin-top:10px">
         <div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="flex:1;margin:0;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="audCorrGuardar()">✅ Guardar corrección</button><button class="btn small" style="margin:0;background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="audCorr.sel='';audCorrRender()">← Otro</button></div></div>`
     : `<input id="aud-corr-q" type="search" placeholder="🔍 Busca el artículo (ej. pijas)" value="${herrEsc(audCorr.q)}" oninput="audCorr.q=this.value;audCorrRender();const e=document.getElementById('aud-corr-q');e.focus();e.setSelectionRange(e.value.length,e.value.length)" style="margin-top:12px">
-      <div style="margin-top:6px">${lista.map(x=>`<div onclick="audCorr.sel='${x.itemId}';audCorrRender()" class="row" style="cursor:pointer;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 2px"><span><strong>${x.nombre}</strong><span class="hint" style="display:block;margin:0">${x.cat}</span></span><span style="font-weight:900;font-size:16px">${fmtNum(x.fisico)} <span class="hint" style="margin:0">${x.unidad||''}</span> ›</span></div>`).join('') || '<p class="hint">No se encontró.</p>'}</div>`}
+      <div style="margin-top:6px">${lista.map(x=>`<div onclick="audCorr.sel='${x.itemId}';audCorrRender()" class="row" style="cursor:pointer;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 2px"><span><strong>${nomVer(x.nombre)}</strong><span class="hint" style="display:block;margin:0">${x.cat}</span></span><span style="font-weight:900;font-size:16px">${fmtNum(x.fisico)} <span class="hint" style="margin:0">${x.unidad||''}</span> ›</span></div>`).join('') || '<p class="hint">No se encontró.</p>'}</div>`}
   </div>`;
   if(r) setTimeout(()=>{ const e = document.getElementById('aud-corr-v'); if(e) e.focus(); }, 30);
 }
@@ -8024,7 +8027,7 @@ function renderAdicBox(prefix){
     ${list.length? `<div class="wrap-x"><table><tr><th>Extra</th><th>Color</th><th></th></tr>${rows}</table></div>` : (prefix==='d'?'<p class="hint">Sin adicionales.</p>':'')}
     <div class="grid2" style="margin-top:8px">
       <div><label class="hint">¿Qué es?</label><select id="${prefix}-adic-tipo" style="margin-top:4px" onchange="toggleAdicionalCajones('${prefix}')">${Object.keys(TIPOS_ADICIONAL).map(k=>`<option value="${k}">${TIPOS_ADICIONAL[k]}</option>`).join('')}</select></div>
-      <div><label class="hint" id="${prefix}-adic-color-lbl">Color</label><select id="${prefix}-adic-color" style="margin-top:4px" onchange="adicColorCajaAviso('${prefix}'); const f=document.getElementById('${prefix}-adic-colorfrente'); if(f && !f.dataset.tocado) f.value=this.value; PISO_ZOCLO_PIEZAS.forEach(d=>{ const s=document.getElementById('${prefix}-pzc-'+d.k); if(s && !s.dataset.tocado) s.value=this.value; })">${MEL_COLORES.map(c=>`<option>${c}</option>`).join('')}</select></div>
+      <div><label class="hint" id="${prefix}-adic-color-lbl">Color</label><select id="${prefix}-adic-color" style="margin-top:4px" onchange="adicColorCajaAviso('${prefix}'); const f=document.getElementById('${prefix}-adic-colorfrente'); if(f && !f.dataset.tocado) f.value=this.value; PISO_ZOCLO_PIEZAS.forEach(d=>{ const s=document.getElementById('${prefix}-pzc-'+d.k); if(s && !s.dataset.tocado) s.value=this.value; })">${MEL_COLORES.map(c=>`<option value="${c}">${nomVer(c)}</option>`).join('')}</select></div>
     </div>
     <div id="${prefix}-adic-caja-aviso"></div>
     <div id="${prefix}-adic-cajones-wrap"></div>
@@ -8063,7 +8066,7 @@ function toggleAdicionalCajones(prefix){
         <div><label class="hint">¿Qué cajón?</label><select id="${prefix}-cj-var" style="margin-top:4px" onchange="const e=document.getElementById('${prefix}-cj-extw'); if(e) e.style.display=this.value==='max'?'none':''"><option value="normal">Normal (con jaladera)</option><option value="emma">Emma (sin jaladera)</option><option value="max">Max</option></select></div>
         <div><label class="hint">¿Cuántos?</label><input type="number" min="1" inputmode="numeric" id="${prefix}-cj-n" value="1" style="margin-top:4px"></div>
       </div>
-      <label class="hint" style="display:block;margin-top:8px">Color del cuadro</label><select id="${prefix}-cj-cuadro" style="margin-top:4px">${MEL_COLORES.map(c=>`<option ${c===base?'selected':''}>${c}</option>`).join('')}</select>
+      <label class="hint" style="display:block;margin-top:8px">Color del cuadro</label><select id="${prefix}-cj-cuadro" style="margin-top:4px">${MEL_COLORES.map(c=>`<option value="${c}" ${c===base?'selected':''}>${nomVer(c)}</option>`).join('')}</select>
       <label id="${prefix}-cj-extw" class="hint" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="${prefix}-adic-ext" style="width:auto"> Lleva corredera de extensión</label>`;
   }
   if(sel.value==='puertita' || sel.value==='puerta_zapatera'){ // v337
@@ -8089,18 +8092,18 @@ function toggleAdicionalCajones(prefix){
     html = `<p class="hint" style="margin-top:8px">Escribe cuántas piezas sueltas lleva y de qué color. <strong>No suman a la instalación</strong>, solo se descuenta el material.</p>
       <div class="movlist" style="margin-top:6px">${PIEZAS_SUELTAS.map(d=>`<div class="movitem" style="padding:8px 10px;gap:8px;flex-wrap:wrap"><span style="flex:1 1 120px;min-width:0"><strong>${d.t}</strong>${d.dim!=='—'?`<span class="hint" style="display:block;margin:0">${d.dim}</span>`:''}</span>
         <input type="number" min="0" inputmode="numeric" id="${prefix}-ps-${d.k}" placeholder="0" style="width:64px;min-width:64px;text-align:center">
-        ${d.sinColor?'<span class="hint" style="margin:0;min-width:110px">sin color</span>':`<select id="${prefix}-psc-${d.k}" style="width:auto;min-width:110px">${MEL_COLORES.map(c=>`<option ${c===base?'selected':''}>${c}</option>`).join('')}</select>`}</div>`).join('')}</div>`;
+        ${d.sinColor?'<span class="hint" style="margin:0;min-width:110px">sin color</span>':`<select id="${prefix}-psc-${d.k}" style="width:auto;min-width:110px">${MEL_COLORES.map(c=>`<option value="${c}" ${c===base?'selected':''}>${nomVer(c)}</option>`).join('')}</select>`}</div>`).join('')}</div>`;
   }
   if(sel.value==='piso_zoclo'){
     const base = (document.getElementById(prefix+'-adic-color')||{}).value || 'Blanco';
     html = `<p class="hint" style="margin-top:8px">Escribe cuánto lleva de cada pieza y de qué color. Lo que dejes vacío no se descuenta.</p>
       <div class="movlist" style="margin-top:6px">${PISO_ZOCLO_PIEZAS.map(d=>`<div class="movitem" style="padding:8px 10px;gap:8px;flex-wrap:wrap"><span style="flex:1 1 120px;min-width:0"><strong>${d.t}</strong><span class="hint" style="display:block;margin:0">${d.dim}</span></span>
         <input type="number" min="0" inputmode="numeric" id="${prefix}-pz-${d.k}" placeholder="0" style="width:64px;min-width:64px;text-align:center">
-        <select id="${prefix}-pzc-${d.k}" style="width:auto;min-width:110px" onchange="this.dataset.tocado='1'">${MEL_COLORES.map(c=>`<option ${c===base?'selected':''}>${c}</option>`).join('')}</select></div>`).join('')}</div>`;
+        <select id="${prefix}-pzc-${d.k}" style="width:auto;min-width:110px" onchange="this.dataset.tocado='1'">${MEL_COLORES.map(c=>`<option value="${c}" ${c===base?'selected':''}>${nomVer(c)}</option>`).join('')}</select></div>`).join('')}</div>`;
   }
   if((String(sel.value).startsWith('cajonera') || sel.value==='zapatera' || sel.value==='zapatera_grande' || String(sel.value).startsWith('entrepanera')) && !/_max$/.test(sel.value)){
     const base = (document.getElementById(prefix+'-adic-color')||{}).value || 'Blanco';
-    html += `<label class="hint" style="display:block;margin-top:8px">${sel.value==='zapatera'?'Color del frente (zóclos y puerta)':sel.value==='zapatera_grande'?'Color de los zóclos':(String(sel.value).startsWith('entrepanera')?'Color de los zóclos':'Color de frentes y zóclos')}</label><select id="${prefix}-adic-colorfrente" style="margin-top:4px" onchange="this.dataset.tocado='1'">${MEL_COLORES.map(c=>`<option ${c===base?'selected':''}>${c}</option>`).join('')}</select>`;
+    html += `<label class="hint" style="display:block;margin-top:8px">${sel.value==='zapatera'?'Color del frente (zóclos y puerta)':sel.value==='zapatera_grande'?'Color de los zóclos':(String(sel.value).startsWith('entrepanera')?'Color de los zóclos':'Color de frentes y zóclos')}</label><select id="${prefix}-adic-colorfrente" style="margin-top:4px" onchange="this.dataset.tocado='1'">${MEL_COLORES.map(c=>`<option value="${c}" ${c===base?'selected':''}>${nomVer(c)}</option>`).join('')}</select>`;
   }
   if(['cajonera','cajonera_2','cajonera_emma','cajonera_max'].includes(sel.value)){
     html = `<label class="hint" style="display:block;margin-top:8px">¿Con sus cajones?</label><select id="${prefix}-adic-concaj" style="margin-top:4px"><option value="con">Cajonera completa (con sus cajones)</option><option value="sin">Solo la cajonera (sin cajones)</option></select>
@@ -8187,8 +8190,8 @@ function renderDesp(){
     </label>
     <div id="d-selector-wrap" style="margin-top:8px"></div>
     <div class="grid2" style="margin-top:8px">
-      <select id="d-color" onchange="syncTodoColor('d')">${MEL_COLORES.map(c=>`<option>${c}</option>`).join('')}</select>
-      <select id="d-color-cajonera">${MEL_COLORES.map(c=>`<option>${c}</option>`).join('')}</select>
+      <select id="d-color" onchange="syncTodoColor('d')">${MEL_COLORES.map(c=>`<option value="${c}">${nomVer(c)}</option>`).join('')}</select>
+      <select id="d-color-cajonera">${MEL_COLORES.map(c=>`<option value="${c}">${nomVer(c)}</option>`).join('')}</select>
     </div>
     <p class="hint" style="margin:2px 0 0">El segundo color es para cajonera(s)/cajonera de espejo, independiente del frente.</p>
     <label class="hint" style="display:flex;align-items:center;gap:6px;margin-top:8px">
@@ -9963,8 +9966,8 @@ async function hojaDiaGenerar(){
       otros.push({k:'o_'+i.id, itemId:i.id, n:i.nombre, t, d, u:i.unidad||'', cat:i.cat, mv:mvTxt(f1,f0,false)}); } });
   if(hojas.length) G.push({t:'Hojas completas', rows:hojas});
   // 3) Piezas por color (inventario de piezas)
-  try{ await pzpCargar(mod); const R1 = pzpCalcular(pzpD);
-    if(R1){ const R0 = desdeConteo ? null : pzpCalcular(pzpD, sumarDiasISO(H.previa.dia, -1));
+  try{ await pzpCargar(mod); const R1 = pzpCalcular(pzpYa(pzpD));
+    if(R1){ const R0 = desdeConteo ? null : pzpCalcular(pzpYa(pzpD), sumarDiasISO(H.previa.dia, -1));
       const ids = [...new Set(Object.values(R1.N).map(n=>n.itemId))].sort((a,b)=>pzpColor(a).localeCompare(pzpColor(b)));
       ids.forEach(id=>{ const rows = [];
         Object.keys(R1.N).filter(k=>R1.N[k].itemId===id).sort((a,b)=>R1.N[b].area-R1.N[a].area).forEach(k=>{ const N = R1.N[k];
@@ -10269,8 +10272,8 @@ function audCAPintar(){
     ${(A.h.arm||[]).some(audCAArmOk) ? `<details style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:8px 10px" ${Object.keys(A.arm).length?'open':''}><summary style="cursor:pointer;font-weight:900">🗄️ ¿Un mueble armado se capturó con otro color?</summary>
       <div class="hint" style="margin:4px 0 0">Solo cambia cómo sale en el PDF. Las piezas corrígelas arriba.</div>
       ${(A.h.arm||[]).map((a,i)=>audCAArmOk(a) ? `<div style="border-top:1px solid var(--line);padding:6px 0;display:flex;gap:8px;align-items:center"><span style="flex:1;font-size:13.5px">${fmtNum(a.cantidad)} × ${String(a.descripcion||'').replace(/</g,'&lt;')}</span>
-        <div style="display:flex;flex-direction:column;gap:4px;width:132px"><span class="hint" style="margin:0;font-size:11.5px">Cuadro / mueble</span><select onchange="(audCA.arm[${i}]=audCA.arm[${i}]||{}).c=this.value">${audCAColores().map(c=>`<option ${c===((A.arm[i]||{}).c||a.color)?'selected':''}>${c}</option>`).join('')}</select>
-        ${a.colorFrente ? `<span class="hint" style="margin:0;font-size:11.5px">Frente</span><select onchange="(audCA.arm[${i}]=audCA.arm[${i}]||{}).f=this.value">${audCAColores().map(c=>`<option ${c===((A.arm[i]||{}).f||a.colorFrente)?'selected':''}>${c}</option>`).join('')}</select>` : ''}</div></div>` : '').join('')}</details>` : ''}
+        <div style="display:flex;flex-direction:column;gap:4px;width:132px"><span class="hint" style="margin:0;font-size:11.5px">Cuadro / mueble</span><select onchange="(audCA.arm[${i}]=audCA.arm[${i}]||{}).c=this.value">${audCAColores().map(c=>`<option value="${c}" ${c===((A.arm[i]||{}).c||a.color)?'selected':''}>${nomVer(c)}</option>`).join('')}</select>
+        ${a.colorFrente ? `<span class="hint" style="margin:0;font-size:11.5px">Frente</span><select onchange="(audCA.arm[${i}]=audCA.arm[${i}]||{}).f=this.value">${audCAColores().map(c=>`<option value="${c}" ${c===((A.arm[i]||{}).f||a.colorFrente)?'selected':''}>${nomVer(c)}</option>`).join('')}</select>` : ''}</div></div>` : '').join('')}</details>` : ''}
     <label class="hint" style="display:block;margin-top:12px;font-weight:800">¿Qué pasó? <span style="color:var(--bad)">*</span></label>
     <input id="aud-ca-m" value="${A.motivo.replace(/"/g,'&quot;')}" placeholder="Ej. 2 cajoneras se capturaron Negro y son Blanco" oninput="audCA.motivo=this.value" style="margin-top:4px">
     <button class="btn" style="width:100%;margin-top:12px;background:linear-gradient(135deg,#d97706,#b45309);font-size:16px" onclick="audCAGuardar()">✅ Guardar ${cambios.length?cambios.length+' corrección(es)':'correcciones'}</button>
@@ -11697,7 +11700,7 @@ function renderInstMueble(){
   <div class="card">
     <div class="paso">2</div><strong>¿De qué color?</strong>
  <label class="hint" id="i-color-label" style="display:block;margin-top:10px">Color del frente (frentes de cajón y zóclos)</label>
-    <select id="i-color" style="margin-top:4px" onchange="syncTodoColor('i')">${MEL_COLORES.map(c=>`<option>${c}</option>`).join('')}</select>
+    <select id="i-color" style="margin-top:4px" onchange="syncTodoColor('i')">${MEL_COLORES.map(c=>`<option value="${c}">${nomVer(c)}</option>`).join('')}</select>
     <div id="i-cajcolor-wrap"></div>
     <label class="row" style="margin-top:12px;gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" id="i-todocolor" style="width:22px;min-height:22px;flex:0 0 22px" onchange="if(this.checked && !todoColorConfirmar('i')){ this.checked=false; } syncTodoColor('i')"> El cliente pidió todo del mismo color (también el interior)</label>
     <p id="i-todocolor-hint" class="hint" style="display:none;margin:6px 0 0">✅ Frente, cajonera, estructura y piezas de cajón van del mismo color.</p>
@@ -11741,7 +11744,7 @@ function renderISelector(){
         </div>`).join('')}
 
       ${iFamiliaComp==='Doble Especial'?`<label class="hint" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="i-especial3m-comp" style="width:auto"> Es variante a 3 metros (maletero chico extra)</label>`:''}
-      <label class="hint" style="display:block;margin-top:8px">Color de la cajonera / cajonera de espejo (independiente del frente)</label><select id="i-color-cajonera-comp">${MEL_COLORES.map(c=>`<option>${c}</option>`).join('')}</select>
+      <label class="hint" style="display:block;margin-top:8px">Color de la cajonera / cajonera de espejo (independiente del frente)</label><select id="i-color-cajonera-comp">${MEL_COLORES.map(c=>`<option value="${c}">${nomVer(c)}</option>`).join('')}</select>
     `;
     syncTodoColor('i');
   } else {
@@ -11764,7 +11767,7 @@ function renderInstMaxToggle(){
   wrapMax.innerHTML = (m.maxDisponible ? `<label class="row" style="margin-top:10px;gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" id="i-max" style="width:22px;min-height:22px;flex:0 0 22px"> Es versión <strong>Max</strong></label>` : '')
     + (m.especial3mDisponible ? `<label class="row" style="margin-top:10px;gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" id="i-especial3m" style="width:22px;min-height:22px;flex:0 0 22px"> Es de <strong>3 metros</strong> (lleva maletero chico extra)</label>` : '');
   wrapCaj.innerHTML = (m.cajones>0 || m.espejos>0)
-    ? `<label class="hint" style="display:block;margin-top:10px">Color de la cajonera${m.espejos>0?' y del mueble de espejo':''}</label><select id="i-color-cajonera" style="margin-top:4px">${MEL_COLORES.map(c=>`<option>${c}</option>`).join('')}</select>`
+    ? `<label class="hint" style="display:block;margin-top:10px">Color de la cajonera${m.espejos>0?' y del mueble de espejo':''}</label><select id="i-color-cajonera" style="margin-top:4px">${MEL_COLORES.map(c=>`<option value="${c}">${nomVer(c)}</option>`).join('')}</select>`
     : '';
   syncTodoColor('i');
 }
@@ -12046,7 +12049,7 @@ function renderGar(){
       <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line);box-shadow:none" onclick="cancelarRetornoGar()">Cancelar</button>
     </div>` : '';
   const f = garForm;
-  const colorOpts = sel => MEL_COLORES.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
+  const colorOpts = sel => MEL_COLORES.map(c=>`<option value="${c}" ${c===sel?'selected':''}>${nomVer(c)}</option>`).join('');
   const tipoBtns = Object.keys(GAR_TIPOS).map(k=>{ const x=GAR_TIPOS[k];
     return `<button class="tipobtn ${k===garTipo?'on':''}" onclick="garTipo='${k}';renderGar()"><span class="tipo-ic">${x.ic}</span><span><strong>${x.t}</strong><br><small>${x.s}</small></span></button>`; }).join('');
   let campos = '';
@@ -12128,7 +12131,7 @@ function renderGar(){
     if(!f.itemId) f.itemId = (itemByName('Jaladeras')||CATALOGO[0]).id;
     const cats = [...new Set(CATALOGO.map(i=>i.cat))];
     campos = `<label class="hint">¿Qué artículo?</label>
-      <select style="margin-top:4px" onchange="garForm.itemId=this.value;renderGar()">${cats.map(c=>`<optgroup label="${c}">${CATALOGO.filter(i=>i.cat===c).map(i=>`<option value="${i.id}" ${i.id===f.itemId?'selected':''}>${i.nombre}</option>`).join('')}</optgroup>`).join('')}</select>
+      <select style="margin-top:4px" onchange="garForm.itemId=this.value;renderGar()">${cats.map(c=>`<optgroup label="${c}">${CATALOGO.filter(i=>i.cat===c).map(i=>`<option value="${i.id}" ${i.id===f.itemId?'selected':''}>${nomVer(i.nombre)}</option>`).join('')}</optgroup>`).join('')}</select>
       <label class="hint" style="display:block;margin-top:10px">¿Cuántos? (${item2unidad(f.itemId)})</label>
       <input type="number" min="0" inputmode="decimal" style="margin-top:4px" value="${f.cantidad}" oninput="garForm.cantidad=this.value" placeholder="1">`;
   }
@@ -12612,7 +12615,7 @@ function renderInstPuertas(){
   <div class="card">
     <div class="paso">3</div><strong>Color y jaladera</strong>
     <div class="grid2" style="margin-top:10px">
-      <div><label class="hint">Color</label><select id="p-color" style="margin-top:4px">${MEL_COLORES.map(c=>`<option>${c}</option>`).join('')}</select></div>
+      <div><label class="hint">Color</label><select id="p-color" style="margin-top:4px">${MEL_COLORES.map(c=>`<option value="${c}">${nomVer(c)}</option>`).join('')}</select></div>
       <div><label class="hint">Jaladera</label><select id="p-jaladera-tipo" style="margin-top:4px"><option value="normal">Normal</option><option value="plana">Plana</option></select></div>
     </div>
   </div>
@@ -13490,7 +13493,7 @@ function renderTraspNuevo(){
     </div>
     <div style="margin-top:8px">${catsHtml}</div>
     <div class="wrap-x" style="margin-top:6px"><table><tr><th>Artículo</th><th>Stock en ${traspOrigen}</th><th>Cantidad a traspasar</th></tr>
-      ${items.map(it=>`<tr><td>${it.nombre}</td><td id="t-stock-${it.id}" class="hint">cargando…</td><td><input type="number" min="0" id="t-cant-${it.id}" placeholder="0"></td></tr>`).join('')}
+      ${items.map(it=>`<tr><td>${nomVer(it.nombre)}</td><td id="t-stock-${it.id}" class="hint">cargando…</td><td><input type="number" min="0" id="t-cant-${it.id}" placeholder="0"></td></tr>`).join('')}
     </table></div>
     <input id="t-nota" placeholder="Nota (opcional)" style="margin-top:8px">
     <button class="btn" style="margin-top:10px" onclick="previewTraspaso()">Ver resumen</button>
@@ -13580,7 +13583,7 @@ function mostrarFormDevolucion(prestamoId){
   const p = prestamos.find(x=>x.id===prestamoId);
   const enC = (p.envios||[]).filter(e=>e.estado==='encamino').reduce((a,e)=>a+Number(e.cantidad),0), max = fmtNum(p.pendiente - enC);
   const opciones = p.esMelamina
-    ? MEL_COLORES.map(c=>`<option value="${itemByName('Melamina '+c).id}">Melamina ${c}</option>`).join('')
+    ? MEL_COLORES.map(c=>`<option value="${itemByName('Melamina '+c).id}">Melamina ${nomVer(c)}</option>`).join('')
     : `<option value="${p.itemId}">${p.itemNombre}</option>`;
   document.getElementById('dev-'+prestamoId).innerHTML = `
     <div class="warn" style="margin-top:8px">
@@ -13664,7 +13667,7 @@ function viajeRender(){
   ov.innerHTML = `<div style="width:100%;max-width:460px;background:var(--card);color:var(--ink);border:2px solid #16a34a;border-radius:18px;padding:16px;margin-top:20px">
     <div class="row" style="justify-content:space-between"><div style="font-size:16px;font-weight:900;flex:1">📥 Llegó de ${v.de} · ${fCorta(v.dia)}</div><button onclick="viajeCerrar()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
     <p class="hint" style="margin:4px 0 8px">Cuenta lo que tienes en tu taller. Si llegó menos, baja el número.</p>
-    ${ls.map(l=>`<div class="row" style="justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line)"><div><strong>${l.itemNombre}</strong><div class="hint" style="margin:0">mandaron ${fmtNum(l.cant)}</div></div>
+    ${ls.map(l=>`<div class="row" style="justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line)"><div><strong>${nomVer(l.itemNombre)}</strong><div class="hint" style="margin:0">mandaron ${fmtNum(l.cant)}</div></div>
       <div class="row" style="gap:6px"><button style="${bt}" onclick="viajeQ('${l.itemId}',-1)">−</button><input type="number" min="0" inputmode="decimal" value="${fmtNum(q[l.itemId])}" onchange="viajeQ('${l.itemId}',0,this.value)" style="width:64px;margin:0;text-align:center;font-size:18px;font-weight:900"><button style="${bt}" onclick="viajeQ('${l.itemId}',1)">+</button></div></div>`).join('')}
     ${falt.length?`<div style="margin-top:8px;padding:10px 12px;border-radius:12px;border:2px solid #dc2626;background:rgba(220,38,38,.08)"><b style="color:#dc2626">⚠️ Faltan ${falt.map(l=>fmtNum(l.cant-Number(q[l.itemId]))+' '+l.itemNombre).join(', ')}</b><div class="hint" style="margin:2px 0 0">No se te cobran a ti. Le llega aviso a Dirección para que decida.</div></div>`:''}
     <button class="btn" style="width:100%;margin-top:12px;min-height:52px;font-size:16px;background:linear-gradient(135deg,#16a34a,#15803d)" onclick="viajeGuardar()">✅ ${rec.length?'Recibir '+rec.map(l=>fmtNum(q[l.itemId])+' '+l.itemNombre.replace(/^Melamina /,'')).join(' · '):'No llegó nada'}</button></div>`;
@@ -15785,7 +15788,7 @@ async function renderAprobacionesBase(){
         ${(()=>{ const e=items.find(x=>x.tipo==='entrada'); if(!e) return ''; const o=origenDeEntrada(e); const c=o.tipo==='proveedor'?'31,157,85':(o.tipo==='modulo'?'217,119,6':'110,116,132');
           return `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(${c},.12);border:1px solid rgba(${c},.45)"><strong>📍 De dónde viene:</strong> ${o.txt}</div>`; })()}${detalleGarantiaAprob(key, garLogs)}${detalleSobranteAprob(key, sobLogs, todosLogs)}${detalleRegresoInstAprob(items, todosLogs)}${(()=>{ const m=items.find(x=>x.motivo==='piezasEncontradas' && x.piezasDetalle); return m?`<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(14,138,138,.10);border:1px solid rgba(14,138,138,.35)"><strong>✂️ Piezas cortadas encontradas</strong><div class="hint" style="margin:4px 0 0">${m.piezasDetalle.join('<br>')}</div><div class="hint" style="margin:2px 0 0">Se suman al material cortado.</div></div>`:''; })()}${(()=>{ const m=items.find(x=>x.motivo==='mermaPiezas' && x.piezasDetalle); return m?`<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(224,121,26,.10);border:1px solid rgba(224,121,26,.4)"><strong>⚠️ Piezas dañadas (merma)</strong><div class="hint" style="margin:4px 0 0">${m.piezasDetalle.join('<br>')}</div><div class="hint" style="margin:2px 0 0">Salen del material cortado.</div></div>`:''; })()}
         <div class="wrap-x" style="margin-top:6px"><table><tr><th>Artículo</th><th>Tipo</th><th>Cant.</th><th>Nota</th></tr>
-        ${items.map(m=>`<tr><td>${m.itemNombre}</td><td class="${m.tipo==='entrada'||m.tipo==='devolucion'||(m.tipo==='ajuste'&&m.cantidad>0)?'pos':(m.tipo==='corte'?'':'neg')}">${etiquetaTipoMov(m)}</td><td>${m.tipo==='ajuste'&&m.cantidad>0?'+':''}${fmtNum(m.cantidad)}</td><td>${m.nota||''}</td></tr>`).join('')}
+        ${items.map(m=>`<tr><td>${nomVer(m.itemNombre)}</td><td class="${m.tipo==='entrada'||m.tipo==='devolucion'||(m.tipo==='ajuste'&&m.cantidad>0)?'pos':(m.tipo==='corte'?'':'neg')}">${etiquetaTipoMov(m)}</td><td>${m.tipo==='ajuste'&&m.cantidad>0?'+':''}${fmtNum(m.cantidad)}</td><td>${m.nota||''}</td></tr>`).join('')}
         </table></div>
         ${items.find(m=>m.fotos)?(()=>{ const f=items.find(m=>m.fotos); return `<button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none;margin-top:6px" onclick="verFotos('${f.fotosRef}',${f.fotos},'Evidencia')">📷 Ver fotos (${f.fotos})</button>`; })():''}
         ${items.filter(m=>m.motivo==='hojaCorteDesperdicio' && m.hojaCorte && m.hojaCorte.fecha).map(m=>`<div class="rec-merma" data-id="${m.id}" style="margin-top:8px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);font-size:14.5px">⏳ Revisando qué te recomiendo…</div><button class="btn small" style="background:#b45309;margin-top:6px" onclick="hcMermaVer('${m.modulo}','${m.hojaCorte.fecha}','${m.itemId}','${m.id}')">🔍 ¿Qué salió de las hojas? · ${pzpColor(m.itemId)}</button>`).join(' ')}
@@ -16183,7 +16186,7 @@ function filaConteoHoja(it){
     else if(r.corte>0) res = `<span class="neg"> → se cortaron ${fmtNum(r.corte)}</span>`;
     else res = '<span class="pos"> → sin corte</span>';
   }
-  return `<label class="movitem"><span style="min-width:0"><span class="invname">${swatchHtml(it.nombre)}${it.nombre}</span><span class="hint" style="display:block;margin:2px 0 0" id="chdif-${it.id}">La app espera: ${fmtNum(r.esp)} completas${res}</span></span>
+  return `<label class="movitem"><span style="min-width:0"><span class="invname">${swatchHtml(it.nombre)}${nomVer(it.nombre)}</span><span class="hint" style="display:block;margin:2px 0 0" id="chdif-${it.id}">La app espera: ${fmtNum(r.esp)} completas${res}</span></span>
     <input type="number" min="0" step="1" inputmode="numeric" placeholder="Hay" value="${vacioCierre(v)?'':v}" oninput="cierreVals['${it.id}']=this.value;refrescarHojaCierre('${it.id}')"></label>`;
 }
 function refrescarHojaCierre(id){
@@ -16510,8 +16513,8 @@ async function guardarCierre(){
   }
   if(hojasContadas.length || contados.length){
     const txt = `Cierre del turno:\n\n`
-      + (cortes.length ? '✂️ Se cortaron (pasan de completas a cortado):\n'+cortes.map(c=>`• ${fmtNum(c.q)} ${c.it.nombre} (quedan ${fmtNum(c.contadas)} completas)`).join('\n')+'\n\n' : '')
-      + (hojasDeMas.length ? '⚠️ Hay MÁS hojas completas de las que dice la app (se avisa a Dirección para que lo revise):\n'+hojasDeMas.map(x=>`• ${x.it.nombre}: app ${fmtNum(x.esp)}, tú ${fmtNum(x.contadas)}`).join('\n')+'\n\n' : '')
+      + (cortes.length ? '✂️ Se cortaron (pasan de completas a cortado):\n'+cortes.map(c=>`• ${fmtNum(c.q)} ${nomVer(c.it.nombre)} (quedan ${fmtNum(c.contadas)} completas)`).join('\n')+'\n\n' : '')
+      + (hojasDeMas.length ? '⚠️ Hay MÁS hojas completas de las que dice la app (se avisa a Dirección para que lo revise):\n'+hojasDeMas.map(x=>`• ${nomVer(x.it.nombre)}: app ${fmtNum(x.esp)}, tú ${fmtNum(x.contadas)}`).join('\n')+'\n\n' : '')
       + (salidas.length ? '📤 Se usó (se descuenta):\n'+salidas.map(x=>`• ${fmtNum(x.q)} ${x.it.unidad} ${x.it.nombre} (había ${fmtNum(x.esp)}, quedan ${fmtNum(x.hay)})`).join('\n')+'\n\n' : '')
       + (primeros.length ? '🆕 Primera vez que lo cuentas (empieza con esto):\n'+primeros.map(x=>`• ${x.it.nombre}: ${fmtNum(x.q)} ${x.it.unidad}`).join('\n')+'\n\n' : '')
       + (iguales.length ? `✔️ Sin cambio: ${iguales.length} artículo(s)\n\n` : '')
@@ -17247,7 +17250,7 @@ function renderPzEnc(){
   const esMDF = pzGrupo===AUD_GRUPO_MDF;
   const lista = PIEZAS_AUDIT.filter(p=>p.tipo===(esMDF?'mdf':'mel'));
   const counts = pzVals[pzGrupo]||{};
-  const opciones = MEL_COLORES.map(c=>{ const n=Object.keys(pzVals[c]||{}).length + pzMedidas.filter(m=>m.color===c).length; return `<option value="${c}" ${c===pzGrupo?'selected':''}>Melamina ${c}${n?' ✓'+n:''}</option>`; }).join('')
+  const opciones = MEL_COLORES.map(c=>{ const n=Object.keys(pzVals[c]||{}).length + pzMedidas.filter(m=>m.color===c).length; return `<option value="${c}" ${c===pzGrupo?'selected':''}>Melamina ${nomVer(c)}${n?' ✓'+n:''}</option>`; }).join('')
     + (()=>{ const n=Object.keys(pzVals[AUD_GRUPO_MDF]||{}).length; return `<option value="${AUD_GRUPO_MDF}" ${esMDF?'selected':''}>MDF (fondos de cajón/cajonera)${n?' ✓'+n:''}</option>`; })();
   const esMerma = pzModo==='merma', esReg = pzModo==='reg';
   if(esReg){ const it=CATALOGO.find(i=>i.id===regPzItem); if(it){ pzGrupo = it.cat==='MDF' ? AUD_GRUPO_MDF : it.nombre.replace(/^Melamina /,''); } }
@@ -17333,7 +17336,7 @@ function renderRecon(){
   const cats = [...new Set(CATALOGO.map(i=>i.cat))];
   const items = reconItems(), hoja = items.length && esHoja(items[0]);
   const fechaA = new Date(a.fecha).toLocaleString('es-MX',{weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
-  const grupoSel = reconCat==='MDF' ? '' : `<label class="hint">Color de las piezas</label><select onchange="pzGrupo=this.value;renderRecon()" style="margin-top:4px;font-weight:700">${MEL_COLORES.map(c=>{ const n=Object.keys(pzVals[c]||{}).length; return `<option value="${c}" ${c===pzGrupo?'selected':''}>Melamina ${c}${n?' ✓'+n:''}</option>`; }).join('')}</select>`;
+  const grupoSel = reconCat==='MDF' ? '' : `<label class="hint">Color de las piezas</label><select onchange="pzGrupo=this.value;renderRecon()" style="margin-top:4px;font-weight:700">${MEL_COLORES.map(c=>{ const n=Object.keys(pzVals[c]||{}).length; return `<option value="${c}" ${c===pzGrupo?'selected':''}>Melamina ${nomVer(c)}${n?' ✓'+n:''}</option>`; }).join('')}</select>`;
   $('#main').innerHTML = `<div class="card" style="border:2px solid #6b4bd6">
       <div style="font-size:17px;font-weight:800">🔍 Volver a contar un material</div>
       <p class="hint" style="margin:6px 0 0">Auditoría del <strong>${fechaA}</strong> (${a.auditor||'—'})${a.aplicada?' · ya aplicada':' · sin aplicar'}.</p>
@@ -17461,7 +17464,7 @@ function renderMermaArm(){
   const f = maf, esCaj = f.tipo==='cajonera';
   const variantes = armadoVariantes(f.tipo);
   if(!variantes[f.variante]) f.variante = Object.keys(variantes)[0];
-  const colorOpts = sel => MEL_COLORES.map(c=>`<option value="${c}" ${c===sel?'selected':''}>${c}</option>`).join('');
+  const colorOpts = sel => MEL_COLORES.map(c=>`<option value="${c}" ${c===sel?'selected':''}>${nomVer(c)}</option>`).join('');
   const labelColor = (esCaj||f.tipo==='cajonera_espejo') ? 'Color de la cajonera' : ((f.tipo==='cajon'||f.tipo==='puerta_espejo') ? (f.tipo==='puerta_espejo'?'Color de los marcos':'Color del frente') : (f.tipo==='puerta_zapatera' ? 'Color de la puerta' : 'Color del cuadro'));
   const tipos = {cajonera:'Cajonera', cajon:'Cajón completo', cuadro_fondo:'Cuadro de cajón con fondo', cuadro_sin:'Cuadro de cajón sin fondo', cajonera_espejo:'Cajonera de espejo', puerta_espejo:'Puerta de espejo', puerta_zapatera:'Puerta de zapatera'};
   const esPuerta = f.tipo==='puerta_espejo' || f.tipo==='puerta_zapatera';
@@ -18386,8 +18389,8 @@ function pedNuevoHtml(){
 let pedBuscar = '';
 function pedListaHtml(){
   const f = pedForm;
-  const items = pedBuscar.trim() ? CATALOGO.filter(i=>coincide(i.nombre, pedBuscar)).slice(0,40) : CATALOGO.filter(i=>i.cat===f.cat);
-  return items.length ? items.map(it=>`<label class="movitem"><span class="invname">${it.nombre}</span>
+  const items = pedBuscar.trim() ? CATALOGO.filter(i=>coincide(nomVer(i.nombre), pedBuscar)).slice(0,40) : CATALOGO.filter(i=>i.cat===f.cat);
+  return items.length ? items.map(it=>`<label class="movitem"><span class="invname">${nomVer(it.nombre)}</span>
       <input type="number" min="0" inputmode="decimal" placeholder="—" value="${f.items[it.id]||''}" oninput="pedForm.items['${it.id}']=Number(this.value)||0"></label>`).join('') : '<p class="hint">No se encontró ese artículo.</p>';
 }
 function renderPedLista(){ const el=document.getElementById('ped-lista'); if(el) el.innerHTML = pedListaHtml(); }
@@ -19778,7 +19781,11 @@ function pzpCalcular(D, hasta, borrador){
   // quitó como repetida), sus piezas sin explicar tampoco: antes se quedaban sumadas y el inventario de piezas tenía piezas que no existen
   // (Saltillo, jue 17: Independencia #2105 Nogal 1.73 hojas y Jiquilpan #153 Polar 1.53; mar 15: Marmol #305 Cenizo 0.36).
   // Borrada = no está y no tiene movimientos. Solo si TODAS sus capturas ya no cuentan. No mueve el inventario oficial.
-  const logCuenta = l => !l.cambiadaPor && l.estado!=='rechazado' && !l.duplicadoAnulado && !(l.registroDuplicado && l.registroDuplicado.regresa);
+  // v390 (Dirección, 23-dic; Saltillo, Castaños 214: Blanco salía -2.86): un cambio de modelo sin verificar contaba dos veces, la captura de antes y la
+  // corregida. Ahora cuenta una: la de antes, igual que el inventario oficial (`cuentaEnInventario`); al verificar cuenta la corregida.
+  // Con D.cambioYa (`pzpYa`: hoja del día, piezas sin explicar y merma del corte) cuenta la corregida, que es la que de verdad salió.
+  const camEspera = new Set((D.logs||[]).filter(l=>l.cambioDe && l.estado==='pendiente').map(l=>l.cambioDe));
+  const logCuenta = l => !l.cambiadaPor && l.estado!=='rechazado' && !l.duplicadoAnulado && !(l.registroDuplicado && l.registroDuplicado.regresa) && (D.cambioYa ? !camEspera.has(l.id) : !(l.cambioDe && l.estado==='pendiente'));
   const logPor = new Map((D.logs||[]).map(l=>[l.id, l])), lotes = new Set((D.movs||[]).map(m=>m.loteId).filter(Boolean)), sxFuera = [];
   const sxSinCaptura = e => { const ids = Array.isArray(e.logIds) ? e.logIds.filter(Boolean) : []; if(!ids.length) return false;
     return ids.every(id=>{ const l = logPor.get(id); return l ? !logCuenta(l) : !lotes.has(id); }); };
@@ -20307,7 +20314,7 @@ function hcPuertasPend(){
   if(!pzpD || !hcCap) return [];
   const saved = (pzpD.dias||[]).find(x=>x.fecha===hcFecha) || {};
   const borr = Object.assign({}, saved, {fecha:hcFecha, corte:hcCap.corte||{}, retFilas:hcCap.retFilas||[], recortes:hcCap.recortes||[], mermas:hcCap.mermas||[], puertasTodo:true, hojaCoord:true, puertasSobra:{}});
-  let R = null; try{ R = pzpCalcular(pzpD, hcFecha, borr); }catch(e){ return []; }
+  let R = null; try{ R = pzpCalcular(pzpYa(pzpD), hcFecha, borr); }catch(e){ return []; }
   if(!R) return [];
   return Object.keys(R.pend||{}).filter(id=>(R.pend[id]||0) > 0.005*PZP_A).map(id=>{ const pi = (R.pendInfo||{})[id] || {ap:[], us:[]};
     const sOf = Math.min(R.pend[id], Math.max(0, pi.ap.reduce((t,a)=>t+(a.h-(a.pz||0))*PZP_A,0) - pi.us.reduce((t,u)=>t+(u.of||u.a),0)));
@@ -20382,7 +20389,7 @@ async function hcPDF(){
 }
 function hcHoja2Html(){
   const hojas = CATALOGO.filter(i=>esHoja(i) && /^Melamina|^MDF/.test(i.nombre));
-  const optsColor = sel => hojas.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${pzpColor(i.id)}</option>`).join('');
+  const optsColor = sel => hojas.map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${nomVer(pzpColor(i.id))}</option>`).join('');
   const optsPieza = (id, sel) => pzpPiezasDe(id).map(P=>`<option value="${P.key}" ${P.key===sel?'selected':''}>${hcNom(P)} · ${String(P.dim).replace(' cm','')}</option>`).join('');
   const salioTxt = l => (l||[]).map(r=>{ const P = PIEZAS_AUDIT.find(x=>x.key===r.k); return r.q+' '+(P?hcNom(P):r.k); }).join(' · ');
   const titulo = t => `<div style="background:#111;color:#fff;display:inline-block;padding:4px 10px;border-radius:5px;font-weight:900;font-size:13.5px">${t}</div>`;
@@ -20519,7 +20526,7 @@ let hcRcl = null;
 function hcReclasHtml(){
   const xs = ((pzpD && pzpD.reclas)||[]).filter(r=>r.fecha===hcFecha), mel = PIEZAS_AUDIT.filter(x=>x.tipo==='mel');
   const opt = sel => mel.map(P=>`<option value="${P.key}" ${P.key===sel?'selected':''}>${/\d×\d/.test(P.label)?P.label:P.label+' '+pzpNorm(P.dim)}</option>`).join('');
-  const cols = CATALOGO.filter(i=>esHojaId(i.id)).map(i=>`<option value="${i.id}" ${hcRcl&&hcRcl.itemId===i.id?'selected':''}>${pzpColor(i.id)}</option>`).join('');
+  const cols = CATALOGO.filter(i=>esHojaId(i.id)).map(i=>`<option value="${i.id}" ${hcRcl&&hcRcl.itemId===i.id?'selected':''}>${nomVer(pzpColor(i.id))}</option>`).join('');
   const lbl = k => { const P = PIEZAS_AUDIT.find(x=>x.key===k); return P ? (/\d×\d/.test(P.label)?P.label:P.label+' '+pzpNorm(P.dim)) : k; };
   return `<div class="card" style="border-left:6px solid #7c3aed"><div style="font-size:16px;font-weight:900">🔁 Corregir pieza mal anotada <span class="hint" style="margin:0">(solo Dirección)</span></div>
     <div class="hint" style="margin:2px 0 6px">Para piezas que se anotaron con otro nombre (ej. entrepaño normal que era de Max). Solo cambian de renglón; las hojas del inventario no se mueven.</div>
@@ -20566,14 +20573,14 @@ function hcRender(){
   if(!hcColor || !pool.some(i=>i.id===hcColor)) hcColor = (conDatos[0]||pool[0]||{}).id;
   if(!conDatos.some(i=>i.id===hcColor)) conDatos.push(CATALOGO.find(i=>i.id===hcColor));
   const chip = it => { const on = it.id===hcColor, c = (hcCap.corte||{})[it.id]||{}, H = Number(cortes[it.id])||Number(c.hojasPapel)||0;
-    return `<button type="button" onclick="hcColor='${it.id}';hcOtra=null;hcRender()" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 6px;margin:3px 4px 0 0;border-radius:20px;font-size:13.5px;font-weight:${on?900:700};border:${on?'3px solid var(--ink)':'1px solid var(--line)'}"><span style="width:20px;height:20px;border-radius:50%;border:1px solid #9ca3af;background:${it.cat==='MDF'?'#a0785a':(SWATCH_COLOR[pzpColor(it.id)]||'#ccc')}"></span>${pzpColor(it.id)}${H?' · '+fmtNum(H):''}</button>`; };
+    return `<button type="button" onclick="hcColor='${it.id}';hcOtra=null;hcRender()" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 6px;margin:3px 4px 0 0;border-radius:20px;font-size:13.5px;font-weight:${on?900:700};border:${on?'3px solid var(--ink)':'1px solid var(--line)'}"><span style="width:20px;height:20px;border-radius:50%;border:1px solid #9ca3af;background:${it.cat==='MDF'?'#a0785a':(SWATCH_COLOR[pzpColor(it.id)]||'#ccc')}"></span>${nomVer(pzpColor(it.id))}${H?' · '+fmtNum(H):''}</button>`; };
   const tabs = [['mel','🟫 Melamina'],['mdf','🟤 MDF'],['h2','📄 Hoja 2: retazo y recortada']].map(([k,t])=>`<button class="btn small" style="margin:0;${hcTab===k?'background:#0e7490':'background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none'}" onclick="hcTab='${k}';hcRender()">${t}</button>`).join('');
   const guardada = (pzpD.dias||[]).find(x=>x.fecha===hcFecha && x.hojaGuardado);
   let cuerpo;
   if(hcTab==='h2') cuerpo = hcHoja2Html();
   else cuerpo = `<div class="card"><label class="hint" style="font-weight:700">${hcTab==='mdf'?'GROSOR ➜':'COLOR ➜ (una columna de tu hoja)'}</label><div>${conDatos.map(chip).join('')}</div>
-      <select style="margin-top:6px" onchange="if(this.value){hcColor=this.value;hcRender()}"><option value="">＋ ${hcTab==='mdf'?'Otro grosor':'Otro color'}…</option>${pool.filter(i=>!conDatos.some(x=>x.id===i.id)).map(i=>`<option value="${i.id}">${pzpColor(i.id)}</option>`).join('')}</select></div>
-    <div class="card" style="border-top:6px solid #0e7490"><div style="font-size:17px;font-weight:900">${swatchHtml(CATALOGO.find(i=>i.id===hcColor).nombre)} ${pzpColor(hcColor)}</div>${hcColorHtml(hcColor)}</div>`;
+      <select style="margin-top:6px" onchange="if(this.value){hcColor=this.value;hcRender()}"><option value="">＋ ${hcTab==='mdf'?'Otro grosor':'Otro color'}…</option>${pool.filter(i=>!conDatos.some(x=>x.id===i.id)).map(i=>`<option value="${i.id}">${nomVer(pzpColor(i.id))}</option>`).join('')}</select></div>
+    <div class="card" style="border-top:6px solid #0e7490"><div style="font-size:17px;font-weight:900">${swatchHtml(CATALOGO.find(i=>i.id===hcColor).nombre)} ${nomVer(pzpColor(hcColor))}</div>${hcColorHtml(hcColor)}</div>`;
   $('#main').innerHTML = `<div class="card"><div style="font-size:17px;font-weight:800">✂️ Hoja de corte · ${modulo()}</div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="date" value="${hcFecha}" min="${dMin}" max="${fechaHoyLocal()}" onchange="hcFecha=this.value;hcCap=null;hcRender()" style="width:auto;margin:0"><input placeholder="Cortador" value="${herrEsc(hcCap.hojaCortador||'')}" onchange="hcCap.hojaCortador=this.value;hcBorrGuardar()" style="flex:1;min-width:0;margin:0"></div>
       <p class="hint" style="margin:6px 0 0;font-weight:700">📅 Para ver o corregir un día anterior, cambia la fecha. También puedes bajar el PDF (abajo).</p>
@@ -20640,7 +20647,7 @@ async function hcMermaVer(mod, f, id, movId, soloVer){
     const d0 = await db.collection('piezasPrueba').doc('dia_'+mod+'_'+f).get(); const doc = d0 && d0.data ? d0.data() : null;
     if(!doc){ ov.innerHTML = caja('<p class="hint">No encontré la hoja de corte de ese día.</p>'); return; }
     if(!pzpD || pzpD.mod!==mod) await pzpCargar(mod);
-    const R = pzpCalcular(pzpD, f), info = (R && R.porDia[f]) || {};
+    const R = pzpCalcular(pzpYa(pzpD), f), info = (R && R.porDia[f]) || {};
     const it = CATALOGO.find(i=>i.id===id) || {nombre:id}, col = pzpColor(id), grupo = it.cat==='MDF' ? AUD_GRUPO_MDF : col;
     const cc = (doc.corte||{})[id] || {}, H = Number((info.cortes||{})[id]) || 0;
     // v360: abierto desde la hoja de corte (sin merma en la mano): se usa la merma de ese día si existe; si no, la que sale de la hoja.
@@ -20673,7 +20680,7 @@ async function hcMermaVer(mod, f, id, movId, soloVer){
     const faltan = Object.keys(inst).map(k=>({k, n:Math.round(inst[k]-(hoja[k]||0))})).filter(x=>x.n>0).map(x=>({...x, h:hojasDe(x.k, x.n), P:PIEZAS_AUDIT.find(y=>y.key===x.k)})).filter(x=>x.P).sort((a,b)=>b.h-a.h);
     const hFal = faltan.reduce((t,x)=>t+x.h,0);
     // v362 (Dirección no entendía «no está en la hoja»: parecía que faltaban): cuántas había ya cortadas al empezar ese día.
-    try{ const Rp = pzpCalcular(pzpD, sumarDiasISO(f, -1)), dd = s => String(s||'').split(/[×x]/).map(parseFloat).sort((a,b)=>a-b).join('x');
+    try{ const Rp = pzpCalcular(pzpYa(pzpD), sumarDiasISO(f, -1)), dd = s => String(s||'').split(/[×x]/).map(parseFloat).sort((a,b)=>a-b).join('x');
       const deRet = {}; (doc.retFilas||[]).filter(r=>r.itemId===id).forEach(rf=>(rf.salio||[]).forEach(z=>{ deRet[z.k] = (deRet[z.k]||0) + (Number(z.q)||0); }));
       (doc.recortes||[]).filter(r=>r.itemId===id).forEach(rc=>{ deRet[rc.k] = (deRet[rc.k]||0) + (Number(rc.q)||0); });
       faltan.forEach(x=>{ const tk = Object.keys((Rp && Rp.N)||{}).find(k=>Rp.N[k].itemId===id && dd(Rp.N[k].dim)===dd(x.P.dim)); x.habia = (tk ? Math.max(0, Math.round(Number(Rp.T[tk])||0)) : 0); x.ret = deRet[x.k]||0; }); }catch(e){}
@@ -20732,7 +20739,7 @@ async function hcDesperdicioSync0(mod, f, solo){ // v376: solo = colores que se 
     const d = await db.collection('piezasPrueba').doc('dia_'+mod+'_'+f).get(); const doc = d && d.data ? d.data() : null;
     if(!doc || !doc.hojaCoord) return;
     if(!pzpD || pzpD.mod!==mod) await pzpCargar(mod);
-    const R = pzpCalcular(pzpD, f); const cortes = (R && R.porDia[f] && R.porDia[f].cortes) || {};
+    const R = pzpCalcular(pzpYa(pzpD), f); const cortes = (R && R.porDia[f] && R.porDia[f].cortes) || {};
     // v376: lo que ya contó una auditoría aplicada no crea merma nueva: la auditoría ya contó lo que había. Cuenta si se contó DESPUÉS de cortar
     // (la hora del corte del cierre de ese color); sin corte de ese color ese día, si la auditoría es de ese día o de después.
     const audT = (pzpD.audv||[]).filter(a=>Object.keys(a.resol||{}).length).map(a=>String(a.tomado || a.fecha || '')).sort().pop() || '';
@@ -20873,7 +20880,8 @@ async function hcGuardar(){
 // deuda sin volver a descontar material (la instalación ya lo descontó). Las piezas de ANTES (del conteo a la última
 // hoja de corte sin esta pregunta) se contestan una sola vez (doc pzantes_<módulo>) y las decide Dirección (docs pzDecide).
 let hcSx = null, hcSxAviso = null, _pzSxC = null, _dirSx = {}, pzSxAnt = null, _pzSxDirL = null;
-function pzSxD(D){ return Object.assign({}, D, {logs:(D.logs||[]).filter(l=>!l.registroDuplicado && !l.duplicadoAnulado && !(l.verif && l.verif.estado==='no'))}); }
+function pzpYa(D){ return Object.assign({}, D, {cambioYa:true}); } // v390: cuenta la captura corregida aunque falte verificarla
+function pzSxD(D){ return Object.assign({}, D, {cambioYa:true, logs:(D.logs||[]).filter(l=>!l.registroDuplicado && !l.duplicadoAnulado && !(l.verif && l.verif.estado==='no'))}); }
 function pzSxFalta(R){ const o = {}; if(!R) return o; Object.keys(R.N).forEach(k=>{ const t = R.T[k]||0; if(t < -0.5) o[k] = Math.round(-t); }); return o; }
 function pzSxNomP(e){ const P = e && e.pk && PIEZAS_AUDIT.find(x=>x.key===e.pk); return P ? hcNom(P) : String((e && e.n) || 'Pieza'); }
 function pzSxInstsDe(R, k, dias){ const ls = []; (dias||Object.keys(R.porDia||{}).sort()).forEach(d=>(((R.porDia||{})[d]||{}).insts||[]).forEach(l=>{ if((pzpInstPiezas(l)||[]).some(p=>p.itemId && pzpKey(p.itemId, p.dim)===k)) ls.push(l); })); return ls; }
@@ -21542,7 +21550,7 @@ function pzpCapturaHtml(){
 }
 function pzpArmFormHtml(){
   const f = pzpArmForm, opts = (o, v) => Object.keys(o).map(k=>`<option value="${k}" ${k===v?'selected':''}>${o[k]}</option>`).join('');
-  const col = (campo, label) => `<div><label class="hint">${label}</label><select style="margin-top:4px" onchange="pzpArmSet('${campo}',this.value)">${MEL_COLORES.map(c=>`<option ${c===f[campo]?'selected':''}>${c}</option>`).join('')}</select></div>`;
+  const col = (campo, label) => `<div><label class="hint">${label}</label><select style="margin-top:4px" onchange="pzpArmSet('${campo}',this.value)">${MEL_COLORES.map(c=>`<option value="${c}" ${c===f[campo]?'selected':''}>${nomVer(c)}</option>`).join('')}</select></div>`;
   const variantes = armadoVariantes(f.tipo);
   return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px">
     <div class="grid2"><div><label class="hint">¿Qué es?</label><select style="margin-top:4px" onchange="pzpArmSet('tipo',this.value)">${opts(PZP_ARM_TIPOS, f.tipo)}</select></div>
@@ -23356,7 +23364,7 @@ async function recMerma(m){
   // 1) ¿estas hojas ya están en la merma de otro día? (Escobedo, MDF del lun 7: la hoja del mar 8 decía 6 hojas y su cierre cortó 3)
   try{
     if(!pzpD || pzpD.mod!==mod) await pzpCargar(mod);
-    const R = pzpCalcular(pzpD), cortes = d => Number((((R.porDia||{})[d]||{}).cortes||{})[id])||0, Hf = cortes(f);
+    const R = pzpCalcular(pzpYa(pzpD)), cortes = d => Number((((R.porDia||{})[d]||{}).cortes||{})[id])||0, Hf = cortes(f);
     if(Hf > 0) for(let k=-3; k<=3; k++){ if(!k) continue; const d = sumarDiasISO(f, k);
       const x0 = await db.collection('piezasPrueba').doc('dia_'+mod+'_'+d).get(); const x = x0 && x0.data ? x0.data() : null; if(!x) continue;
       const P = Number(((x.corte||{})[id]||{}).hojasPapel)||0, Hd = cortes(d), mid = (x.desperdicioMov||{})[id];
