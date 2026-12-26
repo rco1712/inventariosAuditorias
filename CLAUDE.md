@@ -61,10 +61,10 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `index.html` | Estructura, CSS, carga de librerías (CDN), registro del service worker, banner «Hay una versión nueva» y recarga sola si no hay captura en curso (`hayCapturaEnCurso`). |
 | `bootstrap.js` | Arranque: importa los módulos y llama a `app.js`. |
 | `app.js` | **Toda la app** (~20 mil líneas, un solo archivo a propósito). Ver el mapa en §6. |
-| `db.js` | Datos **locales primero**: Dexie/IndexedDB, sincronizado con Supabase (tabla `docs`). API tipo Firestore: `db.collection(c).doc(id).set/update/get`, `.where().get()`. Los pendientes se suben solos cuando hay señal. Desde v357 se sube **solo lo que cambió ese celular** (`_campos`) encima de lo que hay en la nube, y un borrado de otro aparato se respeta: un celular atrasado ya no borra lo que otro hizo (p. ej. la verificación). Desde v360, `revisarAlDia(modulo)`: sube, baja y compara con la nube los últimos cierres, movimientos y hojas del módulo (se usa antes del cierre y de la hoja del día). Desde v369 cada tabla se lee del disco una vez y se reusa (`leerTabla`) hasta que algo la cambia (`tocar(name)` en cada `put`, también al bajar de la nube) o pasan 2 min; cada consulta recibe su copia (`aDocs`). **Si agregas otra escritura a `ddb` en db.js, llama `tocar(name)`.** Desde v372, todo «leer y luego escribir» un documento va dentro de `enTx(name, …)` (una transacción): si no, la sincronización puede escribir encima de lo que la app acaba de guardar (se perdían verificaciones). |
+| `db.js` | Datos **locales primero**: Dexie/IndexedDB, sincronizado con Supabase (tabla `docs`). API tipo Firestore: `db.collection(c).doc(id).set/update/get`, `.where().get()`. Los pendientes se suben solos cuando hay señal. Desde v357 se sube **solo lo que cambió ese celular** (`_campos`) encima de lo que hay en la nube, y un borrado de otro aparato se respeta: un celular atrasado ya no borra lo que otro hizo (p. ej. la verificación). Desde v360, `revisarAlDia(modulo)`: sube, baja y compara con la nube los últimos cierres, movimientos y hojas del módulo (se usa antes del cierre y de la hoja del día). Desde v369 cada tabla se lee del disco una vez y se reusa (`leerTabla`); cada consulta recibe su copia (`aDocs`, `copiaDe`). Desde v391 un cambio no relee la tabla: dentro de `enTx` se guarda con `poner(name, fila)` y al terminar se pone en memoria con `aplicar(name, [f])`; lo que baja de la nube va por grupos (`guardarBajados`). **Si agregas otra escritura a `ddb` en db.js, usa `poner` + `aplicar`, o llama `tocar(name)` (relee todo).** Desde v372, todo «leer y luego escribir» un documento va dentro de `enTx(name, …)` (una transacción): si no, la sincronización puede escribir encima de lo que la app acaba de guardar (se perdían verificaciones). |
 | `auth.js` | Sesión y perfil. Desde v332, la sesión espera máximo 4 s y el perfil sale del celular (se actualiza por detrás). |
 | `supabase.js` | Cliente de Supabase (solo la llave pública). |
-| `sw.js` | Service worker. Guarda la app para abrir sin internet. Desde v332, internet con **3 s máximo** y si no, la copia guardada; las librerías del CDN, de la caché primero. |
+| `sw.js` | Service worker. Guarda la app para abrir sin internet. Desde v391 abre con la copia guardada al instante y revisa internet por detrás (antes, v332, esperaba a internet hasta 3 s por archivo); la versión nueva se instala sola porque cambia `CACHE`. Las librerías del CDN, de la caché primero. |
 | `schema.sql`, `sql/` | Esquema y políticas (RLS) de Supabase. |
 | `CONTEXTO.md` | Versión vieja de este archivo; remite aquí. |
 
@@ -339,6 +339,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `v360 · Cierre y hoja de corte al día` | Celular al día, «¿Hiciste el cierre…?», hoja de corte completa y las correcciones de Dirección (`dirCorr*`, `audTarde*`) |
 
 ## 7. Cómo probar (Playwright, fuera del repo)
+
+- **Velocidad (v391):** si algo va lento, primero mídelo con un respaldo real y el procesador frenado 4 veces. En los avisos de `loadStock` usa `renderHomeLuego()`
+  (no `renderHome()`), lee con `.where('modulo','==',…)` si solo quieres un módulo, y no repitas `snap.docs.map(d=>d.data())` de `movimientos`: guárdalo en una variable.
 
 - Se sirve el repo con `python3 -m http.server 8765` y se carga `index.html` con una cabecera que reemplaza la nube por
   los datos de un **respaldo JSON** que manda Dirección. jsPDF se carga local.

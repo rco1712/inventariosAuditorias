@@ -1,6 +1,6 @@
 // Service worker: cachea el "app shell" para que la app abra y funcione sin internet.
 // Los datos van por src/db.js (IndexedDB + sync a Supabase), no por aquí.
-const CACHE = 'auditoriamodulos-v390';
+const CACHE = 'auditoriamodulos-v391';
 const APP_SHELL = [
   './',
   './index.html',
@@ -43,8 +43,8 @@ self.addEventListener('activate', (event) => {
 });
 
 // Actualización automática (confirmado por el usuario: que nadie tenga que borrar caché):
-// - Archivos de la app (mismo sitio): primero se piden a internet SIN usar la caché del navegador,
-//   así siempre llega la versión más nueva; si no hay internet, se usa la copia guardada.
+// - Archivos de la app (mismo sitio): se abre con la copia guardada y por detrás se revisa internet SIN usar la caché del navegador,
+//   así la versión más nueva se instala sola en cuanto hay (v391).
 // - Librerías de CDN (no cambian): se usan de la copia guardada.
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -53,21 +53,15 @@ self.addEventListener('fetch', (event) => {
   const mismoSitio = url.origin === self.location.origin;
 
   if (mismoSitio) {
-    // v332 (pedido por el usuario: con datos tardaba mucho o no abría): se pide a internet, pero si en
-    // 3 segundos no contesta (señal débil) se abre con la copia guardada; la descarga sigue y la versión
-    // nueva queda lista para la próxima vez que se abra.
+    // v391 (Dirección, 26-dic: «tarda demasiado en cargar»): si la app ya está guardada en el celular, se abre con esa copia AL
+    // INSTANTE, sin esperar a internet (antes cada archivo esperaba hasta 3 segundos). Por detrás se revisa si hay algo nuevo y se
+    // guarda; una versión nueva se instala sola (index.html la busca al abrir) y la app se recarga o sale «Hay una versión nueva».
     const red = fetch(req, { cache: 'no-cache' }).then((res) => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     });
     const guardada = () => caches.match(req).then((c) => c || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
-    event.respondWith(new Promise((resolve) => {
-      let listo = false;
-      const usarGuardada = () => guardada().then((c) => { if (listo) return; if (c) { listo = true; resolve(c); } });
-      const t = setTimeout(usarGuardada, 3000);
-      red.then((res) => { clearTimeout(t); if (!listo) { listo = true; resolve(res); } })
-         .catch(() => { clearTimeout(t); guardada().then((c) => { if (!listo) { listo = true; resolve(c || Response.error()); } }); });
-    }));
+    event.respondWith(guardada().catch(() => undefined).then((c) => c || red.catch(() => Response.error())));
     event.waitUntil(red.catch(() => {}));
     return;
   }
