@@ -4,6 +4,15 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v390 — 26-dic-2026
+
+- **«Piezas que no cuadran» ya no da un aviso falso por un cambio de modelo sin verificar** (Saltillo, 23-dic: Castaños 214, Blanco salía -2.86). El inventario de
+  piezas contaba dos veces: la captura de antes y la corregida. Ahora cuenta una, igual que el inventario de hojas (la de antes hasta que Dirección la
+  verifica). La hoja del día, las piezas sin explicar y la merma del corte cuentan la corregida, que es la que de verdad salió. Hojas y herrajes no cambian.
+- **«Beige (Chardonnay)»** (23-dic: llegaron 20 Chardonnay y se capturaron como Roble): así se ve la melamina Beige donde se escoge o se cuenta (Llegó material,
+  instalaciones, garantías, cierre, hoja de corte, inventario, historial, Aprobaciones). Al buscar «chardonnay» también sale. Solo es el nombre que se ve:
+  lo guardado sigue siendo «Melamina Beige».
+
 ## v389 — 22-dic-2026
 
 - **Botones nuevos para Dirección** (escogió la 1 y la 5 de las 5 propuestas, 22-dic): con relieve y dibujo, y el color dice qué hace: verde sí ·
