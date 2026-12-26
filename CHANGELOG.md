@@ -4,6 +4,21 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v391 — 26-dic-2026
+
+Dirección, 26-dic: «quiero que la app sea más rápida, tarda demasiado en cargar y sincronizar». Se midió con el respaldo real (21,766 movimientos), la base de datos
+real de la app y un celular lento simulado (procesador 4 veces más lento). La nube solo mandaba 1 KB al abrir y dibujar la pantalla era menos del 2 %: el tiempo se
+iba en copiar y releer documentos en el celular. **No cambia ningún número ni ninguna regla.**
+
+- **`db.js`: copia directa de cada documento** (`copiaDe`, `clonar`) en vez de `structuredClone`. Cada consulta sigue recibiendo su propia copia.
+- **`db.js`: un cambio se pone en la memoria** (`aplicar`, `poner`) en vez de releer toda la tabla del disco. Otra pestaña del mismo celular avisa por `BroadcastChannel`.
+- **`db.js`: lo que baja de la nube se guarda por grupos de 250** (`guardarBajados`), con las mismas reglas de siempre (no pisa lo pendiente ni lo más nuevo).
+- **`db.js`: los avisos de la nube se juntan** (`avisoNube`) y lo que se captura a media sincronización sube al terminar; antes esperaba hasta 30 segundos.
+- **`sw.js`: la app abre con la copia guardada al instante** y revisa internet por detrás; antes cada archivo podía esperar hasta 3 segundos. La versión nueva se instala sola.
+- **`app.js`:** Hoy usa una sola copia de los movimientos (`cargarPendDir`); el Inicio se dibuja una vez y no hasta 12 seguidas (`renderHomeLuego`); los movimientos van
+  separados por artículo (`movsDe`); el coordinador lee solo las instalaciones de su módulo; ya no se esperan 3 s fijos en `dirHcCargar`.
+- Medido (celular lento): abrir Hoy completo 25 s → 6 s; Inicio del coordinador completo 24 s → 3 s; primera descarga 127 s → 24 s; otro celular captura: 14 s ocupado → 1 s.
+
 ## v390 — 26-dic-2026
 
 - **«Piezas que no cuadran» ya no da un aviso falso por un cambio de modelo sin verificar** (Saltillo, 23-dic: Castaños 214, Blanco salía -2.86). El inventario de

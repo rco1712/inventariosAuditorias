@@ -63,23 +63,70 @@ const listeners = {}; // collection -> [{where:[field,op,val]|null, cb}]
 // cada cambio de otro celular se leían TODAS las tablas para contar lo pendiente. Ahora cada tabla se lee del disco una
 // vez y se reusa hasta que algo la cambia (escritura en este celular o lo que baja de la nube) o pasan 2 minutos.
 // Cada consulta sigue recibiendo su propia copia (structuredClone), igual que antes: nadie comparte objetos.
-const _tabla = {};            // name -> { ver, en, p: Promise<filas crudas (incluye borradas)> }
+// v391 (Dirección, 26-dic: «tarda demasiado en cargar y sincronizar»): medido con el respaldo real (21 mil movimientos), abrir
+// la app tenía ocupado al celular ~20 s y casi todo era COPIAR documentos y volver a leer la tabla completa por cada cambio.
+// 1) La copia de cada documento es directa (copiaDe) y no con structuredClone; cada quien sigue recibiendo la suya.
+// 2) Cuando algo cambia, se cambia ese documento en la memoria (aplicar) en vez de volver a leer toda la tabla del disco.
+// 3) Otra pestaña de la app en el mismo celular avisa por BroadcastChannel; si el celular no lo tiene, se relee cada 2 min.
+const _tabla = {};            // name -> { ver, en, p: Promise<filas crudas (incluye borradas)>, rows: ya leídas }
 const _ver = {};              // name -> contador de cambios
-const TABLA_TTL = 120000;
-function tocar(name){ _ver[name] = (_ver[name] || 0) + 1; delete _tabla[name]; }
+let _canal = null;
+try { _canal = new BroadcastChannel('am_tablas'); _canal.onmessage = e => { const n = e && e.data; if (typeof n === 'string') { soltar(n); notify(n); } }; } catch (e) { _canal = null; }
+const TABLA_TTL = _canal ? 1800000 : 120000;
+function soltar(name){ _ver[name] = (_ver[name] || 0) + 1; delete _tabla[name]; }
+let _avisar = null; // junta los avisos a otras pestañas
+function avisarPestanas(name){ if (!_canal) return; if (!_avisar) { _avisar = new Set(); setTimeout(() => { const s = _avisar; _avisar = null; s.forEach(n => { try { _canal.postMessage(n); } catch (e) {} }); }, 300); } _avisar.add(name); }
+function tocar(name){ soltar(name); avisarPestanas(name); }
 function leerTabla(name){
   const v = _ver[name] || 0, c = _tabla[name];
   if (c && c.ver === v && Date.now() - c.en < TABLA_TTL) return c.p;
   const p = ddb.table(name).toArray();
-  _tabla[name] = { ver: v, en: Date.now(), p };
-  p.catch(() => { if (_tabla[name] && _tabla[name].p === p) delete _tabla[name]; });
+  const t = _tabla[name] = { ver: v, en: Date.now(), p, rows: null };
+  p.then(rows => { t.rows = rows; }, () => { if (_tabla[name] === t) delete _tabla[name]; });
   return p;
 }
+// Lo que ya quedó guardado en el disco se pone también en la memoria, en su lugar (las filas van en orden de id, igual que en
+// el disco). «sec» se toma DENTRO de la transacción: si dos guardados del mismo documento terminan juntos, gana el último.
+let _sec = 0;
+const _secDe = new WeakMap();
+function aplicar(name, filas){ // filas: [{row, sec}]
+  if (!filas.length) return;
+  const t = _tabla[name];
+  if (!t || t.ver !== (_ver[name] || 0) || !t.rows || filas.some(f => typeof f.row.id !== 'string')) return tocar(name);
+  const rows = t.rows;
+  for (const f of filas) {
+    let a = 0, b = rows.length;
+    while (a < b) { const m = (a + b) >> 1; if (rows[m].id < f.row.id) a = m + 1; else b = m; }
+    const copia = clonar(f.row); _secDe.set(copia, f.sec);
+    if (a < rows.length && rows[a].id === f.row.id) { if ((_secDe.get(rows[a]) || 0) < f.sec) rows[a] = copia; }
+    else rows.splice(a, 0, copia);
+  }
+  avisarPestanas(name);
+}
+// Guarda una fila (se usa dentro de enTx) y dice en qué orden quedó.
+async function poner(name, row){ const f = { row, sec: ++_sec }; await ddb.table(name).put(row); return f; }
 // v372 (Saltillo 15-dic: 3 verificaciones se perdieron): leer y escribir un documento en UNA transacción, para que
 // la subida a la nube (marcarLimpio) o la bajada (pullRemote) no escriban encima de lo que la app guardó en ese instante.
 function enTx(name, fn){ return ddb.transaction('rw', ddb.table(name), fn); }
 const copiar = typeof structuredClone === 'function' ? structuredClone : (x => JSON.parse(JSON.stringify(x)));
-function aDocs(rows){ return { docs: rows.map(r => { let c = null; return { id: r.id, data: () => stripMeta(c || (c = copiar(r))) }; }) }; }
+// Copia completa de un dato sencillo (texto, números, listas y objetos); algo raro (fechas, etc.) va con structuredClone.
+function clonar(v){
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) { const n = v.length, o = new Array(n); for (let i = 0; i < n; i++) { const x = v[i]; o[i] = (x === null || typeof x !== 'object') ? x : clonar(x); } return o; }
+  const pr = Object.getPrototypeOf(v);
+  if (pr !== Object.prototype && pr !== null) return copiar(v);
+  const o = {}; for (const k of Object.keys(v)) { const x = v[k]; o[k] = (x === null || typeof x !== 'object') ? x : clonar(x); } return o;
+}
+const META = new Set(['_dirty', '_updatedAt', '_deleted', '_synced', '_campos']);
+const _limpia = new WeakMap(); // fila -> { c: sin los datos internos, n: campos que son listas u objetos }
+function copiaDe(row){
+  let l = _limpia.get(row);
+  if (!l) { const c = {}; let n = null; for (const k of Object.keys(row)) { if (META.has(k)) continue; const x = row[k]; c[k] = x; if (x !== null && typeof x === 'object') (n || (n = [])).push(k); } l = { c, n }; _limpia.set(row, l); }
+  const o = { ...l.c };
+  if (l.n) for (const k of l.n) o[k] = clonar(l.c[k]);
+  return o;
+}
+function aDocs(rows){ return { docs: rows.map(r => ({ id: r.id, data: () => copiaDe(r) })) }; }
 
 function stripMeta(row){
   const { _dirty, _updatedAt, _deleted, _synced, _campos, ...rest } = row;
@@ -115,24 +162,24 @@ function makeDocRef(name, id){
   return {
     id,
     async set(data, opts){
-      await enTx(name, async () => {
+      const f = await enTx(name, async () => {
         const existing = await ddb.table(name).get(id);
         const merged = (opts && opts.merge) ? { ...(existing || {}), ...data } : { ...data };
         const row = { ...merged, id, modulo: merged.modulo ?? existing?.modulo ?? null, _dirty: true, _updatedAt: new Date().toISOString(), _deleted: false };
         row._campos = camposCambiados(existing, row, (opts && opts.merge) ? data : null);
-        await ddb.table(name).put(row);
-      }); tocar(name);
+        return poner(name, row);
+      }); aplicar(name, [f]);
       notify(name);
       kickSync();
     },
     async update(data){
-      await enTx(name, async () => {
+      const f = await enTx(name, async () => {
         const ex = await ddb.table(name).get(id);
         const existing = ex || {};
         const row = { ...existing, ...data, id, _dirty: true, _updatedAt: new Date().toISOString() };
         row._campos = camposCambiados(ex, row, data);
-        await ddb.table(name).put(row);
-      }); tocar(name);
+        return poner(name, row);
+      }); aplicar(name, [f]);
       notify(name);
       kickSync();
     },
@@ -145,13 +192,12 @@ function makeDocRef(name, id){
       return { id, exists: true, data: () => stripMeta(row) };
     },
     async delete(){
-      let hubo = false;
-      await enTx(name, async () => {
+      const f = await enTx(name, async () => {
         const existing = await ddb.table(name).get(id);
-        if (existing) { await ddb.table(name).put({ ...existing, _deleted: true, _dirty: true, _updatedAt: new Date().toISOString(), _campos: '*' }); hubo = true; }
+        return existing ? poner(name, { ...existing, _deleted: true, _dirty: true, _updatedAt: new Date().toISOString(), _campos: '*' }) : null;
       });
-      if (hubo) {
-        tocar(name);
+      if (f) {
+        aplicar(name, [f]);
         notify(name);
         kickSync();
       }
@@ -244,14 +290,13 @@ function kickSync(){
 // x = { row, payload, modulo }: lo que se subió. Queda en el celular tal como quedó en la nube (con la mezcla).
 async function marcarLimpio(name, x, ts){
   const row = x.row;
-  let escrito = false;
-  await enTx(name, async () => {
+  const f = await enTx(name, async () => {
     const actual = await ddb.table(name).get(row.id);
     // Si mientras se subía alguien volvió a cambiar el documento, se deja pendiente para la próxima vuelta.
-    if (actual && actual._updatedAt !== row._updatedAt) return;
-    await ddb.table(name).put({ ...x.payload, id: row.id, modulo: x.modulo, _dirty: false, _synced: true, _deleted: !!row._deleted, _updatedAt: ts }); escrito = true;
+    if (actual && actual._updatedAt !== row._updatedAt) return null;
+    return poner(name, { ...x.payload, id: row.id, modulo: x.modulo, _dirty: false, _synced: true, _deleted: !!row._deleted, _updatedAt: ts });
   });
-  if (escrito) tocar(name);
+  if (f) aplicar(name, [f]);
 }
 // v357: para cada documento con campos cambiados, se trae lo que hay en la nube y solo se ponen encima esos campos.
 // Si otro aparato lo borró mientras, se respeta el borrado (no se revive: podría volver a descontar material).
@@ -268,14 +313,11 @@ async function prepararLote(sb, name, lote){
   for (const row of lote) {
     const r = Array.isArray(row._campos) && !row._deleted ? remotos.get(row.id) : null;
     if (r && r.deleted) {
-      let borro = false;
-      await enTx(name, async () => {
+      const f = await enTx(name, async () => {
         const actual = await ddb.table(name).get(row.id);
-        if (actual && actual._updatedAt === row._updatedAt) {
-          await ddb.table(name).put({ ...(r.payload || {}), id: r.id, modulo: r.modulo ?? null, _dirty: false, _synced: true, _deleted: true, _updatedAt: r.updated_at }); borro = true;
-        }
+        return actual && actual._updatedAt === row._updatedAt ? poner(name, { ...(r.payload || {}), id: r.id, modulo: r.modulo ?? null, _dirty: false, _synced: true, _deleted: true, _updatedAt: r.updated_at }) : null;
       });
-      if (borro) { tocar(name); cambioLocal = true; }
+      if (f) { aplicar(name, [f]); cambioLocal = true; }
       continue;
     }
     if (r) {
@@ -322,6 +364,26 @@ async function pushDirty(){
   }
 }
 
+// v391: guarda un grupo de documentos que bajaron de la nube en UNA transacción (v372: la revisión y la escritura juntas, ver
+// enTx). Mismas reglas de siempre, documento por documento: no se toca lo que ya está igual, lo que este celular tiene más
+// nuevo ni lo que tiene pendiente por subir.
+async function guardarBajados(col, lista){
+  const filas = await enTx(col, async () => {
+    const T = ddb.table(col), locales = await T.bulkGet(lista.map(r => r.id)), out = [], poneYa = [];
+    lista.forEach((remote, i) => {
+      const local = locales[i], tRemoto = new Date(remote.updated_at).getTime(), tLocal = local ? new Date(local._updatedAt || 0).getTime() : 0;
+      if (local && (local._dirty || tLocal === tRemoto || tRemoto < tLocal)) return;
+      const row = { ...remote.payload, id: remote.id, modulo: remote.modulo, _dirty: false, _synced: true, _deleted: !!remote.deleted, _updatedAt: remote.updated_at };
+      out.push({ row, sec: ++_sec }); poneYa.push(row);
+    });
+    if (poneYa.length) await T.bulkPut(poneYa);
+    return out;
+  });
+  if (!filas.length) return false;
+  aplicar(col, filas);
+  return true;
+}
+
 // Descarga lo nuevo de la nube, por páginas (Supabase entrega máx. 1000 por consulta) y con un
 // margen de 5 minutos hacia atrás para no perder nada por diferencias de hora entre teléfonos.
 async function pullRemote(){
@@ -341,30 +403,17 @@ async function pullRemote(){
   for (let pagina = 0; pagina < 200; pagina++) {
     const { data, error } = await sb.from('docs').select('*').gt('updated_at', cursor).order('updated_at', { ascending: true }).limit(1000);
     if (error || !data) break;
+    // v391: lo que llega se guarda por grupos (antes, una transacción por documento: la primera vez tardaba minutos).
+    const grupos = new Map();
     for (const remote of data) {
       if (!COLLECTIONS.includes(remote.collection)) COLLECTIONS.push(remote.collection);
       if (!ddb.tables.some(t => t.name === remote.collection)) continue; // colección desconocida en el schema local, se ignora
       if (NO_DESCARGAR.has(remote.collection)) continue; // las fotos se bajan solo al abrirlas
-      const tRemoto = new Date(remote.updated_at).getTime();
-      let bajo = false;
-      await enTx(remote.collection, async () => { // v372: la revisión y la escritura juntas (ver enTx)
-        const local = await ddb.table(remote.collection).get(remote.id);
-        if (local && !local._dirty && new Date(local._updatedAt || 0).getTime() === tRemoto) return; // ya lo tenemos igual
-        const remoteNewer = !local || tRemoto >= new Date(local._updatedAt || 0).getTime();
-        const localHasUnsyncedChange = local && local._dirty;
-        if (remoteNewer && !localHasUnsyncedChange) {
-          await ddb.table(remote.collection).put({
-            ...remote.payload,
-            id: remote.id,
-            modulo: remote.modulo,
-            _dirty: false,
-            _synced: true,
-            _deleted: !!remote.deleted,
-            _updatedAt: remote.updated_at
-          }); bajo = true;
-        }
-      });
-      if (bajo) { tocar(remote.collection); touched.add(remote.collection); }
+      if (!grupos.has(remote.collection)) grupos.set(remote.collection, []);
+      grupos.get(remote.collection).push(remote);
+    }
+    for (const [col, lista] of grupos) {
+      for (let k = 0; k < lista.length; k += 250) { if (await guardarBajados(col, lista.slice(k, k + 250))) touched.add(col); }
     }
     if (data.length) {
       const ultimo = data[data.length - 1].updated_at;
@@ -437,9 +486,18 @@ export async function revisarAlDia(modulo){
 }
 
 let syncing = false;
+// v391: la nube avisa por CADA documento que alguien sube (una captura son 10 o 30 avisos). Se juntan en una sola bajada, y si
+// el aviso llega a media sincronización se vuelve a bajar al terminar (antes ese aviso se perdía hasta 30 s después).
+let avisoTimer = null, otraVuelta = false;
+function avisoNube(){
+  if (syncing) { otraVuelta = true; return; }
+  if (avisoTimer) return;
+  avisoTimer = setTimeout(() => { avisoTimer = null; syncAll(); }, 1200);
+}
 export async function syncAll(){
-  if (!supabaseReady || syncing) return;
-  syncing = true;
+  if (!supabaseReady) return;
+  if (syncing) { otraVuelta = true; return; } // lo que se captura a media sincronización sube al terminar (antes esperaba hasta 30 s)
+  syncing = true; otraVuelta = false;
   touchSyncState({ sincronizando: true });
   try{
     await pushDirty();
@@ -451,6 +509,7 @@ export async function syncAll(){
     syncing = false;
     const n = await countPendingSafe();
     touchSyncState({ sincronizando: false, pendientes: n });
+    if (otraVuelta) { otraVuelta = false; avisoNube(); }
   }
 }
 
@@ -464,7 +523,7 @@ export function initSync(){
     try {
       const sb = getSupabase();
       sb.channel('docs-changes')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, () => syncAll())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, avisoNube)
         .subscribe();
     } catch (e) { /* realtime es un extra; si falla, el polling de 30s sigue funcionando */ }
   }

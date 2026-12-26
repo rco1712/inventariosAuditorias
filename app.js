@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v390';
+const APP_VERSION = 'v391';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -426,6 +426,10 @@ function renderSyncBadge(state){
 
 // Suscripciones activas: se cancelan al cambiar de módulo para no acumular escuchas repetidas
 // (antes cada cambio de módulo sumaba otra copia de todas y la app se iba poniendo lenta).
+// v391: al abrir (o cuando llega algo de la nube) avisan varias tablas casi al mismo tiempo y el Inicio se volvía a dibujar completo
+// con cada una (hasta 12 veces seguidas). Ahora se juntan en una sola dibujada.
+let _homeLuego = null;
+function renderHomeLuego(){ if(_homeLuego) return; _homeLuego = setTimeout(()=>{ _homeLuego = null; if(current==='home') renderHome(); }, 60); }
 let _subs = [];
 async function loadStock(){
   _subs.forEach(u=>{ try{ if(typeof u==='function') u(); }catch(e){} }); _subs = [];
@@ -435,7 +439,7 @@ async function loadStock(){
       inicialMap={}; inicialCortadoMap={}; inicialFechaMap={};
       snap.docs.forEach(d=>{ const x=d.data(); inicialMap[x.itemId]=x.cantidad; if(x.cortado) inicialCortadoMap[x.itemId]=x.cortado; if(x.fecha) inicialFechaMap[x.itemId]=x.fecha; });
       _snapIniN++;
-      if(current==='home') renderHome();
+      if(current==='home') renderHomeLuego();
       if(current==='inv') renderInv();
       if(current==='repver' && repSec!=='cierres') renderRepVer();
     }));
@@ -446,7 +450,7 @@ async function loadStock(){
       _snapMovsN++;
       if(esAdmin()) _cierresMovT = 0; // vuelve a revisar los cierres de hoy
       if(current==='repver' && repSec!=='cierres' && repSec!=='inst' && repSec!=='gas') renderRepVer();
-      if(current==='inv') renderInv(); if(current==='mov') renderMov(); if(current==='home') renderHome(); if(current==='ped') renderPed();
+      if(current==='inv') renderInv(); if(current==='mov') renderMov(); if(current==='home') renderHomeLuego(); if(current==='ped') renderPed();
       revisarAvisosNuevos();
     }));
   }catch(e){}
@@ -460,27 +464,27 @@ async function loadStock(){
     // v294: Modo automático (lo prende Dirección en Configuración)
     sub(db.collection('config').where('modulo','==','_global').onSnapshot(snap=>{
       const dn = snap.docs.find(x=>x.id==='sistemaNuevo'); const sn = dn ? (dn.data()||{}) : {modulos:{}};
-      const cambioSN = JSON.stringify(sn.modulos||{}) !== JSON.stringify((sisNuevo&&sisNuevo.modulos)||{}); sisNuevo = sn; if(cambioSN) aplicarPermisosUI(); if(cambioSN && current==='home') renderHome();
+      const cambioSN = JSON.stringify(sn.modulos||{}) !== JSON.stringify((sisNuevo&&sisNuevo.modulos)||{}); sisNuevo = sn; if(cambioSN) aplicarPermisosUI(); if(cambioSN && current==='home') renderHomeLuego();
       const d = snap.docs.find(x=>x.id==='modoAuto'); const nuevo = d ? (d.data()||{}) : {activo:false};
       const cambio = JSON.stringify(nuevo.modulos||nuevo.activo||null) !== JSON.stringify((modoAuto&&(modoAuto.modulos||modoAuto.activo))||null); modoAuto = nuevo;
       if(d && esAdmin() && !_modoAutoEspejo){ _modoAutoEspejo = true; modoAutoEspejar(nuevo); } // una vez por sesión: copia por módulo
-      if(cambio && current==='home') renderHome(); if(current==='conf') renderConf();
+      if(cambio && current==='home') renderHomeLuego(); if(current==='conf') renderConf();
     }));
   }catch(e){}
   try{
     // v297: copia del modo automático de MI módulo (la que el coordinador sí puede leer)
     const mMod = modulo();
     sub(db.collection('config').where('modulo','==',mMod).onSnapshot(snap=>{
-      const sn = snap.docs.find(x=>x.id==='sisNuevo_'+mMod); if(sn){ const on2 = !!(sn.data()||{}).on; if(sisNuevoLocal[mMod]!==on2){ sisNuevoLocal[mMod] = on2; aplicarPermisosUI(); if(current==='home') renderHome(); } }
+      const sn = snap.docs.find(x=>x.id==='sisNuevo_'+mMod); if(sn){ const on2 = !!(sn.data()||{}).on; if(sisNuevoLocal[mMod]!==on2){ sisNuevoLocal[mMod] = on2; aplicarPermisosUI(); if(current==='home') renderHomeLuego(); } }
       const d = snap.docs.find(x=>x.id==='modoAuto_'+mMod); if(!d) return; const on = !!(d.data()||{}).on;
-      const cambio = modoAutoLocal[mMod]!==on; modoAutoLocal[mMod] = on; if(cambio && current==='home') renderHome();
+      const cambio = modoAutoLocal[mMod]!==on; modoAutoLocal[mMod] = on; if(cambio && current==='home') renderHomeLuego();
     }));
   }catch(e){}
   try{
     // Stock mínimo por módulo (lo fija Dirección)
     sub(db.collection('config').where('modulo','==',modulo()).onSnapshot(snap=>{
       minimosMap = {}; snap.docs.forEach(d=>{ if(d.id==='minimos_'+modulo()) minimosMap = (d.data().valores)||{}; });
-      if(current==='home') renderHome(); if(current==='min') renderMin();
+      if(current==='home') renderHomeLuego(); if(current==='min') renderMin();
     }));
   }catch(e){}
   try{
@@ -488,7 +492,7 @@ async function loadStock(){
     if(esAdmin() || esCoordinador()) sub((esAdmin() ? db.collection('cierres') : db.collection('cierres').where('modulo','==',modulo())).onSnapshot(snap=>{
       const _c = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
       cierresCache = _c.filter(c=>!c.tipo); avisosRepCache = _c.filter(c=>c.tipo==='avisoRepetida');
-      if(current==='home') renderHome();
+      if(current==='home') renderHomeLuego();
       revisarAvisosNuevos();
     }));
   }catch(e){}
@@ -496,7 +500,7 @@ async function loadStock(){
     // Pedidos de material en camino (todos los módulos para Dirección; el suyo para el coordinador).
     sub(db.collection('pedidos').onSnapshot(snap=>{
       pedidos = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
-      if(current==='ped') renderPed(); if(current==='home') renderHome();
+      if(current==='ped') renderPed(); if(current==='home') renderHomeLuego();
       revisarAvisosNuevos();
     }));
   }catch(e){}
@@ -505,14 +509,14 @@ async function loadStock(){
     if(esAdmin() || esCoordinador()) sub(db.collection('borradores').where('modulo','==', esCoordinador() ? modulo() : '_direccion').onSnapshot(snap=>{
       borradoresNube = {}; snap.docs.forEach(d=>{ borradoresNube[d.id] = {id:d.id, ...d.data()}; });
       if(current==='aud' && audRevisarNube()) renderAud();
-      if(current==='home') renderHome();
+      if(current==='home') renderHomeLuego();
     }));
   }catch(e){}
   try{
     // Conteo del almacén abierto por Dirección para los coordinadores (solo el día indicado).
     sub(db.collection('conteoAbierto').onSnapshot(snap=>{
       conteoMap={}; snap.docs.forEach(d=>{ conteoMap[d.id]=d.data(); });
-      if(current==='home') renderHome();
+      if(current==='home') renderHomeLuego();
       if(current==='aud') renderAud();
       if(current==='conteo') renderConteoDir();
     }));
@@ -526,7 +530,7 @@ async function loadStock(){
       if(!herrPrimera[c]){ herrPrimera[c] = true; return; }
       clearTimeout(herrT); herrT = setTimeout(()=>{
         herrCache = null;
-        if(current==='home') renderHome(); else if(current==='ferrec') renderFerRec(); else if(current==='ped' && !pedRecibiendo) renderPed();
+        if(current==='home') renderHomeLuego(); else if(current==='ferrec') renderFerRec(); else if(current==='ped' && !pedRecibiendo) renderPed();
       }, 500);
     })));
   }catch(e){}
@@ -649,13 +653,19 @@ function lineaBase(resetFecha, doc){
   if(resetFecha) return {inicial:0, inicialCortado:0, desde:resetFecha};
   return {inicial:(doc&&Number(doc.cantidad))||0, inicialCortado:(doc&&Number(doc.cortado))||0, desde:null};
 }
+// v391: los movimientos del módulo separados por artículo, en el mismo orden (antes se recorrían todos por cada artículo).
+let _movsIdx = {de:null, n:-1, m:null};
+function movsDe(itemId){
+  if(_movsIdx.de!==movs || _movsIdx.n!==movs.length){ const g = new Map(); for(const x of movs){ const l = g.get(x.itemId); if(l) l.push(x); else g.set(x.itemId, [x]); } _movsIdx = {de:movs, n:movs.length, m:g}; }
+  return _movsIdx.m.get(itemId) || [];
+}
 function calcFormula(itemId){
   const resetFecha = resetMap[modulo()];
   const doc = inicialMap[itemId]!==undefined ? {cantidad:inicialMap[itemId], cortado:inicialCortadoMap[itemId], fecha:inicialFechaMap[itemId]} : null;
   const b = lineaBase(resetFecha, doc);
   // Solo cuenta lo "aprobado" (o sin estado = movimientos viejos, de antes de que existiera
   // esta función) hacia el Final oficial. Lo "pendiente" o "rechazado" no descuenta/suma nada.
-  const lista = movs.filter(m=>m.itemId===itemId && (!b.desde || m.fecha>b.desde) && cuentaEnInventario(m));
+  const lista = movsDe(itemId).filter(m=>(!b.desde || m.fecha>b.desde) && cuentaEnInventario(m));
   return calcularFormula(itemId, b.inicial, b.inicialCortado, lista);
 }
 
@@ -1489,7 +1499,7 @@ function renderHome(){
     const H = herrCache, mod = modulo();
     const nPend = H ? herrPendientes(H).length : 0, nAsig = H ? H.tools.filter(x=>x.modulo===mod && x.lugar==='porasignar').length : 0, nRec = H ? herrPorRecibir(H).length : 0;
     const avC = H && esCoordinador() ? herrAvisosCoord(H, mod) : [], avD = H ? herrAvisosDir(H) : [];
-    if(!H) herrCargar().then(()=>{ if(current==='home') renderHome(); }).catch(()=>{});
+    if(!H) herrCargar().then(()=>{ if(current==='home') renderHomeLuego(); }).catch(()=>{});
     const nVienen = H && puedeCapturarHerr() ? herrCuenta(herrVienen(H, mod)) : 0, nRecEnv = H ? herrEnviosRecibidos(H).reduce((x,m)=>x+(Number((m.datos||{}).cantidad)||1),0) : 0;
     const fV = H ? ferEnvios(H, mod) : [], fR = H && puedeAprobarHerr() ? ferRecibidosSinVer(H) : [];
     if(fV.length) destacado += `<button class="tile tile-ancho" style="--tc:#ca8a04;grid-column:1/-1" onclick="irA('ferrec')"><span class="tile-ic">${homeIcon('camion')}</span><span><span class="tile-t">Viene ferretería del almacén general</span><span class="tile-s">${fV.reduce((s,m)=>s+ferPiezas(m),0)} pieza(s) en camino a ${mod}: toca para confirmar que la recibiste</span></span></button>`;
@@ -1506,7 +1516,7 @@ function renderHome(){
   }
   if(!esAdministracion()){
     // Vehículos (confirmado por el usuario): avisos de mantenimiento y seguro 15 días antes.
-    const V = vehCache; if(!V) vehCargar().then(()=>{ if(current==='home') renderHome(); }).catch(()=>{});
+    const V = vehCache; if(!V) vehCargar().then(()=>{ if(current==='home') renderHomeLuego(); }).catch(()=>{});
     const vmod = esAdmin()||esSoloLectura() ? '' : modulo();
     const vAv = V ? vehAvisos(V, vmod) : [], vPend = V && (esAdmin()||esCoordinador()) ? vehPendientes(V, vmod).length : 0;
     if(vAv.length){ const venc = vAv.filter(a=>a.e.k==='venc').length; destacado += `<button class="tile tile-ancho" style="--tc:${venc?'#dc2626':'#d97706'};grid-column:1/-1" onclick="vehAbierto='';vehForm=null;vehMod='${vmod||'__todos'}';irA('veh')"><span class="tile-ic">${homeIcon('camion')}</span><span><span class="tile-t">Vehículos con pendientes</span><span class="tile-s">${vAv.length} aviso(s)${venc?' · '+venc+' vencido(s)':''}: ${vAv.slice(0,3).map(a=>a.que.replace(/^\S+\s/,'')+' '+(a.v.carro||'')).join(', ')}${vAv.length>3?'…':''}</span></span></button>`; }
@@ -2700,7 +2710,8 @@ async function herrGuardarAlta(){
   const alm = f.almacen; herrForm = null; alm ? renderAlmacen() : renderHerr();
 }
 // Orden igual en todas partes (confirmado por el usuario): por nombre (A-Z), luego marca, luego color.
-const herrOrden = (a, b) => String(a.nombre||'').localeCompare(String(b.nombre||''),'es',{sensitivity:'base'}) || String(a.marca||'Genérico').localeCompare(String(b.marca||'Genérico'),'es',{sensitivity:'base'}) || String(a.color||'').localeCompare(String(b.color||''),'es',{sensitivity:'base'});
+const _cmpEs = new Intl.Collator('es',{sensitivity:'base'}).compare; // v391: el mismo orden, sin volver a armar el comparador en cada renglón
+const herrOrden = (a, b) => _cmpEs(String(a.nombre||''), String(b.nombre||'')) || _cmpEs(String(a.marca||'Genérico'), String(b.marca||'Genérico')) || _cmpEs(String(a.color||''), String(b.color||''));
 const herrOrdenar = xs => xs.slice().sort(herrOrden);
 // Instaladores parejos (confirmado por el usuario): todos con los mismos renglones y en el mismo orden.
 // Los nombres salen de toda la herramienta de los instaladores del módulo (A-Z); si a uno le falta, va "No tiene".
@@ -8942,7 +8953,7 @@ function cambiosRotos(Lx, Mx){ // v341: también se llama desde la bandeja de Di
   const L = Lx || verifLogs || [], MV = Mx || verifMovsAll || [], nrm = x => String(x||'').toLowerCase().replace(/\s+/g,' ').trim(), out = [];
   L.forEach(n=>{ const nt = String(n.nota||''); if(!nt.startsWith('Cambio de modelo · antes: ') || n.cambioDe || n.cambioOrigen || n.cambioRotoNo || n.estado==='rechazado' || !nrm(n.calle)) return; // v336
     const antes = nt.slice('Cambio de modelo · antes: '.length).split(' · ')[0];
-    const olds = L.filter(o=>o.id!==n.id && o.modulo===n.modulo && nrm(o.calle)===nrm(n.calle) && String(o.descripcion||'').split(' · ')[0]===antes && (o.fecha||'')<(n.fecha||'') && o.estado!=='rechazado' && !o.cambiadaPor && !o.duplicadoAnulado && !o.registroDuplicado && (o.fechaDia||'')===(n.fechaDia||''))
+    const nc = nrm(n.calle), olds = L.filter(o=>o.modulo===n.modulo && (o.fechaDia||'')===(n.fechaDia||'') && o.id!==n.id && nrm(o.calle)===nc && String(o.descripcion||'').split(' · ')[0]===antes && (o.fecha||'')<(n.fecha||'') && o.estado!=='rechazado' && !o.cambiadaPor && !o.duplicadoAnulado && !o.registroDuplicado)
       .filter(o=>{ const ms = MV.filter(m=>(m.loteId===o.id || m.instalacionId===o.id) && m.tipo==='instalacion' && !m.anulado && m.estado!=='rechazado');
         const r = (typeof resetMap!=='undefined' && resetMap[o.modulo]) || '';
         return ms.length && ms.every(m=>(m.fecha||'')>r) && ms.some(m=>(m.revisadoEn||m.fecha||'')<(n.fecha||'') && m.estado==='aprobado'); });
@@ -9480,16 +9491,16 @@ async function confirmarRegresoParcial(){
 async function verifCoordCargar(){
   if(Date.now()-_verifCoordT < 4000 && _verifCoord && _verifCoord.mod===modulo()) return;
   _verifCoordT = Date.now();
-  try{ const snap = await db.collection('instalacionesLog').get(); const mod = modulo();
+  try{ const mod = modulo(), snap = await db.collection('instalacionesLog').where('modulo','==',mod).get(), reg = regresadasDe(movs); // v391: solo las de su módulo; las que regresaron se buscan una vez
     const todos = snap.docs.map(d=>({id:d.id,...d.data()})).filter(l=>l.modulo===mod);
     const logs = todos.filter(l=>l.verif && l.verif.estado && l.verif.estado!=='ok'), posp = instPospuestas(todos);
     // v294 (modo automático): las instalaciones que el coordinador confirma él mismo (últimos 14 días, hasta hoy).
     const hoy = fechaHoyLocal(), desde = verifDesde();
-    const conf = todos.filter(l=>{ const d = diaValorInst(l); return d <= hoy && d >= desde && l.estado!=='rechazado' && !l.cambiadaPor && !l.duplicadoAnulado && !(l.cambioDe && l.estado==='pendiente') && (!l.verif || verifReinstPend(l)) && !(l.separado && !l.separado.resuelto) && !(typeof regresoDeInstalacion==='function' && regresoDeInstalacion(l.id)); })
+    const conf = todos.filter(l=>{ const d = diaValorInst(l); return d <= hoy && d >= desde && l.estado!=='rechazado' && !l.cambiadaPor && !l.duplicadoAnulado && !(l.cambioDe && l.estado==='pendiente') && (!l.verif || verifReinstPend(l)) && !(l.separado && !l.separado.resuelto) && !reg.has(l.id); })
       .sort((a,b)=>diaValorInst(a).localeCompare(diaValorInst(b)) || String(a.calle||'').localeCompare(String(b.calle||'')));
-    const sep = todos.filter(l=>l.separado && !l.separado.resuelto && l.estado!=='rechazado' && !(typeof regresoDeInstalacion==='function' && regresoDeInstalacion(l.id))).sort((a,b)=>diaValorInst(a).localeCompare(diaValorInst(b)));
+    const sep = todos.filter(l=>l.separado && !l.separado.resuelto && l.estado!=='rechazado' && !reg.has(l.id)).sort((a,b)=>diaValorInst(a).localeCompare(diaValorInst(b)));
     // v319: instalaciones capturadas para otro día (su material ya se descontó): el coordinador elige qué apartó.
-    const fut = todos.filter(l=>!l.verif && !l.separado && diaValorInst(l) > hoy && l.estado!=='rechazado' && !l.cambiadaPor && !l.duplicadoAnulado && !(typeof regresoDeInstalacion==='function' && regresoDeInstalacion(l.id))).sort((a,b)=>diaValorInst(a).localeCompare(diaValorInst(b)));
+    const fut = todos.filter(l=>!l.verif && !l.separado && diaValorInst(l) > hoy && l.estado!=='rechazado' && !l.cambiadaPor && !l.duplicadoAnulado && !reg.has(l.id)).sort((a,b)=>diaValorInst(a).localeCompare(diaValorInst(b)));
     const antes = JSON.stringify(_verifCoord); _verifCoord = {mod, logs, posp, conf, sep, fut};
     if(JSON.stringify(_verifCoord)!==antes && current==='home' && !esAdmin()) renderHome();
   }catch(e){}
@@ -13426,11 +13437,12 @@ async function prestRepararLocal(bases){
   }
   // Si el envío no quedó guardado en ningún lado pero la salida sí se subió (prestamoId + envioDev), se recupera
   // desde la salida. Lo puede hacer Dirección o el módulo que debe.
+  const salDe = {}; // v391: módulo -> sus salidas de devolución (antes se leían todos los movimientos del módulo por cada préstamo)
   for(const p of (prestamos||[])){
     if(!(adm || p.destino===mod) || p.estado==='cerrado') continue;
     try{
-      const snap = await db.collection('movimientos').where('modulo','==',p.destino).get();
-      const sal = snap.docs.map(d=>({id:d.id,...d.data()})).filter(m=>m.tipo==='salida' && m.prestamoId===p.id && m.envioDev && m.estado!=='rechazado' && !m.anulado);
+      if(!salDe[p.destino]) salDe[p.destino] = (await db.collection('movimientos').where('modulo','==',p.destino).get()).docs.map(d=>({id:d.id,...d.data()})).filter(m=>m.tipo==='salida' && m.prestamoId && m.envioDev && m.estado!=='rechazado' && !m.anulado);
+      const sal = salDe[p.destino].filter(m=>m.prestamoId===p.id);
       for(const m of sal){
         if((p.envios||[]).some(e=>e.id===m.envioDev) || evDe(p.id,'envio',m.envioDev)) continue;
         await prestEvento(p, {tipo:'envio', envId:m.envioDev, cantidad:Number(m.cantidad), itemId:m.itemId, itemNombre:m.itemNombre, salidaMovId:m.id, fecha:m.fecha, creadoPor:m.creadoPor||''}); hubo = true;
@@ -15155,7 +15167,7 @@ async function dirHcCargar(){ // hoja de corte que falta (días anteriores a hoy
   // v341: si la configuración de piezas de algún módulo todavía se está leyendo, se espera unos segundos (antes se saltaba el módulo 10 min).
   if(MODULOS.some(m=>sisNuevoMod(m.nombre) && (hcCfgDe(m.nombre), _hcCfg[m.nombre]===null))){
     _dirHCEsp = _dirHCEsp || Date.now(); // con mala señal no se espera más de 30 s (como antes: ese módulo se salta 10 min)
-    if(Date.now()-_dirHCEsp < 30000){ setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 3000); return; } }
+    if(Date.now()-_dirHCEsp < 30000){ setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, Date.now()-_dirHCEsp < 3000 ? 250 : 3000); return; } } // v391: casi siempre está lista en milésimas; antes se esperaban 3 s fijos
   _dirHCEsp = 0; _dirHCT = Date.now();
   const out = {}, hoy = fechaHoyLocal(), pzc = {}, sx = {}, spz = {};
   for(const m of MODULOS){ const mod = m.nombre; try{ if(!hcActivo(mod)) continue;
@@ -15269,24 +15281,26 @@ async function cargarPendDir(forzar){
     try{ const hace2 = new Date(Date.now()-2*864e5).toISOString(), sbs = (await db.collection('sobrantes').get()).docs.map(d=>({id:d.id,...d.data()})); _dirSobPu = sobPuertasSinRegistrar(sbs).filter(x=>(x.fecha||'')<hace2);
       _dirSobAnt = {}; sbs.filter(x=>x.estado==='abierto' && x.modulo && sisNuevoMod(x.modulo) && Object.keys(x.restante||{}).some(k=>Number(x.restante[k])>0.0005)).forEach(x=>{ _dirSobAnt[x.modulo] = (_dirSobAnt[x.modulo]||0) + 1; }); }catch(e){}
     const [snapMov, snapLog, snapDeu, snapRI] = await Promise.all([db.collection('movimientos').get(), db.collection('instalacionesLog').get(), db.collection('deudasAuditoria').get().catch(()=>({docs:[]})), db.collection('reportesInst').get().catch(()=>({docs:[]}))]);
+    // v391: una sola copia para todas las cuentas de abajo (solo leen); antes se copiaban los ~21 mil movimientos 4 veces.
+    const MV = snapMov.docs.map(d=>({id:d.id,...d.data()})), LG = snapLog.docs.map(d=>({id:d.id,...d.data()}));
     const porMod = {}, lotesVistos = new Set();
-    snapMov.docs.map(d=>d.data()).filter(m=>m.estado==='pendiente' && m.tipo!=='instalacion' && !m.cambioModelo).forEach(m=>{ const k = m.loteId||Math.random(); if(lotesVistos.has(k)) return; lotesVistos.add(k); porMod[m.modulo] = (porMod[m.modulo]||0) + 1; });
-    snapLog.docs.map(d=>d.data()).filter(instEnAprobaciones).forEach(l=>{ porMod[l.modulo] = (porMod[l.modulo]||0) + 1; });
+    MV.filter(m=>m.estado==='pendiente' && m.tipo!=='instalacion' && !m.cambioModelo).forEach(m=>{ const k = m.loteId||Math.random(); if(lotesVistos.has(k)) return; lotesVistos.add(k); porMod[m.modulo] = (porMod[m.modulo]||0) + 1; });
+    LG.filter(instEnAprobaciones).forEach(l=>{ porMod[l.modulo] = (porMod[l.modulo]||0) + 1; });
     { // v281: cada captura por aprobar, para avisarle a Dirección (en otro color) con módulo, qué es y cuándo.
-      const L = {}; snapMov.docs.map(d=>({id:d.id,...d.data()})).filter(m=>m.estado==='pendiente' && m.tipo!=='instalacion' && !m.cambioModelo).forEach(m=>{ (L[m.loteId||m.id] = L[m.loteId||m.id] || []).push(m); });
+      const L = {}; MV.filter(m=>m.estado==='pendiente' && m.tipo!=='instalacion' && !m.cambioModelo).forEach(m=>{ (L[m.loteId||m.id] = L[m.loteId||m.id] || []).push(m); });
       const uni = id => (CATALOGO.find(i=>i.id===id)||{}).unidad || '';
       _dirAprItems = Object.keys(L).map(k=>{ const ms = L[k]; return {id:'apr_'+k, lote:k, cat:avisoCatLote(ms), modulo:ms[0].modulo, fecha:ms.map(m=>m.fecha||'').sort().pop(), titulo:describirLote(ms),
           texto:(ms[0].creadoPor?'Capturó '+String(ms[0].creadoPor).split('@')[0]:'')+(ms.length>1?` · ${ms.length} artículos`:''),
           det:ms.map(m=>({n:m.itemNombre||m.itemId, q:fmtNum(Number(m.cantidad)||0)+' '+uni(m.itemId), tipo:m.tipo})),
           nota:[...new Set(ms.map(m=>String(m.nota||'').trim()).filter(Boolean))].slice(0,2).join(' · ')}; })
-        .concat(snapLog.docs.map(d=>({id:d.id,...d.data()})).filter(instEnAprobaciones).map(l=>({id:'apr_inst_'+l.id, inst:l.id, cat:'instalacion', modulo:l.modulo, fecha:l.fecha||'', titulo:'Instalación', texto:[l.calle, String(l.descripcion||'').split(' · ')[0]].filter(Boolean).join(' · ')})))
+        .concat(LG.filter(instEnAprobaciones).map(l=>({id:'apr_inst_'+l.id, inst:l.id, cat:'instalacion', modulo:l.modulo, fecha:l.fecha||'', titulo:'Instalación', texto:[l.calle, String(l.descripcion||'').split(' · ')[0]].filter(Boolean).join(' · ')})))
         .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
       _dirAprCargado = true; setTimeout(revisarAvisosNuevos, 0); }
     const deudas = snapDeu.docs.map(d=>d.data()).filter(x=>x.estado!=='saldada');
     const antes = JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy]);
     _dirAprPorMod = porMod; _dirDeudas = deudas; _dirCargadoT = Date.now();
-    _dirVerif = verifCalcDir(snapLog.docs.map(d=>({id:d.id,...d.data()})), snapMov.docs.map(d=>d.data()));
-    try{ _dirRotos = cambiosRotos(snapLog.docs.map(d=>({id:d.id,...d.data()})), snapMov.docs.map(d=>({id:d.id,...d.data()}))); }catch(e){ _dirRotos = []; }
+    _dirVerif = verifCalcDir(LG, MV);
+    try{ _dirRotos = cambiosRotos(LG, MV); }catch(e){ _dirRotos = []; }
     try{ const sp = await db.collection('piezasPrueba').get(); const dd = {};
       sp.docs.map(x=>x.data()).filter(x=>(x.tipo==='hojaDia' || x.tipo==='audVerif') && x.modulo).forEach(x=>{ const n = (x.difs||[]).filter(k=>!(x.resol||{})[k.k]).length; if(n) dd[x.modulo] = (dd[x.modulo]||0) + n; });
       _dirDifs = dd;
