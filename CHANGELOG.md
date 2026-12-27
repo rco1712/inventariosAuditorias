@@ -4,6 +4,16 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v392 — (sin subir)
+
+Dirección, 26 y 27-dic: «no han subido hoja de corte porque estamos en vacaciones»; «tenemos vacaciones el 1 de enero y regresamos el 4».
+
+- **🎄 Vacaciones** (☰ Más → Vacaciones): primer día sin trabajar, día que regresan y qué módulos. Esos días no se pide ni se avisa hoja del día, reportes, cierre ni hoja
+  de corte, y no cuentan como días sin cierre. No mueve inventario ni cambia lo pendiente.
+- En **Hoy** sale «De vacaciones · regresan el…» y, abajo, «Al regresar» con lo que quedó pendiente de antes. Si un coordinador captura algo esos días, sale
+  «Se movió material en vacaciones».
+- El **coordinador** ve «Estamos de vacaciones», lo que sigue al regresar y sus 4 botones por si se movió material (no necesita firmar la hoja del día para capturar).
+
 ## v391 — 26-dic-2026
 
 Dirección, 26-dic: «quiero que la app sea más rápida, tarda demasiado en cargar y sincronizar». Se midió con el respaldo real (21,766 movimientos), la base de datos

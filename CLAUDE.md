@@ -290,6 +290,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   (`merRecAbrir`, `recogida`). Solo control, empieza de cero en cada auditoría aplicada.
   «📦 Por regresar» (`merRecAbrir`, `porRegCargar`) junta garantías (`audRec`) y mermas con ✅ / ❌ / ➖ No aplica. El PDF de la auditoría
   empieza con «Resumen de faltantes» y «Lo que se fue y si regresó» (`audPdfResumen`, entre la auditoría anterior y esta).
+- **🎄 Vacaciones** (v392, sección «v392 · 🎄 Vacaciones»): docs `config/vac_<mod>` (`rangos` de {del, reg}; `reg` = día que ya trabajan), en memoria `vacMap`. `vacDe(mod, dia)`
+  dice si ese día es de vacaciones. **Si agregas un aviso o candado de algo diario, que no salga con `vacDe(mod)`.** Pantalla `vacAbrir`; coordinador `vacCoordHtml`; Hoy `vacHoyHtml` y `vacRegresoHtml`.
 - **📣 Avisos** (v364, sección «v364 · 📣 Avisos de Dirección»): `avisoBtn` en cada ⚠️ de ¿Todo fluye? y «Módulo hoy», `avisoComponer`/`avisoEnviar`
   (doc `aviso_<mod>_<ts>`, tipo `aviso`). Coordinador: `avisoRevisar` al pintar su Inicio y cada minuto; pantalla completa, solo «Entendido» (`avisoLeido`, guarda `leido`).
   Dirección: «Mensajes que le mandaste» (`avisosMandadosHtml`, últimos 7 días).

@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v391';
+const APP_VERSION = 'v392';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -479,6 +479,10 @@ async function loadStock(){
       const d = snap.docs.find(x=>x.id==='modoAuto_'+mMod); if(!d) return; const on = !!(d.data()||{}).on;
       const cambio = modoAutoLocal[mMod]!==on; modoAutoLocal[mMod] = on; if(cambio && current==='home') renderHomeLuego();
     }));
+  }catch(e){}
+  try{ // v392: vacaciones de cada módulo (al coordinador solo le llega la del suyo)
+    sub(db.collection('config').onSnapshot(snap=>{ const n = {}; snap.docs.forEach(d=>{ const x = d.data()||{}; if(x.tipo==='vacaciones' && x.modulo) n[x.modulo] = x.rangos||[]; });
+      if(JSON.stringify(n)!==JSON.stringify(vacMap)){ vacMap = n; if(current==='home') renderHomeLuego(); } }));
   }catch(e){}
   try{
     // Stock mínimo por módulo (lo fija Dirección)
@@ -1107,6 +1111,7 @@ function irA(v, opts){
 }
 // Iconos de línea para Inicio (diseño serio, confirmado por el usuario).
 const HOME_IC = {
+  calendario:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4"/>',
   multa:'<path d="M5 17h14l-1.5-6.5A2 2 0 0 0 15.6 9H8.4a2 2 0 0 0-1.9 1.5z"/><circle cx="8" cy="17.5" r="1.6"/><circle cx="16" cy="17.5" r="1.6"/><path d="M12 3v3M9 4l1 2M15 4l-1 2"/>',
   maquina:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   llave:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
@@ -9949,7 +9954,7 @@ function hojaDiaCargar(){
 }
 // ¿Le toca hoja hoy? Solo en el sistema nuevo, después de firmar el Acta de entrega y no el mismo día del acta.
 function hojaDiaToca(){
-  if(esAdmin() || esSoloLectura() || !sisNuevoMod()) return false; hojaDiaCargar();
+  if(esAdmin() || esSoloLectura() || !sisNuevoMod()) return false; hojaDiaCargar(); if(vacDe()) return false; // v392: en vacaciones no se pide
   const H = _hojaDia; if(H.mod!==modulo() || !H.acta) return false;
   const hoy = fechaHoyLocal(); if(diaLocal(H.acta.firma.en) >= hoy) return false;
   return !(H.doc && H.doc.firma);
@@ -10513,6 +10518,7 @@ function tuDiaCoordHtml(){
   if(!coordNuevoUI()) return '';
   hojaDiaCargar(); actaEntCargar();
   if(_actaEnt.mod===modulo() && _actaEnt.doc) return ''; // primero el Acta de entrega (tarjeta propia)
+  if(vacDe()) return vacCoordHtml(); // v392
   const H = _hojaDia, hoy = fechaHoyLocal(), h = new Date().getHours();
   const hora = iso => new Date(iso).toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'});
   if(!_riHome || _riHome.mod!==modulo() || _riHome.dia!==hoy) riHomeCargar(); else setTimeout(riHomeCargar, 60);
@@ -10569,10 +10575,10 @@ function renderHomeCoordNuevo(o){
   const acc = [hojaSepHtml(), ccAcc, garRegCoordHtml(), merRecCoordHtml(), pzSxHtml(false), o.cpLinea ? `<div class="card" style="padding:12px">${o.cpLinea}</div>` : '', verifCoordHtml(), sepHtml(),
     coordConfHtml(), prestHomeHtml(), o.faltoCierre.length ? cierreFaltoHtml(o.faltoCierre) : '', o.destacado].filter(x=>x && String(x).trim()).join('');
   $('#main').innerHTML = `
-    <div class="hello">Hola${o.nombre?' '+o.nombre:''} 👋<div class="hint" style="margin:2px 0 0;font-size:14px">📍 <strong>${modulo()}</strong> · tu día: mañana, día y tarde</div></div>
+    <div class="hello">Hola${o.nombre?' '+o.nombre:''} 👋<div class="hint" style="margin:2px 0 0;font-size:14px">📍 <strong>${modulo()}</strong>${vacDe()?'':' · tu día: mañana, día y tarde'}</div></div>
     ${actaEntHtml()}
     ${tuDiaCoordHtml()}
-    ${acc ? `<div id="tetoca" style="font-size:13px;font-weight:900;letter-spacing:.5px;color:#b91c1c;margin:18px 2px 6px">⚠️ TE TOCA</div><div id="tetoca-l">${acc}</div>` : ''}
+    ${!acc ? '' : vacDe() ? `<details class="card" style="padding:12px"><summary style="cursor:pointer;font-weight:900;font-size:16px">Lo demás que te toca al regresar</summary><div style="margin-top:8px">${acc}</div></details>` : `<div id="tetoca" style="font-size:13px;font-weight:900;letter-spacing:.5px;color:#b91c1c;margin:18px 2px 6px">⚠️ TE TOCA</div><div id="tetoca-l">${acc}</div>`}
     ${avisosCardHtml()}
     ${stockBajoHtml()}
     ${avisoInstalarHtml()}
@@ -14928,7 +14934,7 @@ function renderRepCierres(){
     const herrC = c.filter(x=>x.herrajes).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).pop(), herrMal = herrC ? herrC.herrajes.filter(h=>!h.ok) : [];
     const alerta = deMasH.length || consDeMas.length || herrMal.length;
     const est = hecho ? `<strong style="color:${alerta?'#b3742c':'var(--ok)'};white-space:nowrap">${alerta?'⚠️':'✅'} ${hora}</strong>`
-      : (domingo ? '<span class="hint" style="margin:0">Domingo</span>' : (dia===hoy && !esHoraDeCierre() ? '<span class="hint" style="margin:0">Aún no</span>' : '<strong style="color:var(--bad);white-space:nowrap">⏳ No cerró</strong>'));
+      : (domingo ? '<span class="hint" style="margin:0">Domingo</span>' : vacDe(mod, dia) ? '<span class="hint" style="margin:0">🎄 Vacaciones</span>' : (dia===hoy && !esHoraDeCierre() ? '<span class="hint" style="margin:0">Aún no</span>' : '<strong style="color:var(--bad);white-space:nowrap">⏳ No cerró</strong>'));
     const abierto = repCierreAbierto===mod && hecho;
     let det = '';
     if(abierto){
@@ -15210,7 +15216,7 @@ function modEstados(){
     const p = [];
     const nApr = (_dirAprPorMod||{})[m.nombre]||0; if(nApr) p.push(nApr+' por aprobar');
     // v341: igual que ¿Todo fluye?: solo módulos del sistema nuevo y desde las 6 pm (antes es normal que no lo hayan hecho)
-    if(tarde && new Date().getHours() >= DIR_HORA.cierre && sisNuevoMod(m.nombre) && !(cierresCache.some(x=>x.modulo===m.nombre && x.dia===hoy) || cierresMovHoy[m.nombre])) p.push('falta cierre');
+    if(tarde && !vacDe(m.nombre) && new Date().getHours() >= DIR_HORA.cierre && sisNuevoMod(m.nombre) && !(cierresCache.some(x=>x.modulo===m.nombre && x.dia===hoy) || cierresMovHoy[m.nombre])) p.push('falta cierre');
     const nVeh = V ? vehAvisos(V, m.nombre).length : 0; if(nVeh) p.push(nVeh+' aviso'+(nVeh===1?'':'s')+' de vehículo');
     out[m.nombre] = p.length ? p.join(' · ') : 'al día';
   });
@@ -15297,6 +15303,7 @@ async function cargarPendDir(forzar){
         .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
       _dirAprCargado = true; setTimeout(revisarAvisosNuevos, 0); }
     const deudas = snapDeu.docs.map(d=>d.data()).filter(x=>x.estado!=='saldada');
+    vacCalc(MV); // v392
     const antes = JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy]);
     _dirAprPorMod = porMod; _dirDeudas = deudas; _dirCargadoT = Date.now();
     _dirVerif = verifCalcDir(LG, MV);
@@ -15395,8 +15402,10 @@ function pendDirHtml(){
   const hoy = fechaHoyLocal(), tarde = esHoraDeCierre(), vv = versionesViejas(); if(tarde) cargarCierresMovHoy();
   const mods = MODULOS.filter(m=>sisNuevoMod(m.nombre)), chk = {};
   const ahora = new Date(), hora = ahora.getHours(), domingo = ahora.getDay()===0, jsRI = "repRiDia=fechaHoyLocal();repRiCache=null;repAbrir('rinstDir')";
-  mods.forEach(m=>{ const k = m.nombre, L = [], ok = (b, t, js) => L.push({ok:!!b, t, js}), espera = (t, js) => L.push({ok:true, esp:true, t, js});
-    if(!domingo){ // antes de su hora sale ⏳ (no cuenta en el semáforo); horas sacadas de lo real (DIR_HORA)
+  mods.forEach(m=>{ const k = m.nombre, L = [], ok = (b, t, js) => L.push({ok:!!b, t, js}), espera = (t, js) => L.push({ok:true, esp:true, t, js}), vac = vacDe(k);
+    if(vac){ ok(true, '🎄 De vacaciones · regresan el '+vacFecha(vac.reg), 'vacAbrir()'); // v392: hoy no se pide nada del día; si alguien movió material, sí se avisa
+      const vm = (_dirVacMov||{})[k]; if(vm) ok(false, `Se movió material en vacaciones: ${vm.n} captura${vm.n===1?'':'s'}`, `entrarModulo('${k}','movhist')`); }
+    if(!domingo && !vac){ // antes de su hora sale ⏳ (no cuenta en el semáforo); horas sacadas de lo real (DIR_HORA)
       if(_dirHdHoy[k]===true) ok(true, 'Hoja del día firmada'); else if(_dirHdHoy[k]) ok(false, `Hoja del día firmada con objeción: ${_dirHdHoy[k].pend} diferencia${_dirHdHoy[k].pend===1?'':'s'} por decidir`, `irDifs('${k}')`); else if(hora < DIR_HORA.hoja) espera('Todavía no firma la hoja del día (se firma en la mañana)', `entrarModulo('${k}','home')`); else ok(false, 'Falta firmar la hoja del día', `entrarModulo('${k}','home')`);
       const ri = _dirRIHoy[k]; // solo si el módulo usa el reporte de instalaciones
       if(ri){ if(ri.salida) ok(true, 'Reporte de salida enviado', jsRI); else if(hora < DIR_HORA.salida) espera('Todavía no manda el reporte de salida', jsRI); else ok(false, 'Falta mandar el reporte de salida', jsRI); }
@@ -15406,7 +15415,8 @@ function pendDirHtml(){
     // Hoja de corte. v360 (pedido por Dirección, 8-dic: «ocupo que anoten la hoja de corte diario»): la de un día anterior ya
     // es ⚠️ (antes esperaba un día más); la de hoy sale ⏳ hasta las 7 pm (se pasa después del cierre). Incompleta = falta.
     const hc = (_dirHC||{})[k] || [], pz = (_dirPzc||{})[k], jsHC = `pzpVerMod('${k}')`, hcHoyTarde = !!(pz && pz.espera && hora >= 19);
-    if(hc.length || hcHoyTarde) ok(false, 'Falta la hoja de corte del '+[...hc.map(fCorta), ...(hcHoyTarde?['hoy']:[])].join(', ')+(pz && pz.inc && hcHoyTarde?' (le falta un color)':''), jsHC);
+    if(vac && (hc.length || hcHoyTarde)) espera('Al regresar: hoja de corte del '+hc.map(fCorta).join(', '), jsHC);
+    else if(hc.length || hcHoyTarde) ok(false, 'Falta la hoja de corte del '+[...hc.map(fCorta), ...(hcHoyTarde?['hoy']:[])].join(', ')+(pz && pz.inc && hcHoyTarde?' (le falta un color)':''), jsHC);
     else if(pz && pz.espera) espera('Esperando la hoja de corte de hoy'+(pz.inc?' (le falta un color)':'')+' · se pasa después del cierre', jsHC);
     else ok(true, 'Hojas de corte al día', jsHC);
     if(pz && !pz.espera && !hc.length) ok(!pz.length, pz.length ? 'Piezas contra cortado: '+pz.slice(0,3).map(x=>x.n+' '+(x.d>0?'+':'')+fmtNum(x.d)).join(', ')+' hojas'+(pz.length>3?' y '+(pz.length-3)+(pz.length===4?' color más':' colores más'):'') : 'Las piezas cuadran con el cortado', `pzpVerMod('${k}')`);
@@ -15430,7 +15440,7 @@ function pendDirHtml(){
   const TIPOS = [['ver',/por verificar$/,'Instalaciones por verificar','lupa','Verificar',"verifDia='';verifMod='';verifPanel=null;irA('verif')"], ['apr',/por aprobar$/,'Capturas por aprobar','lista','Aprobar',"irA('apr')"], ['dif',/por decidir$/,'Diferencias por decidir','dinero','Decidir',''],
     ['rep',/reporte de salida/,'Falta el reporte de salida','envio','Avisar',''], ['hd',/^Falta firmar la hoja/,'Falta firmar la hoja del día','reloj','Avisar',''], ['cie',/^Falta el cierre/,'Falta el cierre del turno','reloj','Avisar',''], ['hc',/^Falta la hoja de corte/,'Falta la hoja de corte','reloj','Avisar',''],
     ['pzc',/^Piezas contra cortado/,'Piezas que no cuadran con el cortado','pieza','Ver',''], ['sal',/sin saldar$/,'Faltantes de auditoría sin saldar','dinero','Ver',''], ['cel',/^Celular sin actualizar/,'Celulares sin actualizar','cel','Ver','verVersiones()'],
-    ['spz',/del cortado sin piezas/,'Movimientos del cortado sin piezas','pieza','Ver',''], ['sxa',/sin explicar de antes/,'Piezas sin explicar de antes','pieza','Ver','pzSxDirAbrir()'], ['sx',/sin explicar$/,'Piezas sin explicar','pieza','Decidir','pzSxDirAbrir()']];
+    ['spz',/del cortado sin piezas/,'Movimientos del cortado sin piezas','pieza','Ver',''], ['vac',/^Se movió material en vacaciones/,'Se movió material en vacaciones','mover','Ver',''], ['sxa',/sin explicar de antes/,'Piezas sin explicar de antes','pieza','Ver','pzSxDirAbrir()'], ['sx',/sin explicar$/,'Piezas sin explicar','pieza','Decidir','pzSxDirAbrir()']];
   const tipoDe = y => { const T = TIPOS.find(z=>z[1].test(y.t)), gen = y.t.split(':')[0].replace(/^\d+ /,'').replace(/^./,c=>c.toUpperCase()); return {T, gen, key: T ? T[0] : gen}; };
   if(_dirSel && (!mods.some(m=>m.nombre===_dirSel) || Date.now()-_dirSelT > 6e5)) _dirSel = ''; // a los 10 min vuelve a enseñar todos
   const GR = {}; mods.filter(m=>!_dirSel || m.nombre===_dirSel).forEach(m=>((MS[m.nombre]||{}).w||[]).forEach(y=>{ const {T, gen, key} = tipoDe(y), g = GR[key] = GR[key] || {key, t:T?T[2]:gen, ico:T?T[3]:ico3De(y.t), btn:T?T[4]:(y.k==='rojo'?'Decidir':'Ver'), js:T?T[5]:'', k:y.k, xs:[]};
@@ -15467,7 +15477,7 @@ function pendDirHtml(){
   const quien = String((getCurrentUserEmail?getCurrentUserEmail():'')||'').split('@')[0];
   return `<div id="pend-dir"><div class="hh"><small>Hola${quien?', '+herrEsc(quien):''}. ${fecha.charAt(0).toUpperCase()+fecha.slice(1)}</small><b>${cargando ? 'Revisando tus módulos…' : _dirSel ? `${_dirSel}: ${nP('rojo') ? nP('rojo')+' por decidir' : tot ? 'nada por decidir' : 'todo en su lugar'}` : nP('rojo') ? `Tienes ${nP('rojo')} cosa${nP('rojo')===1?'':'s'} por decidir` : tot ? 'Nada por decidir' : 'Todo está en su lugar'}</b><div class="clo${_dirSel?' sel':''}">${mod3}</div></div>
     ${_dirSel ? `<div class="cla"><button class="b3 b3a" onclick="entrarModulo('${_dirSel}','home')">Entrar a ${_dirSel}</button><button class="b3 b3s" onclick="dirSel('')">Ver todos</button></div>` : ''}
-    ${bloque('rojo','Por decidir','Solo tú lo puedes resolver')}${bloque('nar','No va fluyendo','Falta algo del módulo')}${bloque('ama','Sin prisa','')}
+    ${vacHoyHtml(mods)}${bloque('rojo','Por decidir','Solo tú lo puedes resolver')}${bloque('nar','No va fluyendo','Falta algo del módulo')}${vacRegresoHtml(mods)}${bloque('ama','Sin prisa','')}
     <div class="has">${GR.ver||_dirSel?'':acc('lupa','Verificar',"verifDia='';verifMod='';verifPanel=null;irA('verif')")}${GR.apr||_dirSel?'':acc('lista','Aprobar',"irA('apr')")}${acc('mover','Hacer un movimiento','dirMovAbrir()')}${acc('duda','¿Cómo hago…?','ayudaAbrir()')}</div>
     <details class="hg hs" style="margin-bottom:10px" ${_dirPasoAbierto[3]?'open':''} ontoggle="_dirPasoAbierto[3]=this.open"><summary><div class="hr1"><span class="hi">${ico3('ok',24,2.3)}</span><div class="ht">Revisión completa<span>También lo que sí está bien</span></div><span class="hv">${ico3('abajo',20,3)}</span></div></summary>${cuerpo3}</details></div>`;
 }
@@ -15682,7 +15692,8 @@ function renderMasDir(){
       tile('aprobar','Aprobaciones','Todas juntas',"irA('apr')",'#16a34a', nApr||''),
       tile('mapa','Los 5 módulos','Cuánto hay en cada uno',"irA('todos')",'#4b5563'),
       tile('traspaso','Traspasos y deudas','Nos deben / debemos',"traspSub='resumen';irA('trasp')",'#7a4fb5'),
-      tile('tendencia','Resumen semanal','Cómo va cada módulo',"irA('resumen')",'#0d7468')])}
+      tile('tendencia','Resumen semanal','Cómo va cada módulo',"irA('resumen')",'#0d7468'),
+      tile('calendario','Vacaciones', vacProximaTxt() || 'Días sin trabajar',"vacAbrir()",'#0f766e')])}
     ${sec('Taller','#c2410c', [
       tile('llave','Herramienta','Por módulo',"irA('herr')",'#c2410c'),
       tile('almacen','Almacén general', nRec ? nRec+' por recibir' : 'Entregas, regresos y ferretería',"irA('alm')",'#9a3412', nRec||''),
@@ -16137,7 +16148,7 @@ function diasSinCierre(){
   const ult = movs.filter(m=>m.cierreTurno && m.fecha && (!m.modulo || m.modulo===mod)).map(m=>diaLocal(m.fecha)).filter(d=>d<hoy).sort().pop();
   if(!ult) return [];
   const out = [], d = new Date(ult+'T12:00:00'); d.setDate(d.getDate()+1);
-  for(let i=0; i<31 && ymdLocal(d)<hoy; i++, d.setDate(d.getDate()+1)) if(d.getDay()!==0) out.push(ymdLocal(d));
+  for(let i=0; i<31 && ymdLocal(d)<hoy; i++, d.setDate(d.getDate()+1)) if(d.getDay()!==0 && !vacDe(mod, ymdLocal(d))) out.push(ymdLocal(d)); // v392: los días de vacaciones no cuentan
   return out;
 }
 function diasCortosTxt(ds){ return ds.map(x=>new Date(x+'T12:00:00').toLocaleDateString('es-MX',{weekday:'short', day:'numeric'})).join(', '); }
@@ -16150,7 +16161,7 @@ function cierreFaltoHtml(ds){
     <button class="btn" style="width:100%;margin-top:10px;background:var(--bad)" onclick="irA('cierre')">Hacer cierre ahora</button></div>`;
 }
 function recordatorioCierreHtml(){
-  if(esSoloLectura() || cierreHechoHoy() || !esHoraDeCierre()) return '';
+  if(esSoloLectura() || cierreHechoHoy() || !esHoraDeCierre() || vacDe()) return '';
   return `<div class="card aviso" style="padding:12px"><div class="pend"><div>📝 <strong>¿Ya capturaste tus salidas de hoy?</strong><br><span class="hint" style="margin:0">Corte de hojas y cuánto te queda de cintilla, PVC, pegamento, stickers, pijas y demás.</span></div><button class="btn small" onclick="irA('cierre')">Capturar</button></div></div>`;
 }
 // Lo que la app espera que haya, contando también lo que todavía espera aprobación (para no
@@ -16581,7 +16592,7 @@ setInterval(async ()=>{
 }, 10*60*1000);
 setInterval(async ()=>{
   try{
-    if(!moduloActual || esSoloLectura() || cierreHechoHoy() || !esHoraDeCierre()) return;
+    if(!moduloActual || esSoloLectura() || cierreHechoHoy() || !esHoraDeCierre() || vacDe()) return;
     const clave = 'cierreAvisado_'+modulo()+'_'+fechaHoyLocal();
     if(_cierreAvisado===clave || localStorage.getItem(clave)) return;
     _cierreAvisado = clave; localStorage.setItem(clave,'1');
@@ -17869,7 +17880,7 @@ function datosModuloResumen(R, mod, rg){
   const res = R.inv.res[mod]||{}, mins = R.inv.mins[mod]||{};
   const sinCorte = CATALOGO.filter(it=>esHoja(it)).reduce((s,it)=>s+((res[it.id]||{}).autoCortes||0),0);
   const bajos = CATALOGO.filter(it=>Number(mins[it.id])>0 && res[it.id] && res[it.id].final < Number(mins[it.id])-1e-9).length;
-  const lab = diasLaborables(rg.desde, rg.hasta);
+  const lab = diasLaborables(rg.desde, rg.hasta).filter(d=>!vacDe(mod, d)); // v392: sin los días de vacaciones
   const diasCierre = new Set(ms.filter(m=>m.cierreTurno).map(m=>diaLocal(m.fecha)));
   const sinCierre = lab.filter(d=>d!==fechaHoyLocal() && !diasCierre.has(d));
   const pendLotes = new Set(R.movs.filter(m=>m.modulo===mod && m.estado==='pendiente').map(m=>m.loteId||m.id)).size;
@@ -18184,7 +18195,7 @@ function cierresHoyHtml(){
     const hora = c ? new Date(c.fecha).toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'}) : '';
     const alerta = c && ((c.hojasDeMas||[]).length || (c.consDeMas||[]).length);
     return `<div class="movitem" style="align-items:flex-start"><span style="min-width:0"><span class="invname"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${m.color};margin-right:6px"></span>${m.nombre}</span>${c?`<span class="hint" style="display:block;margin:2px 0 0">${resumenCierreTxt(c)}</span>`:''}</span>
-      <strong style="white-space:nowrap;font-size:13px;color:${c?(alerta?'#b3742c':'var(--ok)'):(tarde?'var(--bad)':'var(--sub)')}">${c?(alerta?'⚠️ ':'✅ ')+hora:(tarde?'⏳ Falta':'Aún no')}</strong></div>`;
+      <strong style="white-space:nowrap;font-size:13px;color:${c?(alerta?'#b3742c':'var(--ok)'):(tarde&&!vacDe(m.nombre)?'var(--bad)':'var(--sub)')}">${c?(alerta?'⚠️ ':'✅ ')+hora:vacDe(m.nombre)?'🎄 Vacaciones':(tarde?'⏳ Falta':'Aún no')}</strong></div>`;
   }).join('');
   const hechos = MODULOS.filter(m=>cierresCache.some(x=>x.modulo===m.nombre && x.dia===hoy) || cierresMovHoy[m.nombre]).length;
   return `<details class="card" style="padding:12px" ${tarde?'open':''}><summary><strong>📝 Cierres del turno de hoy</strong><span class="tag" style="margin-left:auto">${hechos} de ${MODULOS.length}</span></summary><div class="movlist">${filas}</div></details>`;
@@ -23637,3 +23648,78 @@ async function avisoLeido(id){ try{ await db.collection('piezasPrueba').doc(id).
   const o = document.getElementById('aviso-coord'); if(o) o.remove(); _avisoMostrando = false; setTimeout(avisoRevisar, 300); }
 setInterval(()=>{ try{ if(typeof miPerfil!=='undefined' && miPerfil && miPerfil.rol==='coordinador') avisoRevisar(); }catch(e){} }, 60000);
 avisoEnviar = unaSolaVez('avisoEnviar', avisoEnviar); avisoLeido = unaSolaVez('avisoLeido', avisoLeido);
+
+// ===== v392 · 🎄 Vacaciones (Dirección, 26 y 27-dic) =====
+// «No han subido hoja de corte porque estamos en vacaciones». Dirección pone de qué día a qué día (config `vac_<mod>`, rangos {del, reg};
+// `reg` es el día que YA trabajan). Esos días no se pide ni se avisa nada del día (hoja del día, reportes, cierre, hoja de corte), no cuentan
+// como días sin cierre y el coordinador puede capturar si se movió algo; si lo hace, a Dirección le sale. No mueve inventario ni cambia lo pendiente.
+let vacMap = {}, _dirVacMov = {}, _dirVacPend = {}, vacForm = null;
+function vacDe(mod, dia){ mod = mod || (typeof modulo==='function' ? modulo() : ''); dia = dia || fechaHoyLocal(); return (vacMap[mod]||[]).find(r=>r && r.del && r.reg && dia >= r.del && dia < r.reg) || null; }
+function vacFecha(d){ return new Date(d+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'}).replace(',',''); }
+const VAC_C = '#0f766e', VAC_C2 = '#115e59';
+const VAC_ICO = t => `<svg viewBox="0 0 24 24" width="${t||30}" height="${t||30}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3l5 6h-3l4 5h-3l4 5H5l4-5H6l4-5H7z"/><path d="M12 19v3"/></svg>`;
+// Lo que se movió en vacaciones y lo que quedó pendiente de antes (días con trabajo sin cierre).
+function vacCalc(MV){
+  const mv = {}, pe = {};
+  MODULOS.forEach(m=>{ const r = vacDe(m.nombre); if(!r) return; const yo = getCurrentUserEmail ? getCurrentUserEmail() : '', ms = MV.filter(x=>x.modulo===m.nombre && x.fecha && x.estado!=='rechazado' && !x.anulado);
+    const L = new Set(ms.filter(x=>diaLocal(x.fecha) >= r.del && !x.cierreTurno && x.motivo!=='hojaCorteDesperdicio' && x.creadoPor && x.creadoPor!==yo).map(x=>x.loteId||x.id)); if(L.size) mv[m.nombre] = {n:L.size};
+    const ult = ms.filter(x=>x.cierreTurno).map(x=>diaLocal(x.fecha)).filter(d=>d < r.del).sort().pop();
+    if(ult) pe[m.nombre] = [...new Set(ms.filter(x=>!x.cierreTurno && x.creadoPor!==yo).map(x=>diaLocal(x.fecha)).filter(d=>d > ult && d < r.del))].sort(); });
+  _dirVacMov = mv; _dirVacPend = pe; }
+function vacActivas(){ return MODULOS.map(m=>({m:m.nombre, r:vacDe(m.nombre)})).filter(x=>x.r); }
+// Texto corto de la que está o de la próxima (≤ 10 días).
+function vacProximaTxt(){ const h = fechaHoyLocal(), en10 = sumarDiasISO(h, 10), xs = MODULOS.flatMap(m=>(vacMap[m.nombre]||[]).filter(r=>r.reg > h && r.del <= en10)).sort((a,b)=>a.del.localeCompare(b.del)); if(!xs.length) return ''; const r = xs[0];
+  return h >= r.del ? 'Regresan el '+vacFecha(r.reg) : `Del ${fCorta(r.del)} al ${fCorta(sumarDiasISO(r.reg,-1))}`; }
+function vacHoyHtml(mods){
+  if(_dirSel) return ''; const xs = vacActivas().filter(x=>mods.some(m=>m.nombre===x.m)); if(!xs.length) return '';
+  const una = xs.every(x=>x.r.reg===xs[0].r.reg), todos = xs.length===mods.length;
+  return `<div style="background:${VAC_C};border-radius:18px;padding:14px 16px 18px;margin:0 0 22px;color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)"><div style="display:flex;align-items:center;gap:13px">${VAC_ICO(30)}<div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:900;line-height:1.2">${todos?'De vacaciones':'De vacaciones: '+xs.map(x=>x.m).join(', ')}</div><div style="font-size:14.5px;margin-top:2px;line-height:1.35">${una?'Regresan el '+vacFecha(xs[0].r.reg):xs.map(x=>x.m+': '+vacFecha(x.r.reg)).join('<br>')}</div></div><button class="drb" style="--b:${VAC_C2}" onclick="vacAbrir()">Cambiar</button></div></div>`; }
+function vacRegresoHtml(mods){
+  const xs = vacActivas().filter(x=>mods.some(m=>m.nombre===x.m) && (!_dirSel || _dirSel===x.m)).map(x=>{ const hc = (_dirHC||{})[x.m]||[], ci = (_dirVacPend||{})[x.m]||[], L = []; if(ci.length) L.push('Cierre del '+ci.map(fCorta).join(', ')); if(hc.length) L.push('Hoja de corte del '+hc.map(fCorta).join(', ')); return {...x, L}; }).filter(x=>x.L.length);
+  if(!xs.length) return '';
+  return `<section class="hg"><div class="hst">Al regresar<small>La app se los pide el ${vacFecha(xs[0].r.reg)}</small></div><div style="border:2px solid ${VAC_C};border-radius:18px;padding:2px 14px;background:var(--card)">${xs.map((x,i)=>`<div style="padding:11px 0;font-size:15.5px;line-height:1.4;${i?'border-top:1px solid var(--line)':''}"><b>${x.m}</b><br>${x.L.join('<br>')}</div>`).join('')}</div></section>`; }
+// Coordinador: su «Tu día» en vacaciones. Nada es obligatorio; los 4 botones siguen por si se movió material.
+function vacCoordHtml(){
+  const r = vacDe(), hc = hcActivo() ? hcFaltantes().filter(d=>d < r.del) : [], cs = (()=>{ try{ return cierreSinLlegar(); }catch(e){ return []; } })(), P = [...cs.map(d=>['Cierre del '+pzpFmtDia(d), 'La app te va a preguntar si lo hiciste']), ...hc.map(d=>['Hoja de corte del '+pzpFmtDia(d), 'Cópiala del papel del cortador']), ['Hoja del día', 'Cuenta y firma como siempre']];
+  const boton = (c, ic, t, js) => `<button onclick="${js}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:80px;border-radius:16px;background:${c};color:#fff;font-weight:900;font-size:15px;text-align:center;padding:8px 4px;box-shadow:0 2px 6px rgba(0,0,0,.14)"><span style="font-size:27px;line-height:1">${ic}</span>${t}</button>`;
+  return `<div class="card" style="padding:12px;border:2px solid ${VAC_C}">
+    <div style="display:flex;gap:13px;align-items:center;background:${VAC_C};color:#fff;border-radius:15px;padding:15px">${VAC_ICO(32)}<div><div style="font-size:20px;font-weight:900;line-height:1.2">Estamos de vacaciones</div><div style="font-size:15.5px;margin-top:3px">Regresamos el ${vacFecha(r.reg)}</div></div></div>
+    <p style="font-size:15.5px;line-height:1.45;margin:12px 2px 0">Estos días no tienes que hacer hoja del día, reportes ni cierre.</p>
+    <div style="font-weight:900;margin:18px 2px 0;font-size:16.5px">Al regresar, primero:</div>
+    ${P.map((x,i)=>`<div style="display:flex;gap:11px;align-items:center;border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;margin-top:8px"><span style="background:${VAC_C};color:#fff;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-weight:900;flex:none">${i+1}</span><div><b style="font-size:16px">${x[0]}</b><div class="hint" style="margin:0">${x[1]}</div></div></div>`).join('')}
+    <div style="font-weight:900;margin:20px 2px 8px;font-size:16.5px">¿Se movió material en vacaciones?</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${boton('#2563eb','🔧','Instalación',"irA('inst')")}${boton('#0d9488','📥','Entró material',"coordMenu('entro')")}${boton('#ea580c','📤','Salió material',"coordMenu('salio')")}${boton('#7c3aed','➕','Otro movimiento',"coordMenu('otro')")}</div>
+    ${ayudaBotonHtml()}</div>`; }
+// Pantalla de Dirección (☰ Más → Vacaciones).
+function vacAbrir(){
+  if(!esAdmin()) return; const h = fechaHoyLocal(), mods = MODULOS.filter(m=>sisNuevoMod(m.nombre)).map(m=>m.nombre), prox = mods.flatMap(m=>(vacMap[m]||[]).filter(r=>r.reg > h).map(r=>({m, r}))).sort((a,b)=>a.r.del.localeCompare(b.r.del))[0];
+  const igual = prox ? mods.filter(m=>(vacMap[m]||[]).some(r=>r.del===prox.r.del && r.reg===prox.r.reg)) : mods;
+  vacForm = {del:prox?prox.r.del:'', reg:prox?prox.r.reg:'', mods:Object.fromEntries(igual.map(m=>[m,true])), hay:!!prox, orig:prox?prox.r:null}; vacPintar(); window.scrollTo(0,0); }
+function vacPintar(){
+  current = 'vac'; document.querySelectorAll('#nav button[data-v]').forEach(b=>b.classList.toggle('active', b.dataset.v==='mas'));
+  const F = vacForm, mods = MODULOS.filter(m=>sisNuevoMod(m.nombre)).map(m=>m.nombre), dias = F.del && F.reg && F.reg > F.del ? diasLaborablesEntre(F.del, F.reg) : 0;
+  const campo = (id, t, v) => `<div style="margin-top:14px;font-weight:900;font-size:16px">${t}</div><input type="date" id="vac-${id}" value="${v}" onchange="vacForm.${id}=this.value;vacPintar()" style="width:100%;margin-top:6px;font-size:18px;min-height:52px;padding:10px 12px;border-radius:12px;box-sizing:border-box">${v?`<div class="hint" style="margin:3px 2px 0;font-size:15px;font-weight:700">${vacFecha(v)}</div>`:''}`;
+  $('#main').innerHTML = `<div class="card" style="padding:14px;border:2px solid ${VAC_C}"><div style="display:flex;gap:12px;align-items:center"><span style="background:${VAC_C};border-radius:14px;padding:8px;display:flex">${VAC_ICO(30)}</span><div style="font-size:21px;font-weight:900">Vacaciones</div></div>
+    ${campo('del','Primer día sin trabajar',F.del)}${campo('reg','Día que regresan a trabajar',F.reg)}
+    <div style="margin-top:14px;font-weight:900;font-size:16px">¿Qué módulos?</div><div style="display:grid;grid-template-columns:repeat(${Math.min(3,Math.max(1,mods.length))},1fr);gap:8px;margin-top:6px">${mods.map(m=>`<button onclick="vacForm.mods['${m}']=!vacForm.mods['${m}'];vacPintar()" aria-pressed="${!!F.mods[m]}" style="all:unset;box-sizing:border-box;cursor:pointer;text-align:center;border-radius:12px;padding:13px 4px;font-weight:900;font-size:15px;border:2px solid ${VAC_C};${F.mods[m]?`background:${VAC_C};color:#fff`:'color:var(--ink)'}">${F.mods[m]?'✓ ':''}${m}</button>`).join('')}</div>
+    <div style="margin-top:16px;border-radius:14px;background:var(--soft);padding:13px 15px;font-size:15.5px;line-height:1.45"><b>Esos días NO se avisa de:</b><br>hoja del día, reporte de salida, reporte de cierre, cierre y hoja de corte.<div style="height:9px"></div><b>Esto sigue igual:</b><br>el inventario, lo que tú decides y lo que quedó pendiente antes de salir.<div style="height:9px"></div><b>Si alguien mueve material</b> en esos días, te avisa.</div>
+    <button class="btn" style="width:100%;min-height:54px;margin-top:14px;background:${VAC_C};font-size:17px" onclick="vacGuardar()">Guardar vacaciones${dias?` (${dias} día${dias===1?'':'s'} de trabajo)`:''}</button>
+    ${F.hay?`<button class="btn" style="width:100%;min-height:46px;margin-top:10px;background:transparent;color:var(--bad);border:1.5px solid var(--bad);box-shadow:none" onclick="vacQuitar()">Quitar vacaciones</button>`:''}</div>`; }
+function diasLaborablesEntre(a, b){ let n = 0; const d = new Date(a+'T12:00:00'); for(let i=0; i<400 && ymdLocal(d) < b; i++, d.setDate(d.getDate()+1)) if(d.getDay()!==0) n++; return n; }
+async function vacEscribir(mod, rangos){ await db.collection('config').doc('vac_'+mod).set({modulo:mod, tipo:'vacaciones', rangos:rangos.sort((a,b)=>a.del.localeCompare(b.del)).slice(-12), por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()}); }
+async function vacGuardar(){
+  if(!esAdmin()) return; const F = vacForm, ms = Object.keys(F.mods).filter(m=>F.mods[m]);
+  if(!F.del || !F.reg) return alert('Pon los dos días: el primero sin trabajar y el día que regresan.');
+  if(F.reg <= F.del) return alert('El día que regresan tiene que ser después del primer día sin trabajar.');
+  if(diasLaborablesEntre(F.del, F.reg) > 31) return alert('Son más de 31 días de trabajo. Revisa las fechas.');
+  if(!ms.length) return alert('Escoge por lo menos un módulo.');
+  if(!confirm(`Vacaciones de ${ms.join(', ')}\n\nPrimer día sin trabajar: ${vacFecha(F.del)}\nRegresan: ${vacFecha(F.reg)}\n\n¿Guardar?`)) return;
+  try{ const todos = MODULOS.map(m=>m.nombre); for(const m of todos){ const viejos = vacMap[m]||[], limpio = viejos.filter(r=>!(F.orig && r.del===F.orig.del && r.reg===F.orig.reg) && !(ms.includes(m) && r.del < F.reg && r.reg > F.del)); // el que se está cambiando y los que se enciman
+      const n = ms.includes(m) ? limpio.concat([{del:F.del, reg:F.reg}]) : limpio; if(JSON.stringify(n)!==JSON.stringify(viejos)){ await vacEscribir(m, n); vacMap[m] = n; } }
+    toast('🎄 Vacaciones guardadas'); irA('home'); }catch(e){ alert('Error: '+e.message); } }
+async function vacQuitar(){
+  if(!esAdmin() || !vacForm.orig) return; const O = vacForm.orig, h = fechaHoyLocal(), ya = O.del < h;
+  if(!confirm(ya ? '¿Terminar las vacaciones hoy?\n\nDesde hoy la app vuelve a pedir todo lo del día.' : '¿Quitar estas vacaciones?')) return;
+  try{ for(const m of MODULOS.map(x=>x.nombre)){ const v = vacMap[m]||[]; if(!v.some(r=>r.del===O.del && r.reg===O.reg)) continue; const n = v.filter(r=>!(r.del===O.del && r.reg===O.reg)).concat(ya ? [{del:O.del, reg:h}] : []); await vacEscribir(m, n); vacMap[m] = n; }
+    toast('Listo'); irA('home'); }catch(e){ alert('Error: '+e.message); } }
+vacGuardar = unaSolaVez('vacGuardar', vacGuardar); vacQuitar = unaSolaVez('vacQuitar', vacQuitar);
