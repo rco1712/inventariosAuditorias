@@ -13,6 +13,9 @@ Dirección, 26 y 27-dic: «no han subido hoja de corte porque estamos en vacacio
 - En **Hoy** sale «De vacaciones · regresan el…» y, abajo, «Al regresar» con lo que quedó pendiente de antes. Si un coordinador captura algo esos días, sale
   «Se movió material en vacaciones».
 - El **coordinador** ve «Estamos de vacaciones», lo que sigue al regresar y sus 4 botones por si se movió material (no necesita firmar la hoja del día para capturar).
+- **Corrige una falla de la v391:** al abrir la app, Hoy se armaba antes de que terminara de bajar lo nuevo y ya no se volvía a armar hasta 5 o 10 minutos después
+  (una captura que ya estaba en la nube no salía; en un celular recién instalado decía «Hojas de corte al día» sin serlo). Ahora, si bajó algo después, la lista se arma
+  otra vez sola (`dirOtraVez`, `datosBajados` en `db.js`) y lo pesado espera a la primera sincronización (`sync1Espera`). No mueve ningún número.
 
 ## v391 — 26-dic-2026
 

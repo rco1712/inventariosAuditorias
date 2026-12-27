@@ -342,6 +342,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 
 ## 7. Cómo probar (Playwright, fuera del repo)
 
+- **Hoy al día (v392):** `cargarPendDir` corre primero con lo guardado y otra vez si bajó algo nuevo (`datosBajados()` de `db.js` contra `_dirBaj`, `dirOtraVez`). Un cálculo pesado con
+  su propio tope de tiempo (como `dirHcCargar` y `dirCorrCargar`) debe esperar `sync1Espera()`, o se queda con lo viejo hasta que venza su tope.
 - **Velocidad (v391):** si algo va lento, primero mídelo con un respaldo real y el procesador frenado 4 veces. En los avisos de `loadStock` usa `renderHomeLuego()`
   (no `renderHome()`), lee con `.where('modulo','==',…)` si solo quieres un módulo, y no repitas `snap.docs.map(d=>d.data())` de `movimientos`: guárdalo en una variable.
 

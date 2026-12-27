@@ -367,6 +367,9 @@ async function pushDirty(){
 // v391: guarda un grupo de documentos que bajaron de la nube en UNA transacción (v372: la revisión y la escritura juntas, ver
 // enTx). Mismas reglas de siempre, documento por documento: no se toca lo que ya está igual, lo que este celular tiene más
 // nuevo ni lo que tiene pendiente por subir.
+// v392: cuántas veces ha bajado algo nuevo (el Hoy de Dirección lo usa para saber si su lista ya quedó vieja).
+let _bajadas = 0;
+export const datosBajados = () => _bajadas;
 async function guardarBajados(col, lista){
   const filas = await enTx(col, async () => {
     const T = ddb.table(col), locales = await T.bulkGet(lista.map(r => r.id)), out = [], poneYa = [];
@@ -381,6 +384,7 @@ async function guardarBajados(col, lista){
   });
   if (!filas.length) return false;
   aplicar(col, filas);
+  _bajadas++;
   return true;
 }
 

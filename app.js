@@ -15170,6 +15170,7 @@ function dirVerTarjeta(id){ let n = 0; const t = setInterval(()=>{ const el = do
 let _dirHCEsp = 0;
 async function dirHcCargar(){ // hoja de corte que falta (días anteriores a hoy, desde el conteo inicial). Pesado: cada 10 min.
   if(Date.now()-_dirHCT < 600000) return;
+  if(!_sync1){ await sync1Espera(); if(Date.now()-_dirHCT < 600000) return; } // v392
   // v341: si la configuración de piezas de algún módulo todavía se está leyendo, se espera unos segundos (antes se saltaba el módulo 10 min).
   if(MODULOS.some(m=>sisNuevoMod(m.nombre) && (hcCfgDe(m.nombre), _hcCfg[m.nombre]===null))){
     _dirHCEsp = _dirHCEsp || Date.now(); // con mala señal no se espera más de 30 s (como antes: ese módulo se salta 10 min)
@@ -15276,9 +15277,22 @@ function verVersiones(){
   const xs = (_dirVers||[]).filter(v=>v.fecha>hace7).sort((a,b)=>numVersion(a.version||'v0')-numVersion(b.version||'v0'));
   alert('📱 Versión de la app de cada usuario (los que la abrieron en los últimos 7 días)\nLa más nueva es la '+APP_VERSION+'\n\n'+xs.map(v=>`${numVersion(v.version||'v0')<numVersion(APP_VERSION)?'⚠️':'✅'} ${String(v.email||v.id).split('@')[0]} (${v.rol==='admin'?'Dirección':v.modulo||''}): ${v.version} · abrió ${new Date(v.fecha).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`).join('\n')+'\n\nEl que tenga ⚠️ tiene que abrir la app con internet y picarle a Actualizar.');
 }
+// v392: al abrir, la lista de Hoy se armaba antes de que terminara de bajar lo nuevo y ya no se volvía a armar hasta 5 minutos
+// después (se vio el 27-dic: una captura que ya estaba en la nube no salía). Ahora, si bajó algo después de armarla, se arma otra
+// vez sola; y lo pesado (hojas de corte que faltan, correcciones) espera a la primera sincronización, para hacerse una sola vez.
+let _dirBaj = 0, _dirOtraT = null, _sync1 = false, _sync1Base = null, _sync1Baj = 0, _sync1En = 0, _syncUlt = null, _syncOculto = 0; const _sync1W = [];
+const nBajados = () => typeof datosBajados==='function' ? datosBajados() : 0;
+function sync1Espera(){ return _sync1 || !navigator.onLine || typeof onSyncStateChange!=='function' ? Promise.resolve() : new Promise(ok=>{ _sync1W.push(ok); setTimeout(ok, 8000); }); }
+function dirOtraVez(){ if(_dirOtraT || !esAdmin()) return; const cada = Date.now()-_sync1En < 20000 ? 3200 : 15000;
+  _dirOtraT = setTimeout(()=>{ _dirOtraT = null; if(current==='home' && enDirModo() && !document.hidden && nBajados()!==_dirBaj) cargarPendDir(); }, Math.max(300, cada - (Date.now()-_dirCargadoT))); }
+if(typeof onSyncStateChange==='function') onSyncStateChange(s=>{ _syncUlt = s.ultimaSync; if(s.sincronizando) return;
+  if(!_sync1 && s.ultimaSync && s.ultimaSync!==_sync1Base){ _sync1 = true; _sync1En = Date.now(); if(nBajados()!==_sync1Baj){ _dirHCT = 0; _dirCorrT = 0; } _sync1W.splice(0).forEach(f=>f()); }
+  if(nBajados()!==_dirBaj) dirOtraVez(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ _syncOculto = Date.now(); return; }
+  if(_sync1 && Date.now()-_syncOculto > 3e5){ _sync1 = false; _sync1Base = _syncUlt; _sync1Baj = nBajados(); } }); // regresó después de 5 minutos: como si la abriera
 async function cargarPendDir(forzar){
-  if(_dirCargando || (!forzar && Date.now()-_dirCargadoT < 3000)) return;
-  _dirCargando = true;
+  if(_dirCargando || (!forzar && Date.now()-_dirCargadoT < 3000)){ if(nBajados()!==_dirBaj) dirOtraVez(); return; }
+  _dirCargando = true; _dirBaj = nBajados();
   hcMermaDobleRevisarTodo(); // v348
   try{
     try{ await valPendCargar(); }catch(e){}
@@ -15330,7 +15344,7 @@ async function cargarPendDir(forzar){
       _dirRIHoy = rr; }
     if(JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy])!==antes && current==='home' && enDirModo()) renderHomeDir();
   }catch(e){}
-  _dirCargando = false;
+  _dirCargando = false; if(nBajados()!==_dirBaj) dirOtraVez();
 }
 // v341 · Etapa 2 (pedido por el usuario, 1-dic: «verificar instalaciones, aprobar cosas de coordinadores, verificar que esté
 // fluyendo todo bien y hacer movimientos necesarios»): el Inicio de Dirección son SUS 4 pasos del día.
@@ -23042,7 +23056,8 @@ function audTardeCalc(D, h){
     filas.push({k:r.k, itemId:r.itemId, n:r.n, pk:r.pk || (df && df.pk) || null, area:Number(r.area) || Number(df && df.area) || pzpArea(key.split('|')[1]), dOld, dNew, cont, difOld, difNew, auto}); }));
   return filas.length ? {tipo:'aud', id:'at_'+h.id, mod:h.modulo, audId:h.id, dia:diaLocal(h.fecha), hojas:tarde.map(x=>x.fecha).sort(), filas} : null; }
 async function dirCorrCargar(forzar){
-  if(!esAdmin() || (!forzar && Date.now()-_dirCorrT < 300000)) return; _dirCorrT = Date.now();
+  if(!esAdmin() || (!forzar && Date.now()-_dirCorrT < 300000)) return;
+  if(!forzar && !_sync1){ await sync1Espera(); if(Date.now()-_dirCorrT < 300000) return; } _dirCorrT = Date.now(); // v392
   const out = [], hace14 = sumarDiasISO(fechaHoyLocal(), -14);
   try{ const [sm, si, sp] = await Promise.all([db.collection('movimientos').get(), db.collection('inicial').get(), db.collection('piezasPrueba').get()]);
     const M = sm.docs.map(d=>({id:d.id, ...d.data()})), I = si.docs.map(d=>d.data()), P = sp.docs.map(d=>({id:d.id, ...d.data()}));
