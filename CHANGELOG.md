@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v392 — (sin subir)
+## v392 — 28-dic-2026
 
 Dirección, 26 y 27-dic: «no han subido hoja de corte porque estamos en vacaciones»; «tenemos vacaciones el 1 de enero y regresamos el 4».
 
