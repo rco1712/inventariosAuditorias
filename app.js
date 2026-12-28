@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v394';
+const APP_VERSION = 'v395';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -933,6 +933,7 @@ function renderInv(){
     <div class="row" style="justify-content:space-between">
       <div style="font-size:17px;font-weight:800">📦 Inventario · ${modulo()}</div>
     </div>
+    ${mpBtnHtml()}
     ${esAdmin() ? `<button class="btn" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#d97706,#b45309)" onclick="invCorrAbrir()">✏️ Corregir un artículo (mala captura)</button>` : ''}
     ${esAdmin() ? `<button class="btn" style="margin-top:8px;width:100%;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="irA('ini')">🔒 Stock inicial (solo Dirección, con PIN)</button>` : ''}
     ${coordNuevoUI() ? '' : `<button class="btn" style="margin-top:8px;width:100%;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="irA('movhist')">📜 Historial de entradas y salidas</button>`}
@@ -1535,8 +1536,6 @@ function renderHome(){
   if(cp.length && !esSoloLectura()) pend.push(`<div class="pend"><div>✂️ <strong>Corte sin anotar</strong>: ${cp.map(x=>`${fmtNum(x.f.autoCortes)} hoja(s) de ${x.it.nombre.replace('Melamina ','')}`).join(', ')} <span class="hint" style="margin:0">(ya descontadas del inventario; solo falta anotarlas)</span>.</div><button class="btn small" onclick="irA('cierre')">Cierre</button></div>`);
   const misPend = movs.filter(m=>m.estado==='pendiente').length;
   if(misPend && esCoordinador()) pend.push(`<div class="pend"><div>⏳ Tienes <strong>${misPend}</strong> movimiento(s) esperando que Dirección los apruebe.</div><button class="btn small" onclick="irA('pend')">Ver / corregir</button></div>`);
-  const deudaPend = deudas.filter(d=>d.estado!=='saldada').length;
-  if(deudaPend && (esAdmin()||esSoloLectura())) pend.push(`<div class="pend"><div>📉 Hay <strong>${deudaPend}</strong> faltante(s) de auditoría sin saldar.</div><button class="btn small" onclick="irA('hist',{tab:'deuda'})">Ver</button></div>`);
 
   const nombre = (getCurrentUserEmail?getCurrentUserEmail():'').split('@')[0];
   const faltoCierre = esCoordinador() && !esSoloLectura() && !cierreHechoHoy() ? diasSinCierre() : [];
@@ -5737,7 +5736,7 @@ async function saveAudit(){
     if(esAdmin() && tipo==='conteo'){
       if(confirm('¿Usar este conteo como el STOCK INICIAL de '+doc.modulo+' ahora?\n\nTambién lo puedes hacer después desde el Historial.')) await usarConteoComoInicial(audId, {...doc, id:audId});
     } else if(eraCierreConteo){ toast('✅ Conteo corregido. No se aplicó al inventario.'); }
-    else if(esAdmin() && confirm('¿Aplicar esta auditoría al inventario ahora?\n\nEl inventario quedará igual a lo contado y lo que haya faltado se guarda como DEUDA en Historial → Faltantes (deuda).\n\nTambién puedes aplicarla después desde el Historial.')){
+    else if(esAdmin() && confirm('¿Aplicar esta auditoría al inventario ahora?\n\nEl inventario quedará igual a lo contado y lo que haya faltado se guarda en Historial → 📒 Registro de faltantes.\n\nTambién puedes aplicarla después desde el Historial.')){
       await aplicarAuditoria(audId, {...doc, id:audId});
     }
   }catch(e){ alert('Error: '+e.message); }
@@ -6331,12 +6330,11 @@ async function ccMiConteoPdf(id){
 }
 function renderHist(){
   if(coordNuevoUI()) return renderHistCoord(); // v341 · etapa 3b: el coordinador ve su 📜 Historial
-  const pend = deudas.filter(d=>d.estado!=='saldada');
   const tabs = `<div class="card" style="padding:10px"><div class="subtabs" style="margin:0">
     <button class="${histTab==='aud'?'active':''}" onclick="histTab='aud';renderHist()">Auditorías (${auditorias.length})</button>
-    <button class="${histTab==='deuda'?'active':''}" onclick="histTab='deuda';renderHist()">Faltantes (deuda)${pend.length?' · '+pend.length:''}</button>
+    <button class="${histTab==='deuda'?'active':''}" onclick="histTab='deuda';renderHist()">📒 Registro de faltantes</button>
   </div></div>`;
-  if(histTab==='deuda'){ $('#main').innerHTML = tabs + renderDeudasHtml(); return; }
+  if(histTab==='deuda') return renderFaltReg(tabs); // v395
   if(auditorias.length===0){ $('#main').innerHTML = tabs + '<div class="card">Aún no hay auditorías registradas para '+modulo()+'.</div>'; return; }
   $('#main').innerHTML = tabs + auditorias.map(a=>`
     <div class="card">
@@ -6358,7 +6356,7 @@ function renderHist(){
       ${''/* v287 (pedido por el usuario): las correcciones por mala captura ya no se muestran; quedan guardadas */}
       ${(a.reconteos||[]).length ? `<div style="margin-top:8px">${a.reconteos.map(rc=>`<p class="hint" style="margin:2px 0">🔍 Reconteo de ${rc.cat} (${new Date(rc.fecha).toLocaleString()}): ${rc.ok?'<span class="pos">✅ coincidió con la auditoría</span>':`<span class="neg">⚠️ no coincidió</span>${rc.corrigio?' · <strong>auditoría corregida</strong>':''}`}</p>`).join('')}</div>` : ''}
       ${a.conteoInicial||a.complemento ? resumenHojasConteoHtml(a) : ''}
-      ${a.aplicada ? `<p class="hint" style="margin:6px 0 0">Aplicada el ${new Date(a.fechaAplicada).toLocaleString()}${a.aplicadaPor?' por '+a.aplicadaPor:''}${a.deudasCreadas?` · ${a.deudasCreadas} faltante(s) pasaron a deuda`:''}.</p>` : ''}
+      ${a.aplicada ? `<p class="hint" style="margin:6px 0 0">Aplicada el ${new Date(a.fechaAplicada).toLocaleString()}${a.aplicadaPor?' por '+a.aplicadaPor:''}${a.deudasCreadas?` · ${a.deudasCreadas} faltante(s) quedaron en el registro`:''}.</p>` : ''}
       ${audPiezasHtml(a)}
       <div id="ad-${a.id}" style="display:none;margin-top:8px" class="wrap-x">
         ${(()=>{ const fila = r=>`<tr><td>${r.nombre}${r.capturado===false&&Math.abs(Number(r.teorico))>0.005?' <span class="tag">no contado</span>':''}</td><td>${fmtNum(r.teorico)}</td><td>${fmtNum(r.fisico)}${r.hojasEnPiezas&&r.teoricoCompletas===undefined?`<div class="hint" style="margin-top:3px">${fmtNum(r.hojasCompletas)} sueltas/completas + ${fmtNum(r.hojasEnPiezas)} en piezas/armados</div>`:''}</td><td class="${r.diff<0?'neg':(r.diff>0?'pos':'')}">${r.diff>0?'+':''}${fmtNum(r.diff)}</td></tr>${detalleLadosHtml(r)}`;
@@ -6876,7 +6874,7 @@ async function aplicarAuditoriaBase(id, a, opts){
         ...(pend.length ? {} : {aplicada:true, fechaAplicada:ahora, aplicadaPor:creadoPor})});
     } else
     await db.collection('auditorias').doc(id).update({aplicada:true, fechaAplicada:new Date().toISOString(), aplicadaPor:creadoPor, deudasCreadas:faltantes.length, ajustoCortado:ajustarCortado, ...(opts.sinDeuda?{aplicadaComoBase:true}:{}), ...(sobCerrar.length?{sobrantesCerrados:sobCerrados}:{})});
-    alert(`Auditoría aplicada. ${reales.length} ajuste(s) al inventario${faltantes.length?` y ${faltantes.length} faltante(s) guardados como deuda`:''}.`);
+    alert(`Auditoría aplicada. ${reales.length} ajuste(s) al inventario${faltantes.length?` y ${faltantes.length} faltante(s) guardados en el registro`:''}.`);
     // v296: en el sistema nuevo, al aplicar el conteo se manda el Acta de entrega al coordinador para que la firme.
     const completaYa = !solo || !ccFilasColor(a).filter(f=>Math.abs(f.dif)>=0.005).map(f=>f.itemId).some(x=>!aplicTras.has(x) && !yaNo.has(x));
     if(sisNuevoMod(a.modulo) && completaYa){ try{ await actaEntregaCrear(id, Object.assign({}, a, {id})); toast('📜 Acta de entrega enviada al coordinador para que la firme.'); }catch(e){ alert('No se pudo crear el Acta de entrega: '+e.message); } }
@@ -6888,57 +6886,50 @@ async function aplicarAuditoriaBase(id, a, opts){
 
 // ===== Deuda por faltantes de auditoría =====
 function etiquetaLado(l){ return l==='cortado' ? 'Cortado/armado' : (l==='completas' ? 'Hojas completas' : '—'); }
-function renderDeudasHtml(){
-  const pend = deudas.filter(d=>d.estado!=='saldada');
-  const sald = deudas.filter(d=>d.estado==='saldada');
-  // Totales pendientes por artículo + lado
-  const tot = {};
-  pend.forEach(d=>{ const k=d.itemNombre+'||'+(d.lado||''); const it=CATALOGO.find(i=>i.id===d.itemId);
-    tot[k]=tot[k]||{nombre:d.itemNombre, lado:d.lado, unidad:d.unidad, cat:it?it.cat:'Otros', cantidad:0}; tot[k].cantidad+=Number(d.cantidad)||0; });
-  const secciones = [...new Set(CATALOGO.map(i=>i.cat).concat(['Otros']))].filter(c=>Object.values(tot).some(t=>t.cat===c));
-  const filas = (lista, conBoton) => lista.map(d=>`<tr>
-      <td>${d.itemNombre}<div class="tag">${etiquetaLado(d.lado)}</div></td>
-      <td class="neg"><strong>${fmtNum(d.cantidad)}</strong> ${d.unidad||''}</td>
-      <td>${new Date(d.fechaAuditoria).toLocaleDateString('es-MX')}<div class="hint" style="margin:2px 0 0">${d.auditor||''}</div></td>
-      <td>${conBoton && esAdmin() ? `<button class="btn small" onclick="saldarDeuda('${d.id}')">Saldar</button>${d.sinInventario?'':`<button class="btn small" style="margin-top:6px;background:linear-gradient(135deg,#1f9d55,#178045)" onclick="saldarDeuda('${d.id}',true)">📥 Apareció: sumar</button>`}` : (d.estado==='saldada' ? `<div class="hint" style="margin:0">${d.notaSaldo||'Saldada'}<br>${d.fechaSaldo?new Date(d.fechaSaldo).toLocaleDateString('es-MX'):''}</div>` : '')}</td>
-    </tr>`).join('');
-  return `<div class="card">
-      <strong>Faltantes de auditoría (deuda) · ${modulo()}</strong>
-      <p class="hint">Cuando una auditoría se aplica, el inventario queda igual a lo contado, pero lo que faltó se guarda aquí para darle seguimiento (a quién se cobra, si apareció, etc.). <strong>Saldar</strong> solo la cierra (sin sumar material). Si el material <strong>apareció</strong>, usa <strong>📥 Apareció: sumar</strong>: regresa al inventario (al mismo lado del que faltó) y cierra la deuda.</p>
-    </div>
-    ${secciones.length ? secciones.map(cat=>`<div class="card"><h3>${cat} · pendiente</h3>
-      <div class="wrap-x"><table><tr><th>Artículo</th><th>Lado</th><th>Total pendiente</th></tr>
-        ${Object.values(tot).filter(t=>t.cat===cat).map(t=>`<tr><td>${t.nombre}</td><td>${etiquetaLado(t.lado)}</td><td class="neg"><strong>${fmtNum(t.cantidad)}</strong> ${t.unidad||''}</td></tr>`).join('')}
-      </table></div></div>`).join('') : '<div class="card"><p class="hint" style="margin:0">No hay deuda pendiente. 🎉</p></div>'}
-    ${pend.length?`<div class="card"><h3>Detalle pendiente (${pend.length})</h3><div class="wrap-x"><table><tr><th>Artículo</th><th>Faltó</th><th>Auditoría</th><th></th></tr>${filas(pend,true)}</table></div></div>`:''}
-    ${sald.length?`<div class="card"><h3>Saldadas (${sald.length})</h3><div class="wrap-x"><table><tr><th>Artículo</th><th>Faltó</th><th>Auditoría</th><th>Cierre</th></tr>${filas(sald,false)}</table></div></div>`:''}`;
+// v395 (Dirección, 28-dic: «ya no quiero que me quede ese faltante, me suma más cosas que hacer… que sí se queden los faltantes de auditoría pero solo como
+// registro»). Antes esta pantalla era «Faltantes (deuda)»: nació para darle seguimiento a lo cobrado, dejaba un pendiente hasta «Saldar» y solo tenía lo que
+// se aplicaba cobrando (desde diciembre se aplica SIN COBRAR y ya no se guardaba nada aquí). Ahora es un registro: sale de cada auditoría aplicada (y de la
+// hoja del día) lo que faltó, se haya cobrado o no; lo de antes del sistema nuevo sale de `deudasAuditoria`. No pide nada, no avisa nada y no mueve nada.
+let _faltAb = {}, _faltMas = false;
+function faltRegCalc(docs, deu){ const L = [], ids = new Set(), nomIt = id => (CATALOGO.find(i=>i.id===id)||{}).nombre||id||'';
+  docs.filter(d=>d.tipo==='audVerif' || d.tipo==='hojaDia').forEach(d=>{ ids.add(d.id);
+    const filas = (d.difs||[]).filter(x=>!x.sep && !x.cuadre && !/^c_/.test(x.k) && Number(x.dif)<0 && ['ok','deuda'].includes(((d.resol||{})[x.k]||{}).acc)).map(x=>{ const pz = /^p_/.test(x.k), hj = /^h_/.test(x.k), q = -Number(x.dif);
+      return {g: pz||hj ? pzpColor(x.itemId||String(x.k).replace(/^[hp]_/,'').split('|')[0]) : '', n: hj ? 'Hoja completa' : x.n, q, u: pz?'':hj?'':(x.u||''), t: pz?'pz':hj?'comp':'her', h: pz ? q*(Number(x.area)||0)/PZP_A : hj ? q : 0, cob: d.resol[x.k].acc==='deuda'}; });
+    if(filas.length || (d.tipo==='audVerif' && audAplicada(d))) L.push({id:d.id, f:d.fecha||d.dia, dia:d.dia||diaLocal(d.fecha), t:d.tipo==='audVerif'?'Auditoría':'Hoja del día', pdf:d.tipo==='audVerif', filas}); });
+  const G = {}; (deu||[]).filter(x=>!(x.hojaDiaId && ids.has(x.hojaDiaId))).forEach(x=>{ const k = x.sinInventario ? 'sx_'+diaLocal(x.fechaAuditoria) : (x.auditoriaId||x.hojaDiaId||x.fechaAuditoria); (G[k]=G[k]||[]).push(x); });
+  Object.keys(G).forEach(k=>{ const xs = G[k], f = xs[0].fechaAuditoria; L.push({id:k, f, dia:diaLocal(f), t:xs[0].sinInventario?'Piezas sin explicar (cobradas)':'Auditoría', pdf:false,
+    filas:xs.map(x=>{ const hoja = esHojaId(x.itemId), pz = x.piezas>0, nm = String(x.itemNombre||nomIt(x.itemId)); return {g: hoja ? pzpColor(x.itemId) : '', n: pz ? nm.split(' · ').slice(1).join(' · ')||nm : hoja ? (x.lado==='completas'?'Hojas completas':'Cortado o armado') : nm, q: pz ? Number(x.piezas) : Number(x.cantidad)||0, u: pz?'':hoja?'hojas':(x.unidad||''), t: pz?'pz':hoja?'hj':'her', h: hoja ? Number(x.cantidad)||0 : 0, cob:!!x.sinInventario, apar:!!x.sumadoAlInventario}; })}); });
+  return L.sort((a,b)=>String(b.f||'').localeCompare(String(a.f||''))); }
+function faltRegTotal(e){ const n = e.filas.filter(x=>x.t==='pz').reduce((t,x)=>t+x.q,0), h = e.filas.reduce((t,x)=>t+x.h,0), k = e.filas.filter(x=>x.t==='her').length;
+  return {n:fmtNum(n), h:Math.round(h*10)/10, k, txt:[n?`${fmtNum(n)} pieza${n===1?'':'s'}`:'', h>0.05?`${fmtNum(Math.round(h*10)/10)} hoja${Math.round(h*10)/10===1?'':'s'}`:'', k?`${k} herraje${k===1?'':'s'}`:''].filter(Boolean)}; }
+// PDF del registro (Dirección, 28-dic: «ocupo que eso se pueda bajar en PDF»): resumen por fecha y luego el detalle de cada una. `todos` = los módulos que tengan algo.
+async function faltRegPDF(todos){
+  if(!(window.jspdf && window.jspdf.jsPDF)) return alert('No se pudo cargar el generador de PDF. Revisa tu conexión a internet.');
+  toast('📄 Preparando el PDF…'); const ROJ = [185,28,28], AZU = [14,116,144]; let ms = [];
+  try{ if(todos){ const [a,b] = await Promise.all([db.collection('piezasPrueba').get(), db.collection('deudasAuditoria').get()]), P = a.docs.map(d=>({id:d.id, ...d.data()})), Q = b.docs.map(d=>({id:d.id, ...d.data()}));
+      ms = MODULOS.map(m=>({m:m.nombre, L:faltRegCalc(P.filter(x=>x.modulo===m.nombre), Q.filter(x=>x.modulo===m.nombre))})).filter(x=>x.L.length); }
+    else { const mod = modulo(), sn = await db.collection('piezasPrueba').where('modulo','==',mod).get(); ms = [{m:mod, L:faltRegCalc(sn.docs.map(d=>({id:d.id, ...d.data()})), deudas)}]; } }catch(e){ return alert('No se pudo hacer el PDF: '+e.message); }
+  if(!ms.some(x=>x.L.length)) return alert('Todavía no hay faltantes guardados.');
+  const fe = d => new Date(d+'T12:00:00').toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short', year:'numeric'}).replace(/\./g,''), nn = v => v ? String(fmtNum(v)) : '-';
+  const S = herrPdfBase(pdfS('Closets Vera · Registro de faltantes'+(todos?'':' · '+ms[0].m)), pdfS('Lo que faltó en cada auditoría · hasta el '+fe(fechaHoyLocal())), ROJ);
+  ms.forEach((x,i)=>{ S.seccion(pdfS(x.m), pdfS(x.L.length+(x.L.length===1?' registro':' registros')+' · el más nuevo primero'), ROJ, i>0);
+    S.tabla([{t:'Fecha',w:46},{t:'De dónde salió',w:58},{t:'Piezas',w:24},{t:'Hojas',w:24},{t:'Herrajes',w:30}], x.L.map(e=>{ const T = faltRegTotal(e); return [{t:pdfS(fe(e.dia)), b:true}, pdfS(e.t), nn(e.filas.filter(z=>z.t==='pz').reduce((t,z)=>t+z.q,0)), nn(T.h), nn(T.k)]; }), ROJ);
+    x.L.filter(e=>e.filas.length).forEach(e=>{ S.banda(pdfS(fe(e.dia)+' · '+e.t), pdfS(faltRegTotal(e).txt.join(' · ')), AZU);
+      S.tabla([{t:'Color',w:42},{t:'Qué faltó',w:82},{t:'Cantidad',w:32},{t:'',w:26}], e.filas.slice().sort((a,b)=>(a.g==='')-(b.g==='') || String(a.g).localeCompare(String(b.g)) || b.h-a.h).map(z=>[{t:pdfS(z.g?nomVer(z.g):'Herrajes'), b:true}, pdfS(z.n), pdfS(fmtNum(z.q)+(z.t==='pz'?(z.q===1?' pieza':' piezas'):z.t==='comp'?(z.q===1?' hoja':' hojas'):z.u?' '+z.u:'')), z.apar?{t:'Apareció', col:[22,128,74], b:true}:z.cob?{t:'Cobrado', col:[180,83,9], b:true}:'']), AZU); }); });
+  await S.fin(`Registro_faltantes_${todos?'todos':pdfS(ms[0].m)}_${fechaHoyLocal()}.pdf`, pdfS('Closets Vera · Registro de faltantes'+(todos?'':' · '+ms[0].m)));
 }
-async function saldarDeuda(id, sumar){
-  if(!esAdmin()) return alert('Solo Dirección puede saldar una deuda.');
-  const d = deudas.find(x=>x.id===id); if(!d) return;
-  if(sumar && d.sinInventario) return alert('Esta deuda es de piezas sin explicar: no se descontó material por ella, así que no se suma nada. Usa «Saldar».'); // v341
-  if(sumar){
-    // Confirmado por el usuario: el material faltante apareció → se suma al inventario en el MISMO lado
-    // del que faltó (hojas completas o cortado) y la deuda se cierra, sin cargarle nada al coordinador.
-    const it = CATALOGO.find(i=>i.id===d.itemId); if(!it) return alert('No se encontró el artículo.');
-    const nota = prompt(`📥 Apareció el material:\n\n+ ${fmtNum(d.cantidad)} ${d.unidad||''} de ${d.itemNombre}${esHoja(it)?' ('+etiquetaLado(d.lado)+')':''} vuelve al inventario y la deuda se cierra.\n\n¿Dónde apareció? (opcional)`, '');
-    if(nota===null) return;
-    try{
-      const q = Number(d.cantidad)||0, hoja = esHoja(it), corto = d.lado==='cortado';
-      await db.collection('movimientos').doc(cryptoId()).set({modulo:d.modulo||modulo(), itemId:it.id, itemNombre:it.nombre, tipo:'ajuste', motivo:'deudaAparecio', cantidad:q,
-        ...(hoja?{completasDelta:corto?0:q, cortadoDelta:corto?q:0}:{}), nota:`Apareció material faltante de la auditoría del ${new Date(d.fechaAuditoria||d.creado).toLocaleDateString('es-MX')}`+(nota.trim()?' · '+nota.trim():''),
-        fecha:new Date().toISOString(), estado:'aprobado', deudaId:id, creadoPor:getCurrentUserEmail?getCurrentUserEmail():''});
-      await db.collection('deudasAuditoria').doc(id).update({estado:'saldada', notaSaldo:'Apareció el material (se sumó al inventario)'+(nota.trim()?' · '+nota.trim():''), fechaSaldo:new Date().toISOString(), saldadaPor:getCurrentUserEmail?getCurrentUserEmail():'', sumadoAlInventario:true});
-      toast('📥 Material sumado al inventario y deuda cerrada.');
-    }catch(e){ alert('Error: '+e.message); }
-    return;
-  }
-  const nota = prompt(`Saldar deuda: ${fmtNum(d.cantidad)} ${d.unidad||''} de ${d.itemNombre} (${etiquetaLado(d.lado)}).\n\n¿Cómo se saldó? (ej. "Se descontó al responsable", "Apareció el material", "Se autorizó como merma")`, '');
-  if(nota===null) return;
-  try{
-    await db.collection('deudasAuditoria').doc(id).update({estado:'saldada', notaSaldo:nota.trim()||'Saldada', fechaSaldo:new Date().toISOString(), saldadaPor:getCurrentUserEmail?getCurrentUserEmail():''});
-  }catch(e){ alert('Error: '+e.message); }
-}
+async function renderFaltReg(tabs){ const mod = modulo(); let docs = [];
+  if(!document.getElementById('falt-reg')) $('#main').innerHTML = tabs + '<div class="card" id="falt-reg">Cargando…</div>';
+  try{ const sn = await db.collection('piezasPrueba').where('modulo','==',mod).get(); docs = sn.docs.map(d=>({id:d.id, ...d.data()})); }catch(e){ if(current==='hist') $('#main').innerHTML = tabs + `<div class="card">Error: ${e.message}</div>`; return; }
+  if(current!=='hist' || histTab!=='deuda' || modulo()!==mod) return;
+  actasCache = {mod, docs:docs.filter(x=>ACTA_TIPOS[x.tipo]).sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||'')))}; // para bajar el PDF desde aquí
+  const L = faltRegCalc(docs, deudas), V = _faltMas ? L : L.slice(0,8), dia = d => new Date(d+'T12:00:00').toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short'}).replace(/\./g,'').replace(/^./,c=>c.toUpperCase());
+  const det = e => { const C = {}; e.filas.forEach(x=>(C[x.g]=C[x.g]||[]).push(x)); const ks = Object.keys(C).sort((a,b)=>(a==='')-(b==='') || C[b].reduce((t,x)=>t+x.h,0)-C[a].reduce((t,x)=>t+x.h,0));
+    return ks.map(k=>`<div style="margin-top:10px;font-weight:900;font-size:15px">${k?`<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:5px;border:1px solid #9ca3af;background:${/MDF/i.test(k)?'#a0785a':(SWATCH_COLOR[k]||'#ccc')}"></span>${herrEsc(nomVer(k))}`:'Herrajes'}</div>${C[k].sort((a,b)=>b.h-a.h||b.q-a.q).map(x=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:14.5px;border-top:1px solid var(--line);padding:5px 0"><span>${herrEsc(x.n)}${x.cob?' <b style="color:#b45309">cobrado</b>':''}${x.apar?' <b style="color:#16a34a">apareció</b>':''}</span><strong style="white-space:nowrap">${fmtNum(x.q)}${x.u?' '+herrEsc(x.u):''}</strong></div>`).join('')}`).join(''); };
+  $('#main').innerHTML = tabs + `<div class="card" id="falt-reg"><div style="font-size:18px;font-weight:900">📒 Registro de faltantes · ${mod}</div><p class="hint" style="margin:3px 0 0">Lo que faltó en cada auditoría. Solo para consultar: no tienes que hacer nada.</p>
+    ${L.length?`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn small" style="flex:1;margin:0;min-height:46px;background:#b91c1c" onclick="faltRegPDF()">📄 PDF de ${mod}</button>${esAdmin()?'<button class="btn small" style="flex:1;margin:0;min-height:46px;background:transparent;color:#b91c1c;border:2px solid #b91c1c;box-shadow:none" onclick="faltRegPDF(true)">📄 PDF de todos</button>':''}</div>`:''}
+    ${V.length ? V.map(e=>{ const T = faltRegTotal(e); return `<details style="margin-top:10px;border:1.5px solid var(--line);border-radius:14px;padding:11px 13px" ${_faltAb[e.id]?'open':''} ontoggle="_faltAb['${e.id}']=this.open"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b style="font-size:16px">${dia(e.dia)}</b><span class="hint" style="display:block;margin:1px 0 0">${e.t}</span></span><span style="text-align:right;font-size:14.5px;line-height:1.3">${T.txt.length?T.txt.map((x,i)=>i?`<span style="display:block" class="hint">${x}</span>`:`<b style="font-size:16px;color:#dc2626">${x}</b>`).join(''):'<b style="color:#16a34a">No faltó nada</b>'}</span></summary>${det(e)}${e.pdf?`<button class="btn small" style="width:100%;margin-top:12px;background:#0e7490" onclick="actaPDF('${e.id}')">📄 PDF de esta auditoría</button>`:''}</details>`; }).join('') : '<p class="hint">Todavía no hay faltantes guardados en este módulo.</p>'}
+    ${L.length>V.length?`<button class="btn small" style="width:100%;margin-top:10px;background:transparent;color:var(--brand);border:1.5px solid var(--line);box-shadow:none" onclick="_faltMas=true;renderHist()">Ver las ${L.length-V.length} de antes</button>`:''}</div>`; }
 
 // Fila extra en el historial de auditorías para hojas: completas y cortado por separado.
 function detalleLadosHtml(r){
@@ -9671,9 +9662,9 @@ async function renderActas(){
     if(d.tipo==='actaRegreso') return `<div style="margin-top:4px"><strong>${String(d.descripcion||'').split(' · ').slice(0,3).join(' · ')}</strong>${d.calle?` · 📍 ${escCalle(d.calle)}`:''}</div>
       ${(d.herrajes||[]).map(h=>`<div style="display:flex;justify-content:space-between;font-size:13.5px;border-top:1px solid var(--line);padding:2px 0"><span>${nom(h.itemId)} · regresan ${fmtNum(h.q)}</span><span style="color:${h.tengo<h.q?'#dc2626':'#16a34a'}">${h.tengo<h.q?'tiene '+fmtNum(h.tengo):'✔ los tiene'}</span></div>`).join('')}
       ${(d.piezas||[]).map(r=>`<div style="display:flex;justify-content:space-between;font-size:13.5px;border-top:1px solid var(--line);padding:2px 0"><span>${r.n==='Melamina (toda)'?'Melamina '+nom(r.itemId).replace('Melamina ',''):fmtNum(r.q)+' '+r.n+' '+(r.dim||'')}</span><span>${VD_TXT[r.d]||r.d}</span></div>`).join('')}`;
-    if(d.tipo==='audVerif'){ const RS = {ok:'✅ aceptada', deuda:'💰 deuda', recontar:'🔁 recontar'};
+    if(d.tipo==='audVerif'){ const RS = {ok:'✅ aceptada', deuda:'💰 cobrado', recontar:'🔁 recontar'};
       return `<div class="hint" style="margin:4px 0">${d.total} renglones revisados · ${(d.difs||[]).length} diferencia(s)${(d.sx||[]).length?` · <b style="color:#c2410c">🧩 ${d.sx.reduce((t,x)=>t+(Number(x.q)||0),0)} pieza(s) sin explicar (en el PDF)</b>`:''}</div>` + ((d.difs||[]).length ? (d.difs||[]).map(x=>{ const rs = (d.resol||{})[x.k]; return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;border-top:1px solid var(--line);padding:3px 0"><span>${x.grupo.replace('Piezas · ','')} · ${x.n}${rs?` <b>${RS[rs.acc]}</b>`:''}</span><strong style="white-space:nowrap;color:${x.sep||x.dif<0?'#dc2626':'#0369a1'}">${x.sep?(x.nota||'revisar'):`${fmtNum(x.teo)} → ${fmtNum(x.fis)} (${x.dif>0?'+':''}${fmtNum(x.dif)})`}</strong></div>`; }).join('') : '<div class="hint">✅ Todo cuadró</div>'); }
-    if(d.tipo==='hojaDia'){ const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; }); const RS = {ok:'✅ aceptada', deuda:'💰 deuda', recontar:'🔁 recontar'};
+    if(d.tipo==='hojaDia'){ const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; }); const RS = {ok:'✅ aceptada', deuda:'💰 cobrado', recontar:'🔁 recontar'};
       return (d.grupos||[]).map(g=>`<div style="margin-top:6px;font-weight:800;font-size:13px">${g.t}</div>${g.rows.map(r=>{ const x = df[r.k], rs = (d.resol||{})[r.k]; return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;border-top:1px solid var(--line);padding:2px 0"><span>${r.n}${x?`<span style="display:block;color:#dc2626;font-weight:700">${x.sep?'':'tiene '+fmtNum(x.tengo)+' · '}${x.motivo}${rs?' · '+RS[rs.acc]:' · por decidir'}</span>`:''}</span><strong style="white-space:nowrap">${r.sep?'':fmtNum(r.t)+' → '+fmtNum(r.d)}</strong></div>`; }).join('')}`).join(''); }
     if(d.tipo==='actaEntrega'){ const ob = new Set(((d.firma&&d.firma.objeciones)||[]).map(o=>o.k)), nt = {}; ((d.firma&&d.firma.objeciones)||[]).forEach(o=>{ nt[o.k]=o.nota; });
       return (d.grupos||[]).map(g=>`<div style="margin-top:6px;font-weight:800;font-size:13px">${g.t}</div>${g.rows.map(r=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px;border-top:1px solid var(--line);padding:2px 0"><span>${r.n}${ob.has(r.k)?`<span style="display:block;color:#dc2626;font-weight:700">❌ ${String(nt[r.k]||'').replace(/</g,'&lt;')}</span>`:''}</span><strong>${fmtNum(r.q)}</strong></div>`).join('')}`).join(''); }
@@ -9721,7 +9712,7 @@ async function actaPDF(id){
     const neg = (d.difs||[]).filter(x=>!x.sep && !x.cuadre && x.dif<0).sort((a,b)=>a.dif-b.dif), pos = (d.difs||[]).filter(x=>!x.sep && !x.cuadre && x.dif>0), sepx = (d.difs||[]).filter(x=>x.sep), cua = (d.difs||[]).filter(x=>x.cuadre);
     S.seccion(pdfS('Lo que falta (diferencia negativa)'), pdfS(neg.length?neg.length+' renglon(es) con menos de lo que dice la app':'No falta nada'), ROJ);
     // v324: columna con lo que Dirección decidió (Aceptada / Deuda / Recontar / pendiente).
-    const decid = x => { const r = (d.resol||{})[x.k]; return r ? {t:pdfS({ok:'Aceptada', deuda:'Deuda', recontar:'Recontar'}[r.acc]||r.acc), b:true, col:r.acc==='deuda'?ROJ:r.acc==='recontar'?[180,83,9]:VER} : {t:'Por decidir', col:[120,120,120]}; };
+    const decid = x => { const r = (d.resol||{})[x.k]; return r ? {t:pdfS({ok:'Aceptada', deuda:'Cobrado', recontar:'Recontar'}[r.acc]||r.acc), b:true, col:r.acc==='deuda'?ROJ:r.acc==='recontar'?[180,83,9]:VER} : {t:'Por decidir', col:[120,120,120]}; };
     if(neg.length) S.tabla([{t:'Articulo',w:104},{t:'Debe haber',w:26},{t:'Hay',w:26},{t:'Falta',w:26}], neg.map(x=>[{t:nombreDif(x), b:true}, String(fmtNum(x.teo)), String(fmtNum(x.fis)), {t:String(fmtNum(x.dif)), col:ROJ, b:true}]), ROJ);
     if(sepx.length) S.tabla([{t:'Material separado / sobrantes que no estan completos',w:182}], sepx.map(x=>[pdfS(x.n+(x.nota?' - '+x.nota:''))]), ROJ);
     // v341: piezas que se instalaron y nadie anotó en la hoja de corte: no salen arriba; aquí con lo que contestó el coordinador y tu decisión.
@@ -9751,7 +9742,7 @@ async function actaPDF(id){
     if((d.arm||[]).length) S.tabla([{t:'Muebles armados contados',w:150},{t:'Cant.',w:32}], d.arm.map(a=>[pdfS(a.descripcion||a.tipo), String(fmtNum(a.cantidad))]), C);
     GS.filter(g=>!esH(g) && !esHe(g)).forEach(g=>tablaG(g, C));
   } else if(d.tipo==='hojaDia'){
-    const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; }); const RS = {ok:'aceptada', deuda:'DEUDA', recontar:'recontar'};
+    const df = {}; (d.difs||[]).forEach(x=>{ df[x.k]=x; }); const RS = {ok:'aceptada', deuda:'COBRADO', recontar:'recontar'};
     (d.grupos||[]).forEach(g=>S.tabla([{t:pdfS(g.t),w:84},{t:'Tenia',w:18},{t:'+/-',w:16},{t:'Debe',w:18},{t:'Tiene?',w:46}], g.rows.map(r=>{ const x = df[r.k], rs = (d.resol||{})[r.k], dif = r.sep?'':fmtNum(r.d-r.t);
       return [pdfS(r.n), r.sep?'':String(fmtNum(r.t)), r.sep?'':(dif?(dif>0?'+':'')+dif:'-'), r.sep?'':String(fmtNum(r.d)), x?{t:pdfS('NO '+(x.sep?'':fmtNum(x.tengo)+' ')+x.motivo+(rs?' ('+RS[rs.acc]+')':'')), col:ROJ, b:true}:{t:d.firma?'SI':'', col:VER}]; }), C));
     S.vacio(pdfS('Revise todo mi inventario. Las diferencias tienen su motivo.'));
@@ -9929,7 +9920,7 @@ async function actaEntFirmar(){
 // Cada mañana, antes de capturar, el coordinador revisa TODO su inventario renglón por renglón:
 // tenías (lo que dijo la app al firmar la hoja anterior o el acta) + entró − salió = debes tener → ¿lo tienes?
 // "Tenías" SIEMPRE es lo de la app: un faltante no se borra solo. Dirección decide cada diferencia:
-// ✅ aceptar (se da de baja como merma), 💰 deuda (baja + deuda) o 🔁 recontar (sale marcado mañana).
+// ✅ aceptar (se da de baja como merma), 💰 cobrar (baja + marca de cobrado en el registro, v395) o 🔁 recontar (sale marcado mañana).
 // v298 (pedido por el usuario): Dirección aprueba a medio día, así que la Hoja del día cuenta TODO lo que el
 // coordinador capturó (aprobado y pendiente; lo rechazado no). Si Dirección rechaza algo, la siguiente hoja ya no lo cuenta.
 const hdCuenta = m => cuentaEnInventario(m) || m.estado==='pendiente';
@@ -10242,15 +10233,15 @@ function hdDifsHtml(mod){
   return `<div class="card" id="hd-difs" style="padding:12px;border:2px solid #ca8a04"><div style="font-size:16px;font-weight:900">💰 Diferencias por decidir (${xs.length})</div><p class="hint" style="margin:2px 0 0">Tú decides cada una. Nada se cobra solo.</p>
     ${(()=>{ const au = [...new Set(xs.filter(x=>x.h.tipo==='audVerif').map(x=>x.h.id))]; return au.map(id=>{ const ys = xs.filter(x=>x.h.id===id), nF = ys.filter(x=>!x.d.sep && x.d.dif<0).length, nS = ys.filter(x=>!x.d.sep && x.d.dif>0).length, rv = audRevHtml(ys[0].h);
       if(rv.falta) return rv.html+(rv.falta>0?`<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:#94a3b8" onclick="toast('Contesta primero las preguntas de arriba');const e=document.getElementById('aud-rev');if(e)e.scrollIntoView({behavior:'smooth'})">Aplicar · contesta ${rv.falta} primero</button>`:'');
-      return rv.html+`<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:linear-gradient(135deg,#0e7490,#155e75)" onclick="hdAplicarAud('${id}')">⚡ Aplicar toda la auditoría<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → 💰 deuda · ${nS} sobrante(s) → ✅ se suman</span></button>
-        <button class="btn" style="width:100%;min-height:50px;margin-top:6px;background:#16a34a" onclick="hdAplicarAud('${id}', true)">✅ Aplicar toda SIN COBRAR<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → se dan de baja sin deuda · ${nS} sobrante(s) → se suman</span></button>
-        <div class="hint" style="margin:4px 0 0">Los dos dejan el inventario y las piezas como contaste. Si alguna la quieres distinta (cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
+      return rv.html+`<button class="btn" style="width:100%;min-height:50px;margin-top:8px;background:linear-gradient(135deg,#0e7490,#155e75)" onclick="hdAplicarAud('${id}')">⚡ Aplicar toda la auditoría<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → 💰 cobrados · ${nS} sobrante(s) → ✅ se suman</span></button>
+        <button class="btn" style="width:100%;min-height:50px;margin-top:6px;background:#16a34a" onclick="hdAplicarAud('${id}', true)">✅ Aplicar toda SIN COBRAR<br><span style="font-size:12.5px;font-weight:600">${nF} faltante(s) → se dan de baja · ${nS} sobrante(s) → se suman</span></button>
+        <div class="hint" style="margin:4px 0 0">Los dos dejan el inventario y las piezas como contaste, y lo que faltó queda en el 📒 Registro de faltantes. Si alguna la quieres distinta (cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
     ${xs.map(({h,d})=>`<div style="margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--line)"><strong>${d.grupo.replace(/^Piezas[^·]*· /,'')} · ${d.n}</strong>
       ${h.tipo==='audVerif'?'<div class="hint" style="margin:0;font-weight:800">🔍 Auditoría</div>':''}<div style="font-size:14px">${d.sep?(d.nota?'“'+d.nota+'”':'No está completo'):`Debía tener <strong>${fmtNum(d.d!=null?d.d:d.teo)}</strong> · tiene <strong>${fmtNum(d.tengo!=null?d.tengo:d.fis)}</strong> · <strong style="color:${d.dif<0?'#dc2626':'#16a34a'}">${d.dif>0?'+':''}${fmtNum(d.dif)}</strong>`}</div>
       <div class="hint" style="margin:2px 0 0">${d.motivo?'“'+d.motivo+'” · ':''}${fCorta(h.dia||diaLocal(h.fecha))}${d.ciego?` · 🔢 lo contó sin ver el número${d.conto1!=null && d.conto1!==d.tengo?` (primero dijo ${fmtNum(d.conto1)})`:' (2 veces)'}`:''}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
         <button class="btn small" style="margin:0;padding:2px;background:#16a34a" onclick="hdResolver('${h.id}','${q(d.k)}','ok')">✅ Aceptar</button>
-        <button class="btn small" style="margin:0;padding:2px;background:#ca8a04" ${d.dif>0||d.sep?'disabled':''} onclick="hdResolver('${h.id}','${q(d.k)}','deuda')">💰 Deuda</button>
+        <button class="btn small" style="margin:0;padding:2px;background:#ca8a04" ${d.dif>0||d.sep?'disabled':''} onclick="hdResolver('${h.id}','${q(d.k)}','deuda')">💰 Cobrar</button>
         <button class="btn small" style="margin:0;padding:2px;background:#3E5CDE" onclick="hdResolver('${h.id}','${q(d.k)}','recontar')">🔁 Recontar</button></div>
       ${h.tipo==='audVerif' && esAdmin() && !d.sep && !d.cuadre && !String(d.k).startsWith('corr') ? `<button class="btn small" style="width:100%;margin:6px 0 0;background:transparent;color:#0369a1;border:1.5px solid #0369a1;box-shadow:none" onclick="hdCorregirConteo('${h.id}','${q(d.k)}')">✏️ Me equivoqué al contar: corregir lo que hay</button>` : ''}</div>`).join('')}</div>`;
 }
@@ -10279,7 +10270,7 @@ async function hdAplicarAud(hid, sinCobro){ // v352: sinCobro = los faltantes se
   if(h.tipo==='audVerif'){ let ex = _audRevEx[hid]; try{ ex = ex || await audRevCargar(h); }catch(e){ ex = {merma:{}, puertas:{}}; } const nR = audRevCards(h, ex).filter(c=>!audRevOk(h,c)).length; // v387
     if(nR){ renderHome(); return alert(`🔎 Antes de aplicar, contesta ${nR===1?'la pregunta':'las '+nR+' preguntas'} de «Antes de aplicar».`); } }
   const F = ys.filter(d=>!d.sep && d.dif<0 && !d.cuadre), S = ys.filter(d=>!d.sep && (d.dif>0 || (d.cuadre && d.dif<0))), P = ys.filter(d=>d.sep || Math.abs(d.dif||0)<0.0005);
-  if(!confirm(`⚡ Aplicar toda la auditoría de ${h.modulo}\n\n${sinCobro?'✅ '+F.length+' faltante(s): se dan de baja SIN deuda':'💰 '+F.length+' faltante(s): se dan de baja y quedan como DEUDA del coordinador'}\n✅ ${S.length} sobrante(s) o cuadre del cortado: se suman o ajustan, sin deuda${P.length?'\n🔁 '+P.length+' de material separado: quedan para recontar':''}\n\n¿Aplicar?`)) return;
+  if(!confirm(`⚡ Aplicar toda la auditoría de ${h.modulo}\n\n${sinCobro?'✅ '+F.length+' faltante(s): se dan de baja y quedan en el registro':'💰 '+F.length+' faltante(s): se dan de baja y quedan en el registro como COBRADOS'}\n✅ ${S.length} sobrante(s) o cuadre del cortado: se suman o ajustan, sin deuda${P.length?'\n🔁 '+P.length+' de material separado: quedan para recontar':''}\n\n¿Aplicar?`)) return;
   _hdAplicando = true; toast('Aplicando… no cierres la app'); let n = 0;
   try{
     for(const d of F){ await hdResolver(hid, d.k, sinCobro?'ok':'deuda', true); n++; }
@@ -10416,7 +10407,7 @@ async function hdResolver(hid, k, acc, silencio){
   if(!silencio && await audTardeAntes(hid)) return; // v360
   const h = _hdDifs.docs.find(x=>x.id===hid); if(!h) return; const d = (h.difs||[]).find(x=>x.k===k); if(!d) return;
   const it = CATALOGO.find(i=>i.id===d.itemId)||{}, quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
-  const TXT = {ok:d.sep?'Aceptar: no se mueve nada':(d.cuadre?(d.dif>0?'Aceptar: el cortado sube a lo contado (sin deuda)':'Aceptar: el cortado baja a lo contado (sin deuda)'):(d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja como merma (sin deuda)')), deuda:'Deuda: se da de baja y queda como deuda del coordinador', recontar:d.cuadre?'Recontar: no se mueve nada; te sale en «Por decidir» para terminarlo':'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'}; // v383
+  const TXT = {ok:d.sep?'Aceptar: no se mueve nada':(d.cuadre?(d.dif>0?'Aceptar: el cortado sube a lo contado (sin deuda)':'Aceptar: el cortado baja a lo contado (sin deuda)'):(d.dif>0?'Aceptar: se SUMA lo que tiene de más':'Aceptar: se da de baja y queda en el registro de faltantes')), deuda:'Cobrar: se da de baja y queda en el registro de faltantes marcado como cobrado', recontar:d.cuadre?'Recontar: no se mueve nada; te sale en «Por decidir» para terminarlo':'Recontar: no se mueve nada; mañana sale marcado para contarlo otra vez'}; // v383
   if(!silencio && !confirm(`${d.n}\n${d.sep?'':'Diferencia: '+(d.dif>0?'+':'')+fmtNum(d.dif)+'\n'}\n${TXT[acc]}\n\n¿Seguir?`)) return;
   if(d.teo!=null && d.d==null){ d.d = d.teo; d.tengo = d.fis; d.motivo = d.motivo || 'Auditoría'; }
   try{
@@ -10623,6 +10614,34 @@ function tuDiaCoordHtml(){
   </div>`;
 }
 // El Inicio completo del coordinador con sistema nuevo (lo llama renderHome).
+// ===== v395 · 🧩 Mis piezas: cuántas debe tener el coordinador (Dirección, 28-dic: «que los coordinadores puedan checar sus piezas que deben de tener cuando ocupen») =====
+// Hasta aquí el inventario de piezas era solo de Dirección y el coordinador nada más las veía en su Hoja del día. Es el mismo número de la hoja (`pzpYa`): sueltas y armadas juntas.
+// Solo enseña. Mientras no cuenta las piezas del día (v394) no se abre: si viera el número antes, el conteo no serviría.
+let mpV = null;
+function mpHay(){ return !!modulo() && sisNuevoMod(modulo()) && esCoordinador(); }
+function mpBtnHtml(){ return mpHay() ? `<button class="btn" style="margin-top:10px;width:100%;min-height:52px;background:#0e7490" onclick="mpAbrir()">🧩 Piezas que debo tener</button>` : ''; }
+function mpCerrar(){ mpV = null; const o = document.getElementById('mp-ov'); if(o) o.remove(); }
+async function mpAbrir(){ const mod = modulo(); if(!mpHay()) return; v360Ov('mp-ov', '<div style="padding:18px 6px;font-size:17px;font-weight:800">Sacando tus piezas…</div>', '#0e7490');
+  try{ hojaDiaCargar(); for(let i=0; i<12 && !(_hojaDia.mod===mod && _hojaDia.acta); i++) await new Promise(z=>setTimeout(z,150)); // recién abierta la app, la hoja de hoy todavía no carga
+    const H = _hojaDia, falta = hojaDiaToca() && !(H.doc && (H.doc.ciegoRes || !(H.doc.ciegos||[]).length));
+    if(falta){ v360Ov('mp-ov', `<div style="padding:0 4px 6px"><div style="font-size:21px;font-weight:900;line-height:1.2">Primero cuenta tus ${HDC_N} piezas de hoy</div><div style="font-size:16px;line-height:1.4;margin-top:8px">En cuanto las cuentes, aquí ves cuántas debes tener de todas.</div><button class="btn" style="width:100%;min-height:54px;margin-top:14px;font-size:17px;background:#3E5CDE" onclick="mpCerrar();hojaDiaAbrir()">Ir a mi Hoja del día</button></div>`, '#0e7490'); return; }
+    await pzpCargar(mod); if(!document.getElementById('mp-ov') || modulo()!==mod) return; const R = pzpCalcular(pzpYa(pzpD)); if(!R) throw new Error('este módulo todavía no tiene inventario de piezas');
+    const C = {}; Object.keys(R.N).forEach(k=>{ const N = R.N[k], q = fmtNum(R.T[k]||0); if(Math.abs(q)<0.005) return; const id = N.itemId; (C[id]=C[id]||[]).push({n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), q, a:N.area}); });
+    const ids = Object.keys(C).sort((a,b)=>/^mdf/.test(a)-/^mdf/.test(b) || (pzpColor(b)==='Blanco')-(pzpColor(a)==='Blanco') || pzpColor(a).localeCompare(pzpColor(b))); ids.forEach(id=>C[id].sort((a,b)=>b.a-a.a));
+    mpV = {mod, C, ids, id:mpV && C[mpV.id] ? mpV.id : ids[0], en:new Date()}; mpPintar();
+  }catch(e){ v360Ov('mp-ov', `<div style="padding:12px 6px;font-size:16px">No se pudo sacar: ${herrEsc(e.message||e)}</div>`, '#0e7490'); } }
+function mpPunto(id, t){ return `<span style="display:inline-block;width:${t}px;height:${t}px;border-radius:50%;flex:none;border:1px solid #9ca3af;background:${/^mdf/.test(id)?'#a0785a':(SWATCH_COLOR[pzpColor(id)]||'#ccc')}"></span>`; }
+function mpPintar(){ const V = mpV; if(!V) return; const xs = V.C[V.id]||[];
+  v360Ov('mp-ov', `<div style="padding:0 4px 6px"><div style="font-size:21px;font-weight:900;line-height:1.2">Piezas que debes tener</div><div class="hint" style="margin:3px 0 0;font-size:14px">${V.mod} · ${V.en.toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'})} · sueltas y en muebles armados, juntas</div>
+    <div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:12px">${V.ids.map(id=>`<button onclick="mpV.id='${id}';mpPintar()" style="cursor:pointer;display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 11px;border-radius:12px;font:inherit;font-size:14.5px;font-weight:800;border:2px solid ${id===V.id?'#0e7490':'var(--line)'};background:${id===V.id?'#0e7490':'var(--card)'};color:${id===V.id?'#fff':'var(--ink)'}">${mpPunto(id,14)}${herrEsc(nomVer(pzpColor(id)))}</button>`).join('')}</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:16px;font-size:18px;font-weight:900">${mpPunto(V.id,18)}${herrEsc(nomVer(pzpColor(V.id)))}</div>
+    ${xs.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding:9px 0"><span style="font-size:16px;line-height:1.25">${herrEsc(x.n)}${x.q<0?'<span style="display:block;font-size:13px;font-weight:700;color:#dc2626">Se instaló más de lo anotado: falta la hoja de corte</span>':''}</span><strong style="font-size:22px;white-space:nowrap${x.q<0?';color:#dc2626':''}">${fmtNum(x.q)}</strong></div>`).join('')}
+    <div class="hint" style="margin:12px 0 0;font-size:14px;line-height:1.4">Lo que se corta hoy se suma cuando anotas la hoja de corte. Si una pieza no sale, la app dice que no tienes.</div>
+    <button class="btn" style="width:100%;min-height:52px;margin-top:12px;background:transparent;color:#0e7490;border:2px solid #0e7490;box-shadow:none" onclick="mpPDF()">📄 Bajar todas en PDF</button></div>`, '#0e7490'); }
+async function mpPDF(){ const V = mpV; if(!V) return; if(!(window.jspdf && window.jspdf.jsPDF)) return alert('No se pudo cargar el generador de PDF. Revisa tu conexión a internet.');
+  const AZU = [14,116,144], f = V.en.toLocaleString('es-MX',{weekday:'long', day:'numeric', month:'long', hour:'numeric', minute:'2-digit'}), S = herrPdfBase(pdfS('Closets Vera · Piezas que debes tener · '+V.mod), pdfS(f+' · sueltas y en muebles armados, juntas'), AZU);
+  V.ids.forEach(id=>{ S.banda(pdfS(nomVer(pzpColor(id))), '', AZU); S.tabla([{t:'Pieza',w:102},{t:'Debes tener',w:36},{t:'Conté',w:44}], V.C[id].map(x=>[pdfS(x.n), {t:String(fmtNum(x.q)).replace('−','-'), b:true, col:x.q<0?[185,28,28]:undefined}, '']), AZU); });
+  await S.fin(`Piezas_${pdfS(V.mod)}_${fechaHoyLocal()}.pdf`, pdfS('Closets Vera · Piezas que debes tener · '+V.mod)); }
 function renderHomeCoordNuevo(o){
   aplicarPermisosUI();
   const ccAcc = (modoCierreConteo() || ccResultadoPendiente().length) ? ccHomeBannerHtml() : '';
@@ -10691,18 +10710,20 @@ function novedadesCoordOk(){
   const ov = document.getElementById('nov-ov'); if(ov) ov.remove();
   window.scrollTo(0,0); novedadesCoord();
 }
-// v394 · Lo nuevo, corto (una sola vez por celular y usuario; el que nunca ha entrado ve primero el de arriba).
-const nov394Clave = () => novedadesClave().replace('nov356','nov394');
-function nov394(){ try{ if(localStorage.getItem(nov394Clave())==='1'){ _novVisto = true; return; } }catch(e){ _novVisto = true; return; }
-  const f = (c, t, s) => `<div style="margin-top:12px;padding:12px;border-radius:14px;border:2px solid ${c}"><div style="font-size:17px;font-weight:900;line-height:1.25">${t}</div><div style="font-size:15px;line-height:1.4;margin-top:4px">${s}</div></div>`;
+// v394 · Lo nuevo, corto (una sola vez por celular y usuario; el que nunca ha entrado ve primero el de arriba). Desde v395 cada cosa lleva su versión y solo
+// sale lo que esa persona no ha visto: para la siguiente versión, agrega su renglón a NOV y listo.
+const NOV = [['394','#3E5CDE','En la mañana cuentas 3 piezas','Antes de tu Hoja del día, la app te dice cuáles. Escribe cuántas hay, sueltas y en armados.'],
+  ['394','#ca8a04','Si el papel del cortador no da lo mismo que tu cierre','Cuentas otra vez el montón de ese color y la app te dice qué corregir.'],
+  ['394','#0e7490','Puertas: ¿usaste tiras de marco que ya estaban cortadas?','Te lo pregunta al capturar la puerta. Si salieron de hoja, déjalo en No.'],
+  ['395','#0e7490','Ya puedes ver tus piezas cuando quieras','📦 Inventario → «Piezas que debo tener». En la mañana se abre después de contar tus 3 piezas.']];
+const novVerClave = v => novedadesClave().replace('nov356','nov'+v);
+function nov394(){ let L; try{ L = NOV.filter(x=>localStorage.getItem(novVerClave(x[0]))!=='1'); }catch(e){ L = []; } if(!L.length){ _novVisto = true; return; }
   const ov = document.createElement('div'); ov.id = 'nov-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
-  ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0"><div style="font-size:24px;font-weight:900;line-height:1.2">Hay 3 cosas nuevas</div>
-    ${f('#3E5CDE','En la mañana cuentas 3 piezas','Antes de tu Hoja del día, la app te dice cuáles. Escribe cuántas hay, sueltas y en armados.')}
-    ${f('#ca8a04','Si el papel del cortador no da lo mismo que tu cierre','Cuentas otra vez el montón de ese color y la app te dice qué corregir.')}
-    ${f('#0e7490','Puertas: ¿usaste tiras de marco que ya estaban cortadas?','Te lo pregunta al capturar la puerta. Si salieron de hoja, déjalo en No.')}
+  ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0"><div style="font-size:24px;font-weight:900;line-height:1.2">${L.length===1?'Hay algo nuevo':`Hay ${L.length} cosas nuevas`}</div>
+    ${L.map(x=>`<div style="margin-top:12px;padding:12px;border-radius:14px;border:2px solid ${x[1]}"><div style="font-size:17px;font-weight:900;line-height:1.25">${x[2]}</div><div style="font-size:15px;line-height:1.4;margin-top:4px">${x[3]}</div></div>`).join('')}
     <button class="btn" style="width:100%;min-height:54px;margin-top:14px;font-size:17px;background:#16a34a" onclick="nov394Ok()">Entendido</button></div>`;
   document.body.appendChild(ov); }
-function nov394Ok(){ _novVisto = true; try{ localStorage.setItem(nov394Clave(), '1'); }catch(e){} const ov = document.getElementById('nov-ov'); if(ov) ov.remove(); window.scrollTo(0,0); }
+function nov394Ok(){ _novVisto = true; try{ NOV.forEach(x=>localStorage.setItem(novVerClave(x[0]), '1')); }catch(e){} const ov = document.getElementById('nov-ov'); if(ov) ov.remove(); window.scrollTo(0,0); }
 // 📜 Historial del coordinador: lo que ya pasó en su módulo, en un solo lugar.
 function renderHistCoord(){
   current = 'hist';
@@ -10727,7 +10748,8 @@ function renderMasCoordNuevo(){
       ${t('⛽','Gasolina','Cargas y presupuesto de la semana',"irA('gas')",'#0d7468')}
       ${t('📊','Reportes','Reporte del día en PDF',"irA('rep')",'#3E5CDE')}
       ${t('📐','Despiece','Piezas de cada modelo',"irA('desp')",'#2c46b8')}
-      ${t('❓','¿Cómo hago…?','Las 10 dudas más comunes',"ayudaAbrir()",'#0f766e')}
+      ${mpHay()?t('🧩','Mis piezas','Cuántas debo tener de cada una',"mpAbrir()",'#0e7490'):''}
+      ${t('❓','¿Cómo hago…?','Las dudas más comunes',"ayudaAbrir()",'#0f766e')}
     </div>`;
 }
 // ===== v341 · Etapa 5: «❓ ¿Cómo hago…?» y las mismas palabras (MODO REDISEÑO, 1-dic) =====
@@ -10739,7 +10761,7 @@ const AYUDA_DIR = [
   ['🗂️','Una instalación se capturó dos veces', ['En 🔍 Verificar abre la que sobra y toca «🗂️ Se capturó de más».','Te enseña las otras capturas de esa calle: revisa que de verdad sea la repetida.','Elige si su material regresa al inventario (lo normal) o no.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
   ['❌','No se instaló o se instaló otra cosa', ['No se hizo: en 🔍 Verificar toca «❌ No se instaló». El coordinador decide a dónde va el material y firma el Acta de regreso.','Otro modelo o faltó algo: toca «❓ No coincide». El coordinador captura lo que de verdad se instaló y te vuelve a salir.','La merma del acta te llega a ✅ Por decidir.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
   ['✅','Aprobar o rechazar lo pendiente', ['🏠 Hoy → «Por decidir» (lo rojo).','Ahí está, en una sola lista, todo lo que solo tú decides.','Toca el botón de cada renglón.'], "_dirPasoAbierto[2]=true;setView('home');window.scrollTo(0,0)"],
-  ['🧩','Piezas sin explicar', ['En ✅ Por decidir toca «🧩 Piezas sin explicar».','Lee lo que contestó el coordinador de cada pieza.','💰 Cobrar = deuda del coordinador (no vuelve a descontar material) · No cobrar = queda anotado.'], 'pzSxDirAbrir()'],
+  ['🧩','Piezas sin explicar', ['En ✅ Por decidir toca «🧩 Piezas sin explicar».','Lee lo que contestó el coordinador de cada pieza.','💰 Cobrar = queda en el registro de faltantes como cobrado (no vuelve a descontar material) · No cobrar = queda anotado.'], 'pzSxDirAbrir()'],
   ['✏️','Corregir un número mal capturado', ['Si la app ya lo encontró, sale en «Por decidir» con su botón «Corregir» o «Decidir» (un cierre que descontó de más, «no se cortó», una auditoría con datos que llegaron tarde o una puerta cortada que la auditoría quitó sin medir).','Si no: 🏠 Hoy → «Hacer un movimiento» → módulo → «✏️ Corregir un artículo».','Escribe el número correcto y el motivo.'], 'dirMovAbrir()'],
   ['✂️','Corregir la hoja de corte', ['🏠 Hoy → «Hacer un movimiento» → módulo → «✂️ Hoja de corte».','Cambia la fecha al día que quieres corregir.','Una pieza anotada con otro nombre: «🔁 Corregir pieza mal anotada», abajo en esa pantalla.'], 'dirMovAbrir()'],
   ['📋','Hacer la auditoría y sacar su PDF', ['Pestaña 📋 Auditoría → escoge el módulo → «▶ Empezar». El 📌 Paso 0 no es para la auditoría: va solo con el conteo inicial («🧮 Arrancar desde cero»).','Sigue sus pasos: 0 Antes de contar · 1 Lo que no se cuenta · 2 Armados · 3 Lo suelto · 4 Guardar.','En cada color mide los ♻️ retazos (ancho × alto × cuántos) y contesta 🚪 si está lo cortado para puertas que no se han instalado (no lo midas como retazo). Al aplicar, el renglón «Cortado: cuadre» deja el cortado igual a lo contado (no es deuda).','Al aplicarla, la auditoría es el nuevo punto de partida: lo de antes ya no te sale como pendiente. Si algo quedó sin terminar (un «Recontar» del cortado o una puerta cortada que no se midió), te sale en «Por decidir» con su botón.','Luego, en 📋 Auditoría → «💰 Diferencias por decidir»: primero contesta «🔎 Antes de aplicar» (la app te enseña solo lo raro: números muy distintos, lo que más falta, cortado que se va a quitar…) y entonces sale el botón de aplicar. Si se te pasó medir un retazo o una puerta cortada, ahí mismo toca «📐 Medir». El PDF queda en «Actas firmadas» → 🔍 Auditoría.'], 'audDirAbrir()'],
@@ -10748,6 +10770,7 @@ const AYUDA_DIR = [
 ];
 const AYUDA_COORD = [
   ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Cuenta en el taller las 3 piezas que te pide (sueltas y en armados). Si una no cuadra, la cuentas otra vez.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
+  ['🧩','Ver cuántas piezas debo tener', ['📦 Inventario → «Piezas que debo tener» (también en ☰ Más).','Toca el color. El número junta las sueltas y las de los muebles armados.','En la mañana se abre después de contar tus 3 piezas del día.'], "mpAbrir()"],
   ['🔧','Capturar una instalación', ['El mismo día: toca 🔧 Instalación.','Elige el mueble o la puerta, el color y escribe la calle (es obligatoria).','El material se descuenta al guardar. Dirección la verifica después.'], "irA('inst')"],
   ['📥','Capturar material que llegó', ['📥 Entró material → «Llegó material».','Di de dónde viene (proveedor u otro módulo) y cuánto llegó.','Si es un pedido, confírmalo en «Por llegar».'], "irA('mov',{tipo:'entrada'})"],
   ['🔄','Mandar o recibir de otro módulo', ['Mandar: 📤 Salió material → «Mandar a otro módulo».','Recibir: 📥 Entró material → «Me mandaron de otro módulo» y confirma lo que llegó.','Si ya lo contaste en tu cierre, elige «YA las conté en mi cierre».'], "irA('trasp')"],
@@ -14215,7 +14238,7 @@ function repGrupos(){
   ]});
   if(A || (SL && !ADM)) G.push({ic:'📋', t:'Auditoría', c:'#9333ea', items:[
     {t:'Última auditoría vs. teórico', s:modulo(), k:'auditoria ultima teorico fisico diferencias', js:"repAbrir('ultAud')"},
-    {t:'Faltantes (deuda)', s:'sin saldar', k:'faltantes deuda auditoria', js:"irA('hist',{tab:'deuda'})"},
+    {t:'Registro de faltantes', s:'por auditoría', k:'faltantes deuda auditoria registro', js:"irA('hist',{tab:'deuda'})"},
     ...(A ? [{t:'Material apartado sin definir', s:'rechazadas', k:'rechazadas apartado no se instalo coordinador pendiente definir material', js:"apMod='';irA('apart')"}] : []),
     ...(A ? [{t:'Revisar duplicados', s:'los 5 módulos', k:'duplicados doble toque repetido duplicado revisar', js:"dupMod='';irA('dup')"}] : [])
   ]});
@@ -15189,7 +15212,6 @@ function renderConf(){
 // ===== 📋 Auditoría en el Inicio de Dirección (confirmado por el usuario, v178): aparte y arriba =====
 function audHomeCardHtml(){
   if(!esAdmin()) return '';
-  const nDeuda = enDirModo() ? (_dirDeudas||[]).length : deudas.filter(d=>d.estado!=='saldada').length;
   const abiertos = MODULOS.filter(m=>conteoAbiertoHoy(m.nombre)).length;
   const b = (t, js, extra) => `<button onclick="${js}" style="position:relative;text-align:left;padding:11px 10px;border-radius:12px;border:0;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer">${t}${extra?`<span style="position:absolute;top:-7px;right:-5px;background:#facc15;color:#111;font-size:11px;font-weight:900;border-radius:10px;padding:2px 7px">${extra}</span>`:''}</button>`;
   return `<div class="card" style="background:linear-gradient(135deg,#5b21b6,#7c3aed);color:#fff;border:0">
@@ -15198,7 +15220,7 @@ function audHomeCardHtml(){
       ${b('🔍 Hacer auditoría', "irA('aud')")}
       ${b('🔓 Abrir conteo', "irA('conteo')", abiertos ? abiertos+' abierto' : '')}
       ${b('🗂️ Auditorías pasadas', "irA('hist',{tab:'aud'})")}
-      ${b('📉 Faltantes (deuda)', "irA('hist',{tab:'deuda'})", nDeuda ? String(nDeuda) : '')}
+      ${b('📒 Registro de faltantes', "irA('hist',{tab:'deuda'})")}
     </div>${audBorradoresHtml()}</div>`;
 }
 function audIrConteo(){ irA('conteo'); }
@@ -15229,7 +15251,7 @@ function volverDireccion(){ dirModo = true; renderModBar(); ajustarNavSticky(); 
 function irElegirModulo(v){ renderElegirModulo(v||'home'); window.scrollTo(0,0); }
 // Cómo va cada módulo, en pocas palabras (para los botones de "Entrar a un módulo").
 let _dirAprItems = [], _dirAprCargado = false, _aprBase = false;
-let _dirAprPorMod = null, _dirDeudas = null, _dirCargando = false, _dirCargadoT = 0;
+let _dirAprPorMod = null, _dirCargando = false, _dirCargadoT = 0;
 // v341 · 🚦 Bandeja de Dirección: lo que antes solo veías entrando a cada módulo.
 let _dirRotos = [], _dirDifs = {}, _dirHC = {}, _dirHCT = 0, _dirCpz = 0;
 // v341 · Etapa 2: hoja del día firmada hoy por módulo y colores donde las piezas no cuadran con el cortado (≥ 1 hoja).
@@ -15384,7 +15406,7 @@ async function cargarPendDir(forzar){
     try{ _dirVers = (await db.collection('versiones').get()).docs.map(d=>({id:d.id,...d.data()})); }catch(e){ _dirVers = []; }
     try{ const hace2 = new Date(Date.now()-2*864e5).toISOString(), sbs = (await db.collection('sobrantes').get()).docs.map(d=>({id:d.id,...d.data()})); _dirSobPu = sobPuertasSinRegistrar(sbs).filter(x=>(x.fecha||'')<hace2);
       _dirSobAnt = {}; sbs.filter(x=>x.estado==='abierto' && x.modulo && sisNuevoMod(x.modulo) && Object.keys(x.restante||{}).some(k=>Number(x.restante[k])>0.0005)).forEach(x=>{ _dirSobAnt[x.modulo] = (_dirSobAnt[x.modulo]||0) + 1; }); }catch(e){}
-    const [snapMov, snapLog, snapDeu, snapRI] = await Promise.all([db.collection('movimientos').get(), db.collection('instalacionesLog').get(), db.collection('deudasAuditoria').get().catch(()=>({docs:[]})), db.collection('reportesInst').get().catch(()=>({docs:[]}))]);
+    const [snapMov, snapLog, snapRI] = await Promise.all([db.collection('movimientos').get(), db.collection('instalacionesLog').get(), db.collection('reportesInst').get().catch(()=>({docs:[]}))]);
     // v391: una sola copia para todas las cuentas de abajo (solo leen); antes se copiaban los ~21 mil movimientos 4 veces.
     const MV = snapMov.docs.map(d=>({id:d.id,...d.data()})), LG = snapLog.docs.map(d=>({id:d.id,...d.data()}));
     const porMod = {}, lotesVistos = new Set();
@@ -15400,10 +15422,9 @@ async function cargarPendDir(forzar){
         .concat(LG.filter(instEnAprobaciones).map(l=>({id:'apr_inst_'+l.id, inst:l.id, cat:'instalacion', modulo:l.modulo, fecha:l.fecha||'', titulo:'Instalación', texto:[l.calle, String(l.descripcion||'').split(' · ')[0]].filter(Boolean).join(' · ')})))
         .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
       _dirAprCargado = true; setTimeout(revisarAvisosNuevos, 0); }
-    const deudas = snapDeu.docs.map(d=>d.data()).filter(x=>x.estado!=='saldada');
     vacCalc(MV); // v392
-    const antes = JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy]);
-    _dirAprPorMod = porMod; _dirDeudas = deudas; _dirCargadoT = Date.now();
+    const antes = JSON.stringify([_dirAprPorMod, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy]);
+    _dirAprPorMod = porMod; _dirCargadoT = Date.now();
     _dirVerif = verifCalcDir(LG, MV);
     try{ _dirRotos = cambiosRotos(LG, MV); }catch(e){ _dirRotos = []; }
     try{ const sp = await db.collection('piezasPrueba').get(); const dd = {};
@@ -15427,7 +15448,7 @@ async function cargarPendDir(forzar){
       MODULOS.filter(m=>sisNuevoMod(m.nombre)).forEach(m=>{ rr[m.nombre] = rr[m.nombre] || {salida:false}; });
       docsRI.filter(x=>x.modulo && x.dia===hoyR && x.enviadoSalida && rr[x.modulo]).forEach(x=>{ rr[x.modulo].salida = true; });
       _dirRIHoy = rr; }
-    if(JSON.stringify([_dirAprPorMod, _dirDeudas, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy])!==antes && current==='home' && enDirModo()) renderHomeDir();
+    if(JSON.stringify([_dirAprPorMod, _dirVerif, _dirRI, _dirRotos.length, _dirDifs, _dirCpz, _dirHdHoy, _dirRIHoy])!==antes && current==='home' && enDirModo()) renderHomeDir();
   }catch(e){}
   _dirCargando = false; if(nBajados()!==_dirBaj) dirOtraVez();
 }
@@ -15445,7 +15466,7 @@ const PRI = {rojo:{o:0, c2:'#e5484d', ic:'🔴', n:'Decides tú', bg:'#dc1f2e', 
   nar:{o:1, c2:'#f0761d', ic:'🟠', n:'No fluye', bg:'#d95400', c:'#f26a0a', tx:'#fff', sub:'#fff1e6'},
   ama:{o:2, c2:'#d39a08', ic:'🟡', n:'Sin prisa', bg:'#fbbf24', c:'#eab308', tx:'#3b2503', sub:'#5c3d07'},
   ok:{o:3, c2:'#16a34a', ic:'🟢', n:'Al día', bg:'#16994a', c:'#16a34a', tx:'#fff', sub:'#dcfce7'}};
-const PRI_BAJA = /^Celular sin actualizar|sin saldar$|sin explicar de antes/; // lo que puede esperar
+const PRI_BAJA = /^Celular sin actualizar|sin explicar de antes/; // lo que puede esperar
 const priMod = x => !x ? 'ok' : x.rojo ? 'rojo' : (x.w||[]).some(y=>y.k==='nar') ? 'nar' : (x.w||[]).length ? 'ama' : 'ok';
 function pendDirHtml(){
   const fila = (ic, t, sub, c, btn, js) => `<div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:linear-gradient(0deg,${c}1f,${c}1f),var(--card);border:1px solid ${c};margin-top:8px"><span style="font-size:20px">${ic}</span><div style="flex:1;min-width:0"><strong style="font-size:14px">${t}</strong>${sub?`<div class="hint" style="margin:2px 0 0;font-size:12.5px">${sub}</div>`:''}</div>${btn?`<button class="btn small" style="background:${c};flex:none" onclick="${js}">${btn}</button>`:''}</div>`;
@@ -15521,7 +15542,6 @@ function pendDirHtml(){
     if(pz && !pz.espera && !hc.length) ok(!pz.length, pz.length ? 'Piezas contra cortado: '+pz.slice(0,3).map(x=>x.n+' '+(x.d>0?'+':'')+fmtNum(x.d)).join(', ')+' hojas'+(pz.length>3?' y '+(pz.length-3)+(pz.length===4?' color más':' colores más'):'') : 'Las piezas cuadran con el cortado', `pzpVerMod('${k}')`);
     { const sp = (_dirSinPz||{})[k]||[]; if(sp.length) ok(false, `${sp.length} movimiento${sp.length===1?'':'s'} del cortado sin piezas: ${sp.slice(0,2).map(x=>x.c+' '+(x.q>0?'+':'')+fmtNum(x.q)).join(', ')}${sp.length>2?' y '+(sp.length-2)+' más':''}`, `dirSinPzAbrir('${k}')`); } // v344
     const esp = ((V||{}).esp||{})[k]; if(esp) ok(false, 'Material apartado sin definir: '+esp, "apMod='';irA('apart')");
-    const deu = (_dirDeudas||[]).filter(d=>d.modulo===k).length; if(deu) ok(false, deu+' faltante'+(deu===1?'':'s')+' de auditoría sin saldar', `histTab='deuda';entrarModulo('${k}','hist')`);
     const sxA = ((_dirSx||{})[k]||{}).antesSin; if(sxA) ok(false, sxA+' pieza'+(sxA===1?'':'s')+' sin explicar de antes: el coordinador todavía no contesta', `pzSxDirAbrir('${k}')`); // v341
     const vk = vv.filter(v=>v.modulo===k && v.rol==='coordinador'); ok(!vk.length, vk.length ? 'Celular sin actualizar: '+vk.map(v=>String(v.email||v.id).split('@')[0]+' tiene la '+v.version).join(', ') : 'Celulares actualizados', 'verVersiones()');
     chk[k] = L; L.filter(x=>!x.ok).forEach(x=>mark(k,'nar',x.t.split(':')[0], x.js, x.t, '', PRI_BAJA.test(x.t)?'ama':'')); });
@@ -15538,7 +15558,7 @@ function pendDirHtml(){
   // (antes el mismo salía por módulo, otra vez en Por decidir y otra en ¿Todo fluye?). La revisión completa, con lo que sí está bien, queda cerrada abajo.
   const TIPOS = [['ver',/por verificar$/,'Instalaciones por verificar','lupa','Verificar',"verifDia='';verifMod='';verifPanel=null;irA('verif')"], ['apr',/por aprobar$/,'Capturas por aprobar','lista','Aprobar',"irA('apr')"], ['dif',/por decidir$/,'Diferencias por decidir','dinero','Decidir',''],
     ['rep',/reporte de salida/,'Falta el reporte de salida','envio','Avisar',''], ['hd',/^Falta firmar la hoja/,'Falta firmar la hoja del día','reloj','Avisar',''], ['cie',/^Falta el cierre/,'Falta el cierre del turno','reloj','Avisar',''], ['hc',/^Falta la hoja de corte/,'Falta la hoja de corte','reloj','Avisar',''],
-    ['pzc',/^Piezas contra cortado/,'Piezas que no cuadran con el cortado','pieza','Ver',''], ['sal',/sin saldar$/,'Faltantes de auditoría sin saldar','dinero','Ver',''], ['cel',/^Celular sin actualizar/,'Celulares sin actualizar','cel','Ver','verVersiones()'],
+    ['pzc',/^Piezas contra cortado/,'Piezas que no cuadran con el cortado','pieza','Ver',''], ['cel',/^Celular sin actualizar/,'Celulares sin actualizar','cel','Ver','verVersiones()'],
     ['spz',/del cortado sin piezas/,'Movimientos del cortado sin piezas','pieza','Ver',''], ['vac',/^Se movió material en vacaciones/,'Se movió material en vacaciones','mover','Ver',''], ['sxa',/sin explicar de antes/,'Piezas sin explicar de antes','pieza','Ver','pzSxDirAbrir()'], ['sx',/sin explicar$/,'Piezas sin explicar','pieza','Decidir','pzSxDirAbrir()']];
   const tipoDe = y => { const T = TIPOS.find(z=>z[1].test(y.t)), gen = y.t.split(':')[0].replace(/^\d+ /,'').replace(/^./,c=>c.toUpperCase()); return {T, gen, key: T ? T[0] : gen}; };
   if(_dirSel && (!mods.some(m=>m.nombre===_dirSel) || Date.now()-_dirSelT > 6e5)) _dirSel = ''; // a los 10 min vuelve a enseñar todos
@@ -15558,7 +15578,7 @@ function pendDirHtml(){
     return `<div class="dr${g.k==='ama'?' lis':''}" style="--c:${P.bg};--t:${P.tx};--n:${P.c2}"><div class="dr1" onclick="${js}"><span class="drn">${nu || ico3(g.ico,30,2.3)}</span><div class="drt">${herrEsc(ti.charAt(0).toUpperCase()+ti.slice(1))}${g.d?`<small>${herrEsc(g.d)}</small>`:''}</div>${g.btn?`<button class="drb">${g.btn}</button>`:''}</div>
       ${g.xs.length ? `${_dirSel ? (g.xs[0].det || (!num && g.xs[0].d) ? `<div class="drw">${herrEsc(String(g.xs[0].det || g.xs[0].d).replace(/ · tú decides$/,''))}</div>` : '') : `<div class="drm${largo?' v':g.xs.length>3?' g2':''}">${g.xs.map(largo?lin:chip).join('')}</div>`}${nota && !largo?`<div class="drw">${nota}</div>`:''}` : ''}</div>`; };
   const bloque = (k, t, sub) => { const xs = gs.filter(g=>g.k===k), P = PRI[k]; if(xs.length && k==='ama') // sin prisa: cajón cerrado, para que no estorbe
-      return `<details class="hg" ${_dirPasoAbierto.ama?'open':''} ontoggle="_dirPasoAbierto.ama=this.open"><summary><div class="dr" style="--c:${P.bg};--t:${P.tx}"><div class="dr1"><span class="drn">${xs.length}</span><div class="drt">${t}<small>${herrEsc(xs.map(g=>g.t.replace(/ sin saldar$| sin actualizar$/,'').replace(/[:·].*$/,'').replace(/^\d+ /,'').trim()).map((z,i)=>i?z.charAt(0).toLowerCase()+z.slice(1):z.charAt(0).toUpperCase()+z.slice(1)).slice(0,3).join(', '))}</small></div><span class="hv">${ico3('abajo',22,3)}</span></div></div></summary>${xs.map(ren).join('')}</details>`;
+      return `<details class="hg" ${_dirPasoAbierto.ama?'open':''} ontoggle="_dirPasoAbierto.ama=this.open"><summary><div class="dr" style="--c:${P.bg};--t:${P.tx}"><div class="dr1"><span class="drn">${xs.length}</span><div class="drt">${t}<small>${herrEsc(xs.map(g=>g.t.replace(/ sin actualizar$/,'').replace(/[:·].*$/,'').replace(/^\d+ /,'').trim()).map((z,i)=>i?z.charAt(0).toLowerCase()+z.slice(1):z.charAt(0).toUpperCase()+z.slice(1)).slice(0,3).join(', '))}</small></div><span class="hv">${ico3('abajo',22,3)}</span></div></div></summary>${xs.map(ren).join('')}</details>`;
     return xs.length ? `<section class="hg"><div class="hst">${t}<small>${sub}</small></div>${xs.map(ren).join('')}</section>` : ''; };
   const tot = nP('rojo')+nP('nar')+nP('ama'), fecha = ahora.toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'});
   // el clóset: un cuerpo por módulo; cada pendiente es un cajón abierto con el color de su importancia (lo más urgente, más abierto). Lo que se resuelve se cierra a la vista.
@@ -15748,7 +15768,7 @@ function audDirAbrir(mod){
   if(!k) cuerpo = `<p class="hint" style="margin:10px 0 0">Escoge el módulo.</p>`;
   else {
     let borr = ''; try{ const b = JSON.parse(localStorage.getItem(audVKey(k))||'null'); if(b && b.mod===k && (!b.dia || (Date.parse(fechaHoyLocal())-Date.parse(b.dia))/864e5 <= 3)) borr = `<div style="margin-top:6px;font-weight:800;color:#b45309">📝 Tienes una a medias guardada en este celular${b.dia?' ('+fCorta(b.dia)+')':''}: se sigue donde la dejaste.</div>`; }catch(e){}
-    const nDif = (_dirDifs||{})[k] || 0, nDeu = (_dirDeudas||[]).filter(d=>d.modulo===k).length;
+    const nDif = (_dirDifs||{})[k] || 0;
     cuerpo = `<div style="border:2px solid #0e7490;border-radius:14px;padding:12px;margin-top:10px;background:linear-gradient(0deg,#0e749012,#0e749012),var(--card)">
         <div style="font-weight:900;font-size:17px">🔍 Auditoría de ${k}</div>
         <div style="font-size:14px;line-height:1.6;margin-top:4px"><b>0</b> Antes de contar <span style="color:#0e7490">(ya viene adentro)</span><br><b>1</b> Lo que no se cuenta · <b>2</b> Armados<br><b>3</b> Lo suelto · <b>4</b> Guardar y aplicar</div>${borr}
@@ -15756,7 +15776,7 @@ function audDirAbrir(mod){
       ${card('📦 Por regresar en la auditoría', 'Garantías y mermas de herrajes desde la última auditoría: ✅ regresó · ❌ no regresó · ➖ no aplica', `merRecAbrir('${k}')`, '#b45309')}
       ${card('💰 Diferencias por decidir', 'De la hoja del día y de la auditoría: aplicar con o sin cobrar', `irDifs('${k}')`, '#ca8a04', bdg(nDif))}
       ${card('📄 Auditorías pasadas y su PDF', '', `histTab='aud';entrarModulo('${k}','hist')`)}
-      ${card('💸 Faltantes (deuda)', 'Los que cobraste y no se han pagado', `histTab='deuda';entrarModulo('${k}','hist')`, '', bdg(nDeu))}
+      ${card('📒 Registro de faltantes', 'Lo que faltó en cada auditoría. Solo para consultar', `histTab='deuda';entrarModulo('${k}','hist')`)}
       ${card('🧩 Conteos de piezas', 'Los 3 módulos y su PDF', "setView('cpz')", '', bdg(_dirCpz))}
       <details ${_audDirCero?'open':''} ontoggle="_audDirCero=this.open" style="border:2px dashed #94a3b8;border-radius:14px;padding:12px;margin-top:9px;background:var(--card)"><summary style="cursor:pointer;font-weight:900;font-size:16px">🧮 Arrancar desde cero (Conteo inicial)<div class="hint" style="font-weight:600;margin:2px 0 0">Solo para un módulo nuevo o para volver a empezar</div></summary>
         <p class="hint" style="margin:8px 0 0">Primero el <b>📌 Paso 0</b> (qué queda separado) y luego el <b>conteo inicial</b>. Al aplicarlo, ${k} queda exactamente con lo contado. <i>El Paso 0 no es para la auditoría.</i></p>
@@ -17960,9 +17980,9 @@ function rangoResumen(){
 async function cargarResumen(){
   await cargarValoresInst();
   await cargarGasConfig();
-  const [inv, mv, il, gl, du, au, ve, ga] = await Promise.all([inventarioTodos(), ...['movimientos','instalacionesLog','garantiasLog','deudasAuditoria','auditorias','versiones','gasolina'].map(c=>db.collection(c).get().catch(()=>({docs:[]})))]);
+  const [inv, mv, il, gl, au, ve, ga] = await Promise.all([inventarioTodos(), ...['movimientos','instalacionesLog','garantiasLog','auditorias','versiones','gasolina'].map(c=>db.collection(c).get().catch(()=>({docs:[]})))]);
   const L = snap => snap.docs.map(d=>({id:d.id, ...d.data()}));
-  return {inv, movs:L(mv), inst:L(il), gar:L(gl), deudas:L(du), auds:L(au), versiones:L(ve), gas:L(ga)};
+  return {inv, movs:L(mv), inst:L(il), gar:L(gl), auds:L(au), versiones:L(ve), gas:L(ga)};
 }
 function diaLocal(iso){ return iso ? new Date(new Date(iso).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10) : ''; }
 function diasLaborables(desde, hasta){
@@ -17997,7 +18017,6 @@ function datosModuloResumen(R, mod, rg){
     mermasOtras: msR.filter(m=>m.tipo==='merma' && !esHojaId2(m.itemId)).length,
     cierres: lab.length - sinCierre.length, laborables: lab.length, sinCierre,
     sinCorte, pendLotes, bajos,
-    deudas: R.deudas.filter(d=>d.modulo===mod && d.estado!=='saldada').length,
     ultAud: auds[0] ? auds[0].fecha : null
   };
 }
@@ -18035,12 +18054,11 @@ async function renderResumen(){
     if(d.sinCierre.length) alertas.push(`📝 <strong>${m.nombre}</strong>: sin cierre del turno ${d.sinCierre.length} día(s) (${d.sinCierre.map(x=>new Date(x+'T12:00:00').toLocaleDateString('es-MX',{weekday:'short',day:'numeric'})).join(', ')})`);
     if(d.pendLotes) alertas.push(`⏳ <strong>${m.nombre}</strong>: ${d.pendLotes} captura(s) esperando tu aprobación`);
     if(d.bajos) alertas.push(`⚠️ <strong>${m.nombre}</strong>: ${d.bajos} artículo(s) debajo del mínimo`);
-    if(d.deudas) alertas.push(`🔻 <strong>${m.nombre}</strong>: ${d.deudas} faltante(s) de auditoría sin saldar`);
   });
   const viejas = R.versiones.filter(v=>numVersion(v.version) < numVersion(versionServidor||APP_VERSION));
   if(viejas.length) alertas.push(`📱 ${viejas.length} usuario(s) con versión vieja de la app: ${viejas.map(v=>`${(v.email||'').split('@')[0]} (${v.version})`).join(', ')}`);
   const fila = (ic, t, v, mal) => `<div class="movitem" style="padding:8px 10px"><span>${ic} ${t}</span><strong class="${mal?'neg':''}">${v}</strong></div>`;
-  const cardMod = m => { const d=D[m.nombre]; const malos = (d.sinCorte>0.005) + (d.sinCierre.length>0) + (d.pendLotes>0) + (d.bajos>0) + (d.deudas>0);
+  const cardMod = m => { const d=D[m.nombre]; const malos = (d.sinCorte>0.005) + (d.sinCierre.length>0) + (d.pendLotes>0) + (d.bajos>0);
     return `<div class="card" style="border-left:6px solid ${malos?'#e0453f':'#1f9d55'}">
       <div class="row" style="justify-content:space-between"><strong style="font-size:17px">📍 ${m.nombre}</strong><span class="tag" style="${malos?'color:var(--bad);border-color:var(--bad)':'color:var(--ok);border-color:var(--ok)'}">${malos?malos+' por atender':'✓ Todo en orden'}</span></div>
       <div class="movlist" style="margin-top:8px">
@@ -18052,7 +18070,6 @@ async function renderResumen(){
         ${fila('📝','Cierres del turno', `${d.cierres} de ${d.laborables} días`, d.sinCierre.length>0)}
         ${fila('✂️','Hojas sin corte registrado (hoy)', fmtNum(d.sinCorte), d.sinCorte>0.005)}
         ${fila('⏳','Por aprobar (hoy)', d.pendLotes, d.pendLotes>0)}
-        ${fila('🔻','Faltantes sin saldar', d.deudas, d.deudas>0)}
         ${fila('⚠️','Debajo del mínimo', d.bajos, d.bajos>0)}
         ${fila('📋','Última auditoría', d.ultAud ? new Date(d.ultAud).toLocaleDateString('es-MX',{day:'numeric',month:'short'}) : 'Ninguna')}
       </div></div>`; };
@@ -21344,7 +21361,7 @@ async function pzSxDirAbrir(mod){
         <button class="btn small" style="margin:0;min-height:44px;background:#16a34a" onclick="pzSxDecidir('${i}','noCobrar')">No cobrar</button>
         ${(e.logIds||[]).length?`<button class="btn small" style="margin:0;min-height:44px;background:#2563eb" onclick="instFicha('${e.logIds[0]}')">📄 Instalación</button>`:''}</div></div>`;
   const expl = P.map((e,i)=>[e,i]).filter(([e])=>e.origen==='antes' && !pzSxSinExp(e.resp)).map(([e,i])=>i);
-  ov.innerHTML = caja(`<div style="font-size:14px;margin-top:3px">Se instalaron y no estaban en la hoja de corte. <b>Cobrar</b> = deuda del coordinador, <b>sin volver a descontar material</b> (la instalación ya lo descontó). <b>No cobrar</b> = se cierra sin deuda. Ninguna mueve el inventario.</div>
+  ov.innerHTML = caja(`<div style="font-size:14px;margin-top:3px">Se instalaron y no estaban en la hoja de corte. <b>Cobrar</b> = queda en el registro de faltantes como cobrado, <b>sin volver a descontar material</b> (la instalación ya lo descontó). <b>No cobrar</b> = se cierra sin deuda. Ninguna mueve el inventario.</div>
     ${expl.length>1?`<button class="btn" style="width:100%;min-height:46px;margin-top:10px;background:#16a34a" onclick="pzSxDecidir('${expl.join(',')}','noCobrar')">✔️ No cobrar las ${expl.length} que explicó (de antes)</button>`:''}
     ${P.length ? P.map(fila).join('') : '<div class="hint" style="margin-top:10px">✅ No hay nada por decidir.</div>'}
     ${!A.hecho && A.items.length ? `<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff7ed;border:1.5px solid #c2410c"><b>⏳ Esperando al coordinador:</b> ${A.items.reduce((t,e)=>t+e.q,0)} pieza(s) de antes (hasta el ${pzpFmtDia(A.hasta)}) que todavía no contesta. En cuanto conteste, te salen aquí.</div>` : ''}`);
@@ -21353,15 +21370,15 @@ async function pzSxDecidir(idxs, acc){
   const L = _pzSxDirL; if(!L || !esAdmin()) return;
   const items = String(idxs).split(',').map(Number).map(i=>L.items[i]).filter(Boolean); if(!items.length) return;
   const hojas = items.reduce((t,e)=>t+e.q*pzValorMedida(e.dim),0), lista = items.slice(0,12).map(e=>'• '+pzpColor(e.itemId)+' · '+pzSxNomP(e)+' · '+e.q).join('\n')+(items.length>12?'\n…':'');
-  if(!confirm(acc==='cobrar' ? `💰 Cobrar como faltante a ${L.mod}:\n\n${lista}\n\n≈ ${fmtNum(hojas)} hoja(s). Queda como deuda del coordinador. No se vuelve a descontar material (la instalación ya lo descontó).\n\n¿Seguir?`
-    : `No cobrar (${L.mod}):\n\n${lista}\n\nSe cierra sin deuda. El inventario no se mueve.\n\n¿Seguir?`)) return;
+  if(!confirm(acc==='cobrar' ? `💰 Cobrar como faltante a ${L.mod}:\n\n${lista}\n\n≈ ${fmtNum(hojas)} hoja(s). Queda en el registro de faltantes como cobrado. No se vuelve a descontar material (la instalación ya lo descontó).\n\n¿Seguir?`
+    : `No cobrar (${L.mod}):\n\n${lista}\n\nSe cierra sin cobrar. El inventario no se mueve.\n\n¿Seguir?`)) return;
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), deudas = [];
   try{
     if(acc==='cobrar') for(const e of items){ const it = CATALOGO.find(i=>i.id===e.itemId)||{}, id = cryptoId();
       await db.collection('deudasAuditoria').doc(id).set({modulo:L.mod, fechaAuditoria:ahora, auditor:'Piezas sin explicar', itemId:e.itemId, itemNombre:(it.nombre||'')+' · '+pzSxNomP(e), unidad:'hojas', lado:'cortado', cantidad:Math.round(e.q*pzValorMedida(e.dim)*10000)/10000, piezas:e.q, estado:'pendiente', sinInventario:true, origen:'sinExplicar', ref:e.ref, creadoPor:quien, creado:ahora}); deudas.push(id); }
     await db.collection('piezasPrueba').doc('pzdec_'+L.mod+'_'+cryptoId()).set({tipo:'pzDecide', modulo:L.mod, acc, refs:items.map(e=>e.ref), items:items.map(e=>({ref:e.ref, itemId:e.itemId, dim:e.dim, n:e.n, pk:e.pk||null, q:e.q, resp:e.resp||null, dia:e.dia})), deudas, por:quien, en:ahora});
   }catch(e){ return alert('Error: '+e.message); }
-  toast(acc==='cobrar' ? '💰 Quedó como deuda de '+L.mod : '✔️ Cerrado sin cobrar');
+  toast(acc==='cobrar' ? '💰 Quedó en el registro de faltantes de '+L.mod : '✔️ Cerrado sin cobrar');
   _dirHCT = 0; try{ dirHcCargar(); }catch(e){} pzSxDirAbrir(L.mod);
 }
 async function pzpArrancarDesde(mod, audId, desde){

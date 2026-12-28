@@ -4,6 +4,22 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v395 — 28-dic-2026
+
+Dirección, 28-dic: «ya no quiero que me quede ese faltante, me suma más cosas que hacer y no es muy necesario… que sí se queden los faltantes de auditoría pero solo como registro».
+
+- **📒 Registro de faltantes** (`renderFaltReg`, `faltRegCalc`) en lugar de «💸 Faltantes (deuda)»: una línea por auditoría aplicada con lo que faltó (piezas, hojas y herrajes), su
+  detalle por color y su PDF. Solo consulta. Sale de las auditorías mismas, cobradas o no: antes solo se guardaba lo cobrado y las 9 auditorías de diciembre, aplicadas
+  SIN COBRAR, no estaban. Lo de antes del sistema nuevo sale de `deudasAuditoria`.
+- **Ya no hay pendiente «Faltantes de auditoría sin saldar»** en Hoy, el módulo, 📋 Auditoría ni el Resumen semanal. Se quitan «Saldar» y «📥 Apareció: sumar» (sumar uno viejo
+  duplicaba lo que ya contó una auditoría posterior).
+- «💰 Deuda» ahora dice «💰 Cobrar» y solo es una marca en el registro. El inventario no cambia.
+- El registro se baja en PDF, de un módulo o de todos (`faltRegPDF`): resumen por fecha y el detalle de cada auditoría.
+- **🧩 Piezas que debo tener** (`mpAbrir`, pedido por Dirección: «que los coordinadores puedan checar sus piezas que deben de tener cuando ocupen»): en 📦 Inventario y ☰ Más del
+  coordinador, por color y en PDF con columna para anotar lo contado. Es el mismo número de la Hoja del día. Antes el inventario de piezas era solo de Dirección. En la mañana se abre
+  después de contar las 3 piezas del día: si viera el número antes, el conteo no serviría.
+- El aviso corto de novedades solo enseña lo que esa persona no ha visto (`NOV`).
+
 ## v394 — 28-dic-2026
 
 Dirección, 28-dic: «cheques el respaldo de Saltillo cuando se hizo auditoría y saber qué pudo ocasionar los faltantes, si hay algo que mejorar». Se revisó la auditoría del
