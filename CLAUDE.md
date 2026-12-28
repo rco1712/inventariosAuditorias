@@ -143,7 +143,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Pestañas: 🏠 Inicio · 📦 Inventario · 📜 Historial (`renderHistCoord`) · ☰ Más (`renderMasCoordNuevo`). Nada cambia de regla: cada botón abre la
   pantalla de siempre. Si agregas algo del coordinador: si lo tiene que resolver, su tarjeta va a «Te toca»; si es del día, a un menú; si ya pasó,
   al Historial; si casi no se usa, a ☰ Más.
-  Desde v394, además, un aviso corto con lo nuevo (`nov394`, clave `am_nov394_<correo>`): para la siguiente versión con cambios para el coordinador, copia ese.
+  Desde v394, además, un aviso corto con lo nuevo (`nov394`): para la siguiente versión con cambios para el coordinador, agrega su renglón a `NOV` (v395; clave `am_nov<versión>_<correo>`).
+  **🧩 Piezas que debo tener** (v395, `mpAbrir`, sección «v395 · 🧩 Mis piezas»): el coordinador ve cuántas debe tener de cada pieza (`pzpYa`, igual que su Hoja del día). Solo enseña. No se abre
+  mientras falte contar las piezas del día (`ciegoRes`): si agregas otra pantalla del coordinador con números de piezas, que respete eso.
   La primera vez que abre la v341 (y otra vez con la v345) le sale «📱 Tu app cambió» (`novedadesCoord`), una sola vez por celular y usuario (`am_nov345_<correo>`);
   solo se cierra con «Entendido». Para otra versión con cambios para el coordinador, cambia la clave y el texto.
 - **«❓ ¿Cómo hago…?»** (v341, `ayudaAbrir`): las 10 dudas de Dirección (`AYUDA_DIR`) o del coordinador (`AYUDA_COORD`), con pasos y «Llévame
@@ -198,7 +200,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = se da de baja, sobrante = se suma, recontar = nada). Desde v352,
       «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): lo mismo sin la marca de cobrado (es el que usa Dirección).
   - **📒 Registro de faltantes (v395)**: `faltRegCalc` lo saca de las auditorías y hojas del día ya decididas (`difs` con `resol` ok o deuda), más los `deudasAuditoria` viejos.
-    **Solo consulta: no avisa, no se salda y no mueve nada** (Dirección: «solo como registro»). No le vuelvas a poner pendiente. «Cobrar» sigue creando su doc en `deudasAuditoria` como marca.
+    PDF: `faltRegPDF`. **Solo consulta: no avisa, no se salda y no mueve nada** (Dirección: «solo como registro»). No le vuelvas a poner pendiente. «Cobrar» sigue creando su doc en `deudasAuditoria` como marca.
   - **🔎 Antes de aplicar (v387)**: `audRevCards(h, ex)` arma las preguntas (solo lo raro: comp, raro, falta, sobra, baja, sube, rotas, cierre), `audRevHtml` las pinta y
     `hdAplicarAud` no aplica hasta que se contestan (`revAntes`, con `sig` de lo contado: si cambia, vuelve a preguntar). No mueve inventario. Los umbrales se midieron con las 9
     auditorías de diciembre. «📐 Medir» (`audRevMedir`/`audRMGuardar`) agrega retazos a una auditoría guardada y sin aplicar (`retMed`, `retAj` y el cuadre `c_<color>`).

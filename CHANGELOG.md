@@ -14,6 +14,11 @@ Dirección, 28-dic: «ya no quiero que me quede ese faltante, me suma más cosas
 - **Ya no hay pendiente «Faltantes de auditoría sin saldar»** en Hoy, el módulo, 📋 Auditoría ni el Resumen semanal. Se quitan «Saldar» y «📥 Apareció: sumar» (sumar uno viejo
   duplicaba lo que ya contó una auditoría posterior).
 - «💰 Deuda» ahora dice «💰 Cobrar» y solo es una marca en el registro. El inventario no cambia.
+- El registro se baja en PDF, de un módulo o de todos (`faltRegPDF`): resumen por fecha y el detalle de cada auditoría.
+- **🧩 Piezas que debo tener** (`mpAbrir`, pedido por Dirección: «que los coordinadores puedan checar sus piezas que deben de tener cuando ocupen»): en 📦 Inventario y ☰ Más del
+  coordinador, por color y en PDF con columna para anotar lo contado. Es el mismo número de la Hoja del día. Antes el inventario de piezas era solo de Dirección. En la mañana se abre
+  después de contar las 3 piezas del día: si viera el número antes, el conteo no serviría.
+- El aviso corto de novedades solo enseña lo que esa persona no ha visto (`NOV`).
 
 ## v394 — 28-dic-2026
 

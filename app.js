@@ -933,6 +933,7 @@ function renderInv(){
     <div class="row" style="justify-content:space-between">
       <div style="font-size:17px;font-weight:800">📦 Inventario · ${modulo()}</div>
     </div>
+    ${mpBtnHtml()}
     ${esAdmin() ? `<button class="btn" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#d97706,#b45309)" onclick="invCorrAbrir()">✏️ Corregir un artículo (mala captura)</button>` : ''}
     ${esAdmin() ? `<button class="btn" style="margin-top:8px;width:100%;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="irA('ini')">🔒 Stock inicial (solo Dirección, con PIN)</button>` : ''}
     ${coordNuevoUI() ? '' : `<button class="btn" style="margin-top:8px;width:100%;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="irA('movhist')">📜 Historial de entradas y salidas</button>`}
@@ -6901,6 +6902,22 @@ function faltRegCalc(docs, deu){ const L = [], ids = new Set(), nomIt = id => (C
   return L.sort((a,b)=>String(b.f||'').localeCompare(String(a.f||''))); }
 function faltRegTotal(e){ const n = e.filas.filter(x=>x.t==='pz').reduce((t,x)=>t+x.q,0), h = e.filas.reduce((t,x)=>t+x.h,0), k = e.filas.filter(x=>x.t==='her').length;
   return {n:fmtNum(n), h:Math.round(h*10)/10, k, txt:[n?`${fmtNum(n)} pieza${n===1?'':'s'}`:'', h>0.05?`${fmtNum(Math.round(h*10)/10)} hoja${Math.round(h*10)/10===1?'':'s'}`:'', k?`${k} herraje${k===1?'':'s'}`:''].filter(Boolean)}; }
+// PDF del registro (Dirección, 28-dic: «ocupo que eso se pueda bajar en PDF»): resumen por fecha y luego el detalle de cada una. `todos` = los módulos que tengan algo.
+async function faltRegPDF(todos){
+  if(!(window.jspdf && window.jspdf.jsPDF)) return alert('No se pudo cargar el generador de PDF. Revisa tu conexión a internet.');
+  toast('📄 Preparando el PDF…'); const ROJ = [185,28,28], AZU = [14,116,144]; let ms = [];
+  try{ if(todos){ const [a,b] = await Promise.all([db.collection('piezasPrueba').get(), db.collection('deudasAuditoria').get()]), P = a.docs.map(d=>({id:d.id, ...d.data()})), Q = b.docs.map(d=>({id:d.id, ...d.data()}));
+      ms = MODULOS.map(m=>({m:m.nombre, L:faltRegCalc(P.filter(x=>x.modulo===m.nombre), Q.filter(x=>x.modulo===m.nombre))})).filter(x=>x.L.length); }
+    else { const mod = modulo(), sn = await db.collection('piezasPrueba').where('modulo','==',mod).get(); ms = [{m:mod, L:faltRegCalc(sn.docs.map(d=>({id:d.id, ...d.data()})), deudas)}]; } }catch(e){ return alert('No se pudo hacer el PDF: '+e.message); }
+  if(!ms.some(x=>x.L.length)) return alert('Todavía no hay faltantes guardados.');
+  const fe = d => new Date(d+'T12:00:00').toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short', year:'numeric'}).replace(/\./g,''), nn = v => v ? String(fmtNum(v)) : '-';
+  const S = herrPdfBase(pdfS('Closets Vera · Registro de faltantes'+(todos?'':' · '+ms[0].m)), pdfS('Lo que faltó en cada auditoría · hasta el '+fe(fechaHoyLocal())), ROJ);
+  ms.forEach((x,i)=>{ S.seccion(pdfS(x.m), pdfS(x.L.length+(x.L.length===1?' registro':' registros')+' · el más nuevo primero'), ROJ, i>0);
+    S.tabla([{t:'Fecha',w:46},{t:'De dónde salió',w:58},{t:'Piezas',w:24},{t:'Hojas',w:24},{t:'Herrajes',w:30}], x.L.map(e=>{ const T = faltRegTotal(e); return [{t:pdfS(fe(e.dia)), b:true}, pdfS(e.t), nn(e.filas.filter(z=>z.t==='pz').reduce((t,z)=>t+z.q,0)), nn(T.h), nn(T.k)]; }), ROJ);
+    x.L.filter(e=>e.filas.length).forEach(e=>{ S.banda(pdfS(fe(e.dia)+' · '+e.t), pdfS(faltRegTotal(e).txt.join(' · ')), AZU);
+      S.tabla([{t:'Color',w:42},{t:'Qué faltó',w:82},{t:'Cantidad',w:32},{t:'',w:26}], e.filas.slice().sort((a,b)=>(a.g==='')-(b.g==='') || String(a.g).localeCompare(String(b.g)) || b.h-a.h).map(z=>[{t:pdfS(z.g?nomVer(z.g):'Herrajes'), b:true}, pdfS(z.n), pdfS(fmtNum(z.q)+(z.t==='pz'?(z.q===1?' pieza':' piezas'):z.t==='comp'?(z.q===1?' hoja':' hojas'):z.u?' '+z.u:'')), z.apar?{t:'Apareció', col:[22,128,74], b:true}:z.cob?{t:'Cobrado', col:[180,83,9], b:true}:'']), AZU); }); });
+  await S.fin(`Registro_faltantes_${todos?'todos':pdfS(ms[0].m)}_${fechaHoyLocal()}.pdf`, pdfS('Closets Vera · Registro de faltantes'+(todos?'':' · '+ms[0].m)));
+}
 async function renderFaltReg(tabs){ const mod = modulo(); let docs = [];
   if(!document.getElementById('falt-reg')) $('#main').innerHTML = tabs + '<div class="card" id="falt-reg">Cargando…</div>';
   try{ const sn = await db.collection('piezasPrueba').where('modulo','==',mod).get(); docs = sn.docs.map(d=>({id:d.id, ...d.data()})); }catch(e){ if(current==='hist') $('#main').innerHTML = tabs + `<div class="card">Error: ${e.message}</div>`; return; }
@@ -6910,6 +6927,7 @@ async function renderFaltReg(tabs){ const mod = modulo(); let docs = [];
   const det = e => { const C = {}; e.filas.forEach(x=>(C[x.g]=C[x.g]||[]).push(x)); const ks = Object.keys(C).sort((a,b)=>(a==='')-(b==='') || C[b].reduce((t,x)=>t+x.h,0)-C[a].reduce((t,x)=>t+x.h,0));
     return ks.map(k=>`<div style="margin-top:10px;font-weight:900;font-size:15px">${k?`<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:5px;border:1px solid #9ca3af;background:${/MDF/i.test(k)?'#a0785a':(SWATCH_COLOR[k]||'#ccc')}"></span>${herrEsc(nomVer(k))}`:'Herrajes'}</div>${C[k].sort((a,b)=>b.h-a.h||b.q-a.q).map(x=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:14.5px;border-top:1px solid var(--line);padding:5px 0"><span>${herrEsc(x.n)}${x.cob?' <b style="color:#b45309">cobrado</b>':''}${x.apar?' <b style="color:#16a34a">apareció</b>':''}</span><strong style="white-space:nowrap">${fmtNum(x.q)}${x.u?' '+herrEsc(x.u):''}</strong></div>`).join('')}`).join(''); };
   $('#main').innerHTML = tabs + `<div class="card" id="falt-reg"><div style="font-size:18px;font-weight:900">📒 Registro de faltantes · ${mod}</div><p class="hint" style="margin:3px 0 0">Lo que faltó en cada auditoría. Solo para consultar: no tienes que hacer nada.</p>
+    ${L.length?`<div style="display:flex;gap:8px;margin-top:10px"><button class="btn small" style="flex:1;margin:0;min-height:46px;background:#b91c1c" onclick="faltRegPDF()">📄 PDF de ${mod}</button>${esAdmin()?'<button class="btn small" style="flex:1;margin:0;min-height:46px;background:transparent;color:#b91c1c;border:2px solid #b91c1c;box-shadow:none" onclick="faltRegPDF(true)">📄 PDF de todos</button>':''}</div>`:''}
     ${V.length ? V.map(e=>{ const T = faltRegTotal(e); return `<details style="margin-top:10px;border:1.5px solid var(--line);border-radius:14px;padding:11px 13px" ${_faltAb[e.id]?'open':''} ontoggle="_faltAb['${e.id}']=this.open"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b style="font-size:16px">${dia(e.dia)}</b><span class="hint" style="display:block;margin:1px 0 0">${e.t}</span></span><span style="text-align:right;font-size:14.5px;line-height:1.3">${T.txt.length?T.txt.map((x,i)=>i?`<span style="display:block" class="hint">${x}</span>`:`<b style="font-size:16px;color:#dc2626">${x}</b>`).join(''):'<b style="color:#16a34a">No faltó nada</b>'}</span></summary>${det(e)}${e.pdf?`<button class="btn small" style="width:100%;margin-top:12px;background:#0e7490" onclick="actaPDF('${e.id}')">📄 PDF de esta auditoría</button>`:''}</details>`; }).join('') : '<p class="hint">Todavía no hay faltantes guardados en este módulo.</p>'}
     ${L.length>V.length?`<button class="btn small" style="width:100%;margin-top:10px;background:transparent;color:var(--brand);border:1.5px solid var(--line);box-shadow:none" onclick="_faltMas=true;renderHist()">Ver las ${L.length-V.length} de antes</button>`:''}</div>`; }
 
@@ -10596,6 +10614,34 @@ function tuDiaCoordHtml(){
   </div>`;
 }
 // El Inicio completo del coordinador con sistema nuevo (lo llama renderHome).
+// ===== v395 · 🧩 Mis piezas: cuántas debe tener el coordinador (Dirección, 28-dic: «que los coordinadores puedan checar sus piezas que deben de tener cuando ocupen») =====
+// Hasta aquí el inventario de piezas era solo de Dirección y el coordinador nada más las veía en su Hoja del día. Es el mismo número de la hoja (`pzpYa`): sueltas y armadas juntas.
+// Solo enseña. Mientras no cuenta las piezas del día (v394) no se abre: si viera el número antes, el conteo no serviría.
+let mpV = null;
+function mpHay(){ return !!modulo() && sisNuevoMod(modulo()) && esCoordinador(); }
+function mpBtnHtml(){ return mpHay() ? `<button class="btn" style="margin-top:10px;width:100%;min-height:52px;background:#0e7490" onclick="mpAbrir()">🧩 Piezas que debo tener</button>` : ''; }
+function mpCerrar(){ mpV = null; const o = document.getElementById('mp-ov'); if(o) o.remove(); }
+async function mpAbrir(){ const mod = modulo(); if(!mpHay()) return; v360Ov('mp-ov', '<div style="padding:18px 6px;font-size:17px;font-weight:800">Sacando tus piezas…</div>', '#0e7490');
+  try{ hojaDiaCargar(); for(let i=0; i<12 && !(_hojaDia.mod===mod && _hojaDia.acta); i++) await new Promise(z=>setTimeout(z,150)); // recién abierta la app, la hoja de hoy todavía no carga
+    const H = _hojaDia, falta = hojaDiaToca() && !(H.doc && (H.doc.ciegoRes || !(H.doc.ciegos||[]).length));
+    if(falta){ v360Ov('mp-ov', `<div style="padding:0 4px 6px"><div style="font-size:21px;font-weight:900;line-height:1.2">Primero cuenta tus ${HDC_N} piezas de hoy</div><div style="font-size:16px;line-height:1.4;margin-top:8px">En cuanto las cuentes, aquí ves cuántas debes tener de todas.</div><button class="btn" style="width:100%;min-height:54px;margin-top:14px;font-size:17px;background:#3E5CDE" onclick="mpCerrar();hojaDiaAbrir()">Ir a mi Hoja del día</button></div>`, '#0e7490'); return; }
+    await pzpCargar(mod); if(!document.getElementById('mp-ov') || modulo()!==mod) return; const R = pzpCalcular(pzpYa(pzpD)); if(!R) throw new Error('este módulo todavía no tiene inventario de piezas');
+    const C = {}; Object.keys(R.N).forEach(k=>{ const N = R.N[k], q = fmtNum(R.T[k]||0); if(Math.abs(q)<0.005) return; const id = N.itemId; (C[id]=C[id]||[]).push({n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), q, a:N.area}); });
+    const ids = Object.keys(C).sort((a,b)=>/^mdf/.test(a)-/^mdf/.test(b) || (pzpColor(b)==='Blanco')-(pzpColor(a)==='Blanco') || pzpColor(a).localeCompare(pzpColor(b))); ids.forEach(id=>C[id].sort((a,b)=>b.a-a.a));
+    mpV = {mod, C, ids, id:mpV && C[mpV.id] ? mpV.id : ids[0], en:new Date()}; mpPintar();
+  }catch(e){ v360Ov('mp-ov', `<div style="padding:12px 6px;font-size:16px">No se pudo sacar: ${herrEsc(e.message||e)}</div>`, '#0e7490'); } }
+function mpPunto(id, t){ return `<span style="display:inline-block;width:${t}px;height:${t}px;border-radius:50%;flex:none;border:1px solid #9ca3af;background:${/^mdf/.test(id)?'#a0785a':(SWATCH_COLOR[pzpColor(id)]||'#ccc')}"></span>`; }
+function mpPintar(){ const V = mpV; if(!V) return; const xs = V.C[V.id]||[];
+  v360Ov('mp-ov', `<div style="padding:0 4px 6px"><div style="font-size:21px;font-weight:900;line-height:1.2">Piezas que debes tener</div><div class="hint" style="margin:3px 0 0;font-size:14px">${V.mod} · ${V.en.toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'})} · sueltas y en muebles armados, juntas</div>
+    <div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:12px">${V.ids.map(id=>`<button onclick="mpV.id='${id}';mpPintar()" style="cursor:pointer;display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 11px;border-radius:12px;font:inherit;font-size:14.5px;font-weight:800;border:2px solid ${id===V.id?'#0e7490':'var(--line)'};background:${id===V.id?'#0e7490':'var(--card)'};color:${id===V.id?'#fff':'var(--ink)'}">${mpPunto(id,14)}${herrEsc(nomVer(pzpColor(id)))}</button>`).join('')}</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:16px;font-size:18px;font-weight:900">${mpPunto(V.id,18)}${herrEsc(nomVer(pzpColor(V.id)))}</div>
+    ${xs.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding:9px 0"><span style="font-size:16px;line-height:1.25">${herrEsc(x.n)}${x.q<0?'<span style="display:block;font-size:13px;font-weight:700;color:#dc2626">Se instaló más de lo anotado: falta la hoja de corte</span>':''}</span><strong style="font-size:22px;white-space:nowrap${x.q<0?';color:#dc2626':''}">${fmtNum(x.q)}</strong></div>`).join('')}
+    <div class="hint" style="margin:12px 0 0;font-size:14px;line-height:1.4">Lo que se corta hoy se suma cuando anotas la hoja de corte. Si una pieza no sale, la app dice que no tienes.</div>
+    <button class="btn" style="width:100%;min-height:52px;margin-top:12px;background:transparent;color:#0e7490;border:2px solid #0e7490;box-shadow:none" onclick="mpPDF()">📄 Bajar todas en PDF</button></div>`, '#0e7490'); }
+async function mpPDF(){ const V = mpV; if(!V) return; if(!(window.jspdf && window.jspdf.jsPDF)) return alert('No se pudo cargar el generador de PDF. Revisa tu conexión a internet.');
+  const AZU = [14,116,144], f = V.en.toLocaleString('es-MX',{weekday:'long', day:'numeric', month:'long', hour:'numeric', minute:'2-digit'}), S = herrPdfBase(pdfS('Closets Vera · Piezas que debes tener · '+V.mod), pdfS(f+' · sueltas y en muebles armados, juntas'), AZU);
+  V.ids.forEach(id=>{ S.banda(pdfS(nomVer(pzpColor(id))), '', AZU); S.tabla([{t:'Pieza',w:102},{t:'Debes tener',w:36},{t:'Conté',w:44}], V.C[id].map(x=>[pdfS(x.n), {t:String(fmtNum(x.q)).replace('−','-'), b:true, col:x.q<0?[185,28,28]:undefined}, '']), AZU); });
+  await S.fin(`Piezas_${pdfS(V.mod)}_${fechaHoyLocal()}.pdf`, pdfS('Closets Vera · Piezas que debes tener · '+V.mod)); }
 function renderHomeCoordNuevo(o){
   aplicarPermisosUI();
   const ccAcc = (modoCierreConteo() || ccResultadoPendiente().length) ? ccHomeBannerHtml() : '';
@@ -10664,18 +10710,20 @@ function novedadesCoordOk(){
   const ov = document.getElementById('nov-ov'); if(ov) ov.remove();
   window.scrollTo(0,0); novedadesCoord();
 }
-// v394 · Lo nuevo, corto (una sola vez por celular y usuario; el que nunca ha entrado ve primero el de arriba).
-const nov394Clave = () => novedadesClave().replace('nov356','nov394');
-function nov394(){ try{ if(localStorage.getItem(nov394Clave())==='1'){ _novVisto = true; return; } }catch(e){ _novVisto = true; return; }
-  const f = (c, t, s) => `<div style="margin-top:12px;padding:12px;border-radius:14px;border:2px solid ${c}"><div style="font-size:17px;font-weight:900;line-height:1.25">${t}</div><div style="font-size:15px;line-height:1.4;margin-top:4px">${s}</div></div>`;
+// v394 · Lo nuevo, corto (una sola vez por celular y usuario; el que nunca ha entrado ve primero el de arriba). Desde v395 cada cosa lleva su versión y solo
+// sale lo que esa persona no ha visto: para la siguiente versión, agrega su renglón a NOV y listo.
+const NOV = [['394','#3E5CDE','En la mañana cuentas 3 piezas','Antes de tu Hoja del día, la app te dice cuáles. Escribe cuántas hay, sueltas y en armados.'],
+  ['394','#ca8a04','Si el papel del cortador no da lo mismo que tu cierre','Cuentas otra vez el montón de ese color y la app te dice qué corregir.'],
+  ['394','#0e7490','Puertas: ¿usaste tiras de marco que ya estaban cortadas?','Te lo pregunta al capturar la puerta. Si salieron de hoja, déjalo en No.'],
+  ['395','#0e7490','Ya puedes ver tus piezas cuando quieras','📦 Inventario → «Piezas que debo tener». En la mañana se abre después de contar tus 3 piezas.']];
+const novVerClave = v => novedadesClave().replace('nov356','nov'+v);
+function nov394(){ let L; try{ L = NOV.filter(x=>localStorage.getItem(novVerClave(x[0]))!=='1'); }catch(e){ L = []; } if(!L.length){ _novVisto = true; return; }
   const ov = document.createElement('div'); ov.id = 'nov-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
-  ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0"><div style="font-size:24px;font-weight:900;line-height:1.2">Hay 3 cosas nuevas</div>
-    ${f('#3E5CDE','En la mañana cuentas 3 piezas','Antes de tu Hoja del día, la app te dice cuáles. Escribe cuántas hay, sueltas y en armados.')}
-    ${f('#ca8a04','Si el papel del cortador no da lo mismo que tu cierre','Cuentas otra vez el montón de ese color y la app te dice qué corregir.')}
-    ${f('#0e7490','Puertas: ¿usaste tiras de marco que ya estaban cortadas?','Te lo pregunta al capturar la puerta. Si salieron de hoja, déjalo en No.')}
+  ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0"><div style="font-size:24px;font-weight:900;line-height:1.2">${L.length===1?'Hay algo nuevo':`Hay ${L.length} cosas nuevas`}</div>
+    ${L.map(x=>`<div style="margin-top:12px;padding:12px;border-radius:14px;border:2px solid ${x[1]}"><div style="font-size:17px;font-weight:900;line-height:1.25">${x[2]}</div><div style="font-size:15px;line-height:1.4;margin-top:4px">${x[3]}</div></div>`).join('')}
     <button class="btn" style="width:100%;min-height:54px;margin-top:14px;font-size:17px;background:#16a34a" onclick="nov394Ok()">Entendido</button></div>`;
   document.body.appendChild(ov); }
-function nov394Ok(){ _novVisto = true; try{ localStorage.setItem(nov394Clave(), '1'); }catch(e){} const ov = document.getElementById('nov-ov'); if(ov) ov.remove(); window.scrollTo(0,0); }
+function nov394Ok(){ _novVisto = true; try{ NOV.forEach(x=>localStorage.setItem(novVerClave(x[0]), '1')); }catch(e){} const ov = document.getElementById('nov-ov'); if(ov) ov.remove(); window.scrollTo(0,0); }
 // 📜 Historial del coordinador: lo que ya pasó en su módulo, en un solo lugar.
 function renderHistCoord(){
   current = 'hist';
@@ -10700,7 +10748,8 @@ function renderMasCoordNuevo(){
       ${t('⛽','Gasolina','Cargas y presupuesto de la semana',"irA('gas')",'#0d7468')}
       ${t('📊','Reportes','Reporte del día en PDF',"irA('rep')",'#3E5CDE')}
       ${t('📐','Despiece','Piezas de cada modelo',"irA('desp')",'#2c46b8')}
-      ${t('❓','¿Cómo hago…?','Las 10 dudas más comunes',"ayudaAbrir()",'#0f766e')}
+      ${mpHay()?t('🧩','Mis piezas','Cuántas debo tener de cada una',"mpAbrir()",'#0e7490'):''}
+      ${t('❓','¿Cómo hago…?','Las dudas más comunes',"ayudaAbrir()",'#0f766e')}
     </div>`;
 }
 // ===== v341 · Etapa 5: «❓ ¿Cómo hago…?» y las mismas palabras (MODO REDISEÑO, 1-dic) =====
@@ -10721,6 +10770,7 @@ const AYUDA_DIR = [
 ];
 const AYUDA_COORD = [
   ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Cuenta en el taller las 3 piezas que te pide (sueltas y en armados). Si una no cuadra, la cuentas otra vez.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
+  ['🧩','Ver cuántas piezas debo tener', ['📦 Inventario → «Piezas que debo tener» (también en ☰ Más).','Toca el color. El número junta las sueltas y las de los muebles armados.','En la mañana se abre después de contar tus 3 piezas del día.'], "mpAbrir()"],
   ['🔧','Capturar una instalación', ['El mismo día: toca 🔧 Instalación.','Elige el mueble o la puerta, el color y escribe la calle (es obligatoria).','El material se descuenta al guardar. Dirección la verifica después.'], "irA('inst')"],
   ['📥','Capturar material que llegó', ['📥 Entró material → «Llegó material».','Di de dónde viene (proveedor u otro módulo) y cuánto llegó.','Si es un pedido, confírmalo en «Por llegar».'], "irA('mov',{tipo:'entrada'})"],
   ['🔄','Mandar o recibir de otro módulo', ['Mandar: 📤 Salió material → «Mandar a otro módulo».','Recibir: 📥 Entró material → «Me mandaron de otro módulo» y confirma lo que llegó.','Si ya lo contaste en tu cierre, elige «YA las conté en mi cierre».'], "irA('trasp')"],
