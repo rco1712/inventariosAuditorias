@@ -290,6 +290,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   (`merRecAbrir`, `recogida`). Solo control, empieza de cero en cada auditoría aplicada.
   «📦 Por regresar» (`merRecAbrir`, `porRegCargar`) junta garantías (`audRec`) y mermas con ✅ / ❌ / ➖ No aplica. El PDF de la auditoría
   empieza con «Resumen de faltantes» y «Lo que se fue y si regresó» (`audPdfResumen`, entre la auditoría anterior y esta).
+- **🎄 Vacaciones** (v392, sección «v392 · 🎄 Vacaciones»): docs `config/vac_<mod>` (`rangos` de {del, reg}; `reg` = día que ya trabajan), en memoria `vacMap`. `vacDe(mod, dia)`
+  dice si ese día es de vacaciones. **Si agregas un aviso o candado de algo diario, que no salga con `vacDe(mod)`.** Pantalla `vacAbrir`; coordinador `vacCoordHtml`; Hoy `vacHoyHtml` y `vacRegresoHtml`.
 - **📣 Avisos** (v364, sección «v364 · 📣 Avisos de Dirección»): `avisoBtn` en cada ⚠️ de ¿Todo fluye? y «Módulo hoy», `avisoComponer`/`avisoEnviar`
   (doc `aviso_<mod>_<ts>`, tipo `aviso`). Coordinador: `avisoRevisar` al pintar su Inicio y cada minuto; pantalla completa, solo «Entendido» (`avisoLeido`, guarda `leido`).
   Dirección: «Mensajes que le mandaste» (`avisosMandadosHtml`, últimos 7 días).
@@ -340,6 +342,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 
 ## 7. Cómo probar (Playwright, fuera del repo)
 
+- **Hoy al día (v392):** `cargarPendDir` corre primero con lo guardado y otra vez si bajó algo nuevo (`datosBajados()` de `db.js` contra `_dirBaj`, `dirOtraVez`). Un cálculo pesado con
+  su propio tope de tiempo (como `dirHcCargar` y `dirCorrCargar`) debe esperar `sync1Espera()`, o se queda con lo viejo hasta que venza su tope.
 - **Velocidad (v391):** si algo va lento, primero mídelo con un respaldo real y el procesador frenado 4 veces. En los avisos de `loadStock` usa `renderHomeLuego()`
   (no `renderHome()`), lee con `.where('modulo','==',…)` si solo quieres un módulo, y no repitas `snap.docs.map(d=>d.data())` de `movimientos`: guárdalo en una variable.
 
