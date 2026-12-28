@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v395 — (sin subir)
+## v395 — 28-dic-2026
 
 Dirección, 28-dic: «ya no quiero que me quede ese faltante, me suma más cosas que hacer y no es muy necesario… que sí se queden los faltantes de auditoría pero solo como registro».
 
