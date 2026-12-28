@@ -4,6 +4,15 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v396 — 28-dic-2026
+
+Textos y colores que quedaron viejos con la v394 y la v395 (Dirección, 28-dic: «corrige lo que tengas que corregir y súbelo»). No cambia ningún cálculo.
+
+- ✂️ Inventario de piezas (Dirección): ya no dice «el coordinador no ve esto» (desde la v395 ve cuántas debe tener). La pestaña «✍️ Hoja del día» se llama «✂️ Hoja de corte», que es lo
+  que abre. «Último conteo · sin conteos» dice «Conteo rápido · opcional, sin usar».
+- Al guardar la auditoría, el aviso ya no habla de deuda del coordinador.
+- Modo oscuro: se leen los botones «PDF de todos», «Bajar todas en PDF» y los de la pantalla del montón contra el papel.
+
 ## v395 — 28-dic-2026
 
 Dirección, 28-dic: «ya no quiero que me quede ese faltante, me suma más cosas que hacer y no es muy necesario… que sí se queden los faltantes de auditoría pero solo como registro».
