@@ -4,6 +4,17 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v395 — (sin subir)
+
+Dirección, 28-dic: «ya no quiero que me quede ese faltante, me suma más cosas que hacer y no es muy necesario… que sí se queden los faltantes de auditoría pero solo como registro».
+
+- **📒 Registro de faltantes** (`renderFaltReg`, `faltRegCalc`) en lugar de «💸 Faltantes (deuda)»: una línea por auditoría aplicada con lo que faltó (piezas, hojas y herrajes), su
+  detalle por color y su PDF. Solo consulta. Sale de las auditorías mismas, cobradas o no: antes solo se guardaba lo cobrado y las 9 auditorías de diciembre, aplicadas
+  SIN COBRAR, no estaban. Lo de antes del sistema nuevo sale de `deudasAuditoria`.
+- **Ya no hay pendiente «Faltantes de auditoría sin saldar»** en Hoy, el módulo, 📋 Auditoría ni el Resumen semanal. Se quitan «Saldar» y «📥 Apareció: sumar» (sumar uno viejo
+  duplicaba lo que ya contó una auditoría posterior).
+- «💰 Deuda» ahora dice «💰 Cobrar» y solo es una marca en el registro. El inventario no cambia.
+
 ## v394 — 28-dic-2026
 
 Dirección, 28-dic: «cheques el respaldo de Saltillo cuando se hizo auditoría y saber qué pudo ocasionar los faltantes, si hay algo que mejorar». Se revisó la auditoría del

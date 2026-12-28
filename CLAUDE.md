@@ -195,8 +195,10 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     - 1 «Lo que no se cuenta» (sep: apartado, se instala hoy, garantías, envíos, sobrantes).
     - 2 Armados (`audVArmAbrir`; las puertas de zapatera y puertitas solo se cuentan aquí, `AUD_SOLO_ARM`).
     - 3 Lo suelto, por secciones.
-    - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = deuda, sobrante = se suma, recontar = nada). Desde v352,
-      «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): los faltantes se dan de baja sin deuda.
+    - 4 Guardar → «💰 Diferencias por decidir» → `hdAplicarAud` (faltante = se da de baja, sobrante = se suma, recontar = nada). Desde v352,
+      «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): lo mismo sin la marca de cobrado (es el que usa Dirección).
+  - **📒 Registro de faltantes (v395)**: `faltRegCalc` lo saca de las auditorías y hojas del día ya decididas (`difs` con `resol` ok o deuda), más los `deudasAuditoria` viejos.
+    **Solo consulta: no avisa, no se salda y no mueve nada** (Dirección: «solo como registro»). No le vuelvas a poner pendiente. «Cobrar» sigue creando su doc en `deudasAuditoria` como marca.
   - **🔎 Antes de aplicar (v387)**: `audRevCards(h, ex)` arma las preguntas (solo lo raro: comp, raro, falta, sobra, baja, sube, rotas, cierre), `audRevHtml` las pinta y
     `hdAplicarAud` no aplica hasta que se contestan (`revAntes`, con `sig` de lo contado: si cambia, vuelve a preguntar). No mueve inventario. Los umbrales se midieron con las 9
     auditorías de diciembre. «📐 Medir» (`audRevMedir`/`audRMGuardar`) agrega retazos a una auditoría guardada y sin aplicar (`retMed`, `retAj` y el cuadre `c_<color>`).
