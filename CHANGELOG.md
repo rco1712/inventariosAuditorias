@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v394 — (sin subir)
+## v394 — 28-dic-2026
 
 Dirección, 28-dic: «cheques el respaldo de Saltillo cuando se hizo auditoría y saber qué pudo ocasionar los faltantes, si hay algo que mejorar». Se revisó la auditoría del
 lun 21-dic (73 piezas faltantes, 55 de más): la hoja del día se firmó en 43 segundos sin contar y la hoja de corte traía piezas de 2 hojas que no se cortaron.
