@@ -7,8 +7,8 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 ## v397 — (sin subir)
 
 Dirección, 28-dic, con el aviso «Piezas que no cuadran con el cortado»: «¿por qué pasa, cómo se arregla y por qué sucede?» y «necesito hacer todo más sencillo y que tenga una
-explicación del posible faltante». El aviso nació en la v341 para ver si las piezas y el cortado dicen lo mismo; solo daba un número por color y, con el respaldo del 28-dic, los 4 colores que
-salían eran falsa alarma. No cambia ningún cálculo del inventario: solo cuándo avisa y qué explica.
+explicación del posible faltante». El aviso nació en la v341 para ver si las piezas y el cortado dicen lo mismo; solo daba un número por color y, con el respaldo del 28-dic, los 3 de
+Escobedo eran falsa alarma (capturas de antes del cierre) y el de Apodaca, retazo de puertas sin instalar. No cambia ningún cálculo del inventario: solo cuándo avisa y qué explica.
 
 - **Material cortado sin explicar** (`pzcRevisar`, antes «Piezas que no cuadran con el cortado»): se compara hasta el último día cerrado (cierre y hoja de corte completa) y sale solo si hoy
   sigue sin cuadrar para el mismo lado. Así ya no sale en la tarde por instalaciones cuyo corte se anota en el cierre. Se resta lo que ya se sabe (`pzcConocido`): piezas que el coordinador

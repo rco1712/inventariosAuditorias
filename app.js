@@ -15305,7 +15305,7 @@ function dirPzcCalc(mod, R, movsMod, iniDocs, min){ // min: desde cuántas hojas
 }
 function dirVerTarjeta(id){ let n = 0; const t = setInterval(()=>{ const el = document.getElementById(id); if(el || ++n > 25){ clearInterval(t); if(el){ el.scrollIntoView({behavior:'smooth', block:'start'}); el.style.outline = '3px solid #f59e0b'; setTimeout(()=>el.style.outline='', 2500); } } }, 200); }
 // ===== v397 · ¿Por qué no cuadra? (Dirección, 28-dic: «necesito hacer todo más sencillo y que tenga una explicación del posible faltante») =====
-// El aviso decía «Polar -1.59 hojas» y nada más. Con el respaldo del 28-dic, los 4 colores que salían eran falsa alarma:
+// El aviso decía «Polar -1.59 hojas» y nada más. Con el respaldo del 28-dic, ninguno de los 4 colores que salían era lo que parecía:
 //  · Escobedo: capturaron instalaciones a la 1 pm y el corte se anota en el cierre de la noche. Ahora se compara hasta el último día cerrado (`pzcDiaCerrado`:
 //    cierre y hoja de corte completa) y solo avisa si también hoy sigue sin cuadrar, para el mismo lado.
 //  · Apodaca: 8 hojas para puertas sin instalar. El retazo que anotaron de esas hojas ya está en el cortado y en piezas entra hasta que la puerta se instala.
