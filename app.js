@@ -10013,9 +10013,9 @@ async function hojaDiaGenerar(){
     const sep = ls.filter(l=>l.estado!=='rechazado' && !l.cambiadaPor && !(typeof regresoDeInstalacion==='function' && regresoDeInstalacion(l.id))
       && ((l.separado && !l.separado.resuelto) || (!l.verif && !l.duplicadoAnulado && diaValorInst(l) > hoy) || (l.noSalio && (!l.verif || l.verif.puertas==='pendiente'))));
     if(sep.length) G.push({t:'📌 Material separado', sep:true, rows:sep.map(l=>({k:'s_'+l.id, n:l.descripcion.split(' · ').slice(0,2).join(' · ')+(l.calle?' · '+l.calle:''), t:'', d:'', u:'', det:(l.separado&&!l.separado.resuelto?'Separada · se instala '+fCorta(diaValorInst(l)):(l.noSalio?'No salió · esperando a Dirección':'Apartada · se instala '+fCorta(diaValorInst(l)))), sep:true}))}); }catch(e){}
-  // v394: 5 piezas que se cuentan ANTES de ver los números (sección «v394 · Conteo de 5 piezas»). La v298 escogía 3 al azar de lo que NO se movió y
+  // v394: las piezas que se cuentan ANTES de ver los números (sección «v394 · Conteo de piezas»). La v298 escogía 3 al azar de lo que NO se movió y
   // se quitó porque iban a verificar todo; en diciembre se firmó en segundos (Saltillo 21-dic: 43 s, 250 renglones) con 73 piezas faltando.
-  let ciegos = []; try{ ciegos = hd5Elegir(G, (await db.collection('piezasPrueba').where('modulo','==',mod).get()).docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia'), hoy); }catch(e){ console.warn('conteo de 5', e); }
+  let ciegos = []; try{ ciegos = hdCElegir(G, (await db.collection('piezasPrueba').where('modulo','==',mod).get()).docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia'), hoy); }catch(e){ console.warn('conteo de 5', e); }
   const doc = {tipo:'hojaDia', modulo:mod, dia:hoy, fecha:new Date().toISOString(), desde, desdeConteo, grupos:G, ciegos, firma:null, resol:{}};
   await db.collection('piezasPrueba').doc('hdia_'+mod+'_'+hoy).set(doc);
   _hojaDia.doc = Object.assign({id:'hdia_'+mod+'_'+hoy}, doc); return _hojaDia.doc;
@@ -10031,7 +10031,7 @@ function hojaDiaHtml(){
 async function hojaDiaAbrir(){
   // v360: antes de empezar el día, el cierre de los días anteriores en este celular y su hoja de corte completa.
   if(!_hojaDia.doc && v360AntesHojaDia()) return;
-  try{ const d = _hojaDia.doc || await hojaDiaGenerar(); hojaDiaV = {d, no:{}, tengo:{}, mot:{}, firma:false, abiertos:{}, open:null, contado:{}, verQ:{}}; if((d.ciegos||[]).length && !d.ciegoRes) return hd5Abrir(); hd5Llevar(); hojaDiaPintar(); }catch(e){ alert('Error: '+e.message); }
+  try{ const d = _hojaDia.doc || await hojaDiaGenerar(); hojaDiaV = {d, no:{}, tengo:{}, mot:{}, firma:false, abiertos:{}, open:null, contado:{}, verQ:{}}; if((d.ciegos||[]).length && !d.ciegoRes) return hdCAbrir(); hdCLlevar(); hojaDiaPintar(); }catch(e){ alert('Error: '+e.message); }
 }
 function hojaDiaNo(k){ const V = hojaDiaV; if(V.contado[k]) return toast('Esa ya la contaste'); if(V.no[k]){ delete V.no[k]; delete V.tengo[k]; delete V.mot[k]; } else V.no[k] = true; hojaDiaPintar(); }
 const HD_MOT = ['Se rompió / dañó','Se usó y no se capturó','No sé','Tengo de más','Otro'];
@@ -10053,11 +10053,11 @@ function hojaDiaPintar(){
         <select onchange="hojaDiaV.mot['${q(r.k)}']=this.value" style="flex:1;min-width:0;margin:0"><option value="">¿Por qué?</option>${HD_MOT.map(m=>`<option ${V.mot[r.k]===m?'selected':''}>${m}</option>`).join('')}</select></div>`:''}</div>`; };
   const mueve = r => r.sep || r.inst || Math.abs((Number(r.d)||0)-(Number(r.t)||0))>=0.005 || !!r.mv || recon.has(r.k);
   const rowsAll = {}; d.grupos.forEach(g=>g.rows.forEach(r=>{ rowsAll[r.k] = Object.assign({grupo:g.t}, r); }));
-  // v394: lo que no cuadró de las 5 va arriba (solo falta decir por qué); en su grupo ya no se repite.
+  // v394: lo que no cuadró de lo contado va arriba (solo falta decir por qué); en su grupo ya no se repite.
   const c5 = Object.keys(V.contado).filter(k=>rowsAll[k]), c5no = c5.filter(k=>V.no[k]);
   const ciegoHtml = c5.length ? `<div style="margin-top:8px;border:2px solid ${c5no.length?'#dc2626':'#16a34a'};border-radius:12px;padding:8px 10px">
       <div style="font-weight:900;font-size:15px">🔢 Contaste ${c5.length} piezas: ${c5no.length?`${c5.length-c5no.length} cuadran y ${c5no.length} no`:'todas cuadran'}</div>
-      ${c5no.length?`<div class="hint" style="margin:2px 0 0">Elige por qué. Dirección lo revisa hoy.</div>${c5no.map(k=>`<div style="font-size:12.5px;font-weight:800;margin-top:8px">${hd5Grupo(rowsAll[k].grupo)}</div>${fila(rowsAll[k])}`).join('')}`:''}</div>` : '';
+      ${c5no.length?`<div class="hint" style="margin:2px 0 0">Elige por qué. Dirección lo revisa hoy.</div>${c5no.map(k=>`<div style="font-size:12.5px;font-weight:800;margin-top:8px">${hdCGrupo(rowsAll[k].grupo)}</div>${fila(rowsAll[k])}`).join('')}`:''}</div>` : '';
   ov.innerHTML = `<div style="width:100%;max-width:470px;background:var(--card);color:var(--ink);border:2px solid #3E5CDE;border-radius:18px;padding:14px;margin-top:8px">
     <div style="display:flex;justify-content:space-between"><div style="font-size:18px;font-weight:900">📋 Hoja del día · ${d.modulo}</div><button onclick="hojaDiaV=null;hojaDiaPintar()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
     <p class="hint" style="margin:2px 0 6px">${new Date(d.dia+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'})}. Revisa cada renglón: <strong>Sí</strong> lo tengo, o <strong>No</strong> + cuánto tienes + por qué. Abre cada grupo (${d.grupos.filter((g,gi)=>V.abiertos[gi]).length} de ${d.grupos.length}). Tienes que verificar que tengas <strong>todo</strong>: lo que se movió va arriba con su detalle y lo que no se movió va junto, con su cantidad.</p>
@@ -10083,67 +10083,68 @@ async function hojaDiaFirmar(){
   const siSal = []; V.d.grupos.forEach(g=>g.rows.forEach(r=>{ if(r.inst && !V.no[r.k]) siSal.push(r.logId); }));
   for(const id of siSal){ try{ await db.collection('instalacionesLog').doc(id).update({salioOk:{por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString(), hojaDia:V.d.id}}); }catch(e){} }
   for(const id of noSal){ try{ await db.collection('instalacionesLog').doc(id).update({noSalio:{por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString(), hojaDia:V.d.id}}); }catch(e){} }
-  const difs = Object.keys(V.no).filter(k=>!rows[k].inst).map(k=>{ const r = rows[k], tengo = r.sep ? null : Number(V.tengo[k]); return Object.assign({}, r, {tengo, dif:r.sep?null:fmtNum(tengo - r.d), motivo:V.mot[k]}, V.contado[k]?{cinco:true, conto1:V.contado[k].conto1}:{}); });
+  const difs = Object.keys(V.no).filter(k=>!rows[k].inst).map(k=>{ const r = rows[k], tengo = r.sep ? null : Number(V.tengo[k]); return Object.assign({}, r, {tengo, dif:r.sep?null:fmtNum(tengo - r.d), motivo:V.mot[k]}, V.contado[k]?{ciego:true, conto1:V.contado[k].conto1}:{}); });
   try{ await db.collection('piezasPrueba').doc(V.d.id).update({difs, noSalio:noSal, firma:{nombre:firmanteDe(modulo()), por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString(), ok:!difs.length, nota:difs.map(x=>x.n+': '+(x.sep?'':('tengo '+fmtNum(x.tengo)+' · '))+x.motivo).join(' · ')}});
     hojaDiaV = null; hojaDiaPintar(); _hojaDia.t = 0; if(_hojaDia.doc) _hojaDia.doc.firma = {ok:!difs.length}; toast(difs.length?'✍️ Firmada. Dirección revisa las diferencias.':'✍️ Hoja firmada. ¡Buen día!'); renderHome(); }
   catch(e){ alert('Error: '+e.message); }
 }
-// ===== v394 · Conteo de 5 piezas (pedido por Dirección, 28-dic) =====
-// Por qué: la hoja del día enseña cuánto «debes tener» y se firmaba sin contar. Antes de ver los números, el coordinador cuenta 5 piezas; lo que
+// ===== v394 · Conteo de piezas (pedido por Dirección, 28-dic) =====
+// Por qué: la hoja del día enseña cuánto «debes tener» y se firmaba sin contar. Antes de ver los números, el coordinador cuenta 3 piezas; lo que
 // no cuadra se cuenta otra vez (sin decirle si falta o sobra) y, si sigue sin cuadrar, queda como diferencia de la hoja del día con su porqué: le sale
 // a Dirección ese mismo día. NO mueve inventario: Dirección decide, como siempre. Se guarda en la hoja: `ciegos` (qué contar) y `ciegoRes`.
-const HD5_N = 5, HD5_MAX = 150; // piezas al día · las que tienen más de 150 iguales se cuentan solo una vez por semana (contar 500 entrepaños diario nadie lo hace)
+const HDC_N = 3, HDC_MAX = 150; // piezas al día (Dirección, 28-dic: «prefiero que sean 3 piezas diarias») · las que tienen más de 150 iguales se cuentan solo una vez por semana (contar 500 entrepaños diario nadie lo hace)
 // Lo que lleva cada mueble armado, para que cuente también las puestas (la hoja del día cuenta sueltas y armadas).
-const HD5_ARM = {pared:'Cada cajonera, espejo o entrepañera armada lleva 2.', entrepano:'Armadas: la cajonera de 5 lleva 4; la de 3, la de espejo y la entrepañera, 5.', pgrande:'Cada cajón armado lleva 2.', pchica:'Cada cajón armado lleva 2.',
+const HDC_ARM = {pared:'Cada cajonera, espejo o entrepañera armada lleva 2.', entrepano:'Armadas: la cajonera de 5 lleva 4; la de 3, la de espejo y la entrepañera, 5.', pgrande:'Cada cajón armado lleva 2.', pchica:'Cada cajón armado lleva 2.',
   frente:'Cada cajón con frente lleva 1.', frenteemma:'Cada cajón con frente lleva 1.', frentemax:'Cada cajón Max con frente lleva 1.', zoclo:'Cada cajonera o entrepañera armada lleva 2 (la Emma, 5).', fondocajon:'Cada cajón armado con fondo lleva 1.', fondocajonera:'Cada cajonera armada con fondo lleva 1.',
   paredmax:'Cada mueble Max armado lleva 2.', entmaxlargo:'Armadas: la cajonera Max lleva 2; la entrepañera y el espejo Max, 5.', entmaxcorto:'Cada cajonera Max armada lleva 2.', respaldomax:'Cada cajonera Max armada lleva 1.', zoclomax:'Armadas: la cajonera Max lleva 4; la entrepañera Max, 2.',
   pchicamax:'Cada cajón Max armado lleva 2.', pgrandemax:'Cada cajón Max armado lleva 2.', fondomax:'Cada cajón Max armado con fondo lleva 1.', espmarco160:'Cada espejo armado lleva 2.', espmarco35:'Cada espejo armado lleva 2.', espzoclo16:'Cada espejo armado lleva 1.', espzoclo18:'Cada espejo armado lleva 1.',
   entzap:'Cada zapatera armada lleva 8.', zoclozap:'Cada zapatera armada lleva 2.'};
-const hd5Grupo = t => String(t||'').replace(/^Piezas[^·]*· /,'');
-// Qué se cuenta hoy: 1) lo que Dirección pidió recontar · 2) las 2 que más material movieron · 3) de las demás que se movieron, la que lleva más días
-// sin contarse · 4) si faltan, de las que no se movieron. Así las importantes salen seguido y las otras se van turnando.
-function hd5Elegir(G, hojas, hoy){
+const hdCGrupo = t => String(t||'').replace(/^Piezas[^·]*· /,'');
+// Qué se cuenta hoy: 1) lo que Dirección pidió recontar · 2) la que más material movió y no se contó en la hoja anterior · 3) de las demás que se
+// movieron, las que llevan más días sin contarse · 4) si faltan, de las que no se movieron. Probado con las auditorías del 17 al 21-dic de los 3 módulos: con
+// 3 piezas así escogidas se tocaba casi lo mismo que con 5 (48 de 140 piezas faltantes contra 54); con las 2 más movidas fijas, solo 38.
+function hdCElegir(G, hojas, hoy){
   const filas = []; G.forEach(g=>{ if(!g.sep && !g.inst) (g.rows||[]).forEach(r=>{ if(/^p_/.test(r.k) && r.p5 && Number(r.d)>0 && Math.abs(r.d-Math.round(r.d))<0.005) filas.push(r); }); });
   const ult = {}; hojas.filter(h=>h.dia<hoy && h.ciegoRes).forEach(h=>h.ciegoRes.forEach(c=>{ if(!(ult[c.k] > h.dia)) ult[c.k] = h.dia; }));
   const previa = hojas.filter(h=>h.dia<hoy && h.firma).sort((a,b)=>String(b.dia).localeCompare(String(a.dia)))[0], rec = new Set((previa && previa.recontar)||[]);
-  const val = r => (Number(r.mq)||0)*(Number(r.area)||0), out = [], mete = r => { if(r && out.length<HD5_N && !out.includes(r.k)) out.push(r.k); };
+  const val = r => (Number(r.mq)||0)*(Number(r.area)||0), out = [], mete = r => { if(r && out.length<HDC_N && !out.includes(r.k)) out.push(r.k); };
   filas.filter(r=>rec.has(r.k)).forEach(mete);
-  const mov = filas.filter(r=>Number(r.mq)>0.005), chico = r => Number(r.d)<=HD5_MAX ? 0 : 1, turno = (a,b)=>chico(a)-chico(b) || String(ult[a.k]||'').localeCompare(String(ult[b.k]||''));
-  const h7 = new Date(Date.parse(hoy+'T12:00:00Z')-6*864e5).toISOString().slice(0,10), toca = r => Number(r.d)<=HD5_MAX || !(ult[r.k]>h7);
-  mov.filter(toca).sort((a,b)=>val(b)-val(a)).slice(0,2).forEach(mete);
+  const mov = filas.filter(r=>Number(r.mq)>0.005), chico = r => Number(r.d)<=HDC_MAX ? 0 : 1, turno = (a,b)=>chico(a)-chico(b) || String(ult[a.k]||'').localeCompare(String(ult[b.k]||''));
+  const h7 = new Date(Date.parse(hoy+'T12:00:00Z')-6*864e5).toISOString().slice(0,10), ayer = new Set(((previa && previa.ciegoRes)||[]).map(c=>c.k)), toca = r => !ayer.has(r.k) && (Number(r.d)<=HDC_MAX || !(ult[r.k]>h7));
+  mov.filter(toca).sort((a,b)=>val(b)-val(a)).slice(0,1).forEach(mete);
   mov.slice().sort((a,b)=>turno(a,b) || val(b)-val(a)).forEach(mete);
   filas.filter(r=>!(Number(r.mq)>0.005)).sort((a,b)=>turno(a,b) || Number(b.d)*b.area-Number(a.d)*a.area).forEach(mete);
   return out; }
-let hd5V = null;
-function hd5Borr(){ return 'am_hd5_'+(hojaDiaV ? hojaDiaV.d.id : ''); }
-function hd5Abrir(){ const d = hojaDiaV.d, R = {}; d.grupos.forEach(g=>g.rows.forEach(r=>{ R[r.k] = Object.assign({grupo:g.t}, r); }));
-  hd5V = {ks:d.ciegos.filter(k=>R[k]), R, v:{}, uno:{}, vuelta:1, ini:Date.now()}; if(!hd5V.ks.length){ hd5V = null; hd5Llevar(); return hojaDiaPintar(); }
-  try{ const b = JSON.parse(localStorage.getItem(hd5Borr())||'null'); if(b && b.v) Object.assign(hd5V, b); }catch(e){}
-  hd5Pintar(); }
-function hd5Pon(k, i, v){ const V = hd5V; (V.v[k] = V.v[k]||['','']) [i] = v; try{ localStorage.setItem(hd5Borr(), JSON.stringify({v:V.v, uno:V.uno, vuelta:V.vuelta, ini:V.ini, otra:V.otra})); }catch(e){} }
-function hd5Pintar(){ const V = hd5V; if(!V) return; const ks = V.vuelta===2 ? V.otra : V.ks, q = k => String(k).replace(/'/g,"\\'");
-  const inp = (k, i, ph) => `<label style="flex:1;min-width:0"><span class="hint" style="display:block;margin:0 0 3px;font-weight:800">${ph}</span><input type="number" min="0" inputmode="numeric" value="${(V.v[k]||[])[i]??''}" oninput="hd5Pon('${q(k)}',${i},this.value)" style="width:100%;margin:0;font-size:22px;font-weight:900;text-align:center;min-height:52px"></label>`;
-  const ov = v360Ov('hd5-ov', `<div style="padding:0 4px"><div style="font-size:21px;font-weight:900;line-height:1.2">${V.vuelta===2?`Cuenta otra vez ${ks.length===1?'esta':'estas '+ks.length}`:`Cuenta estas ${ks.length} piezas`}</div>
+let hdCV = null;
+function hdCBorr(){ return 'am_hdC_'+(hojaDiaV ? hojaDiaV.d.id : ''); }
+function hdCAbrir(){ const d = hojaDiaV.d, R = {}; d.grupos.forEach(g=>g.rows.forEach(r=>{ R[r.k] = Object.assign({grupo:g.t}, r); }));
+  hdCV = {ks:d.ciegos.filter(k=>R[k]), R, v:{}, uno:{}, vuelta:1, ini:Date.now()}; if(!hdCV.ks.length){ hdCV = null; hdCLlevar(); return hojaDiaPintar(); }
+  try{ const b = JSON.parse(localStorage.getItem(hdCBorr())||'null'); if(b && b.v) Object.assign(hdCV, b); }catch(e){}
+  hdCPintar(); }
+function hdCPon(k, i, v){ const V = hdCV; (V.v[k] = V.v[k]||['','']) [i] = v; try{ localStorage.setItem(hdCBorr(), JSON.stringify({v:V.v, uno:V.uno, vuelta:V.vuelta, ini:V.ini, otra:V.otra})); }catch(e){} }
+function hdCPintar(){ const V = hdCV; if(!V) return; const ks = V.vuelta===2 ? V.otra : V.ks, q = k => String(k).replace(/'/g,"\\'");
+  const inp = (k, i, ph) => `<label style="flex:1;min-width:0"><span class="hint" style="display:block;margin:0 0 3px;font-weight:800">${ph}</span><input type="number" min="0" inputmode="numeric" value="${(V.v[k]||[])[i]??''}" oninput="hdCPon('${q(k)}',${i},this.value)" style="width:100%;margin:0;font-size:22px;font-weight:900;text-align:center;min-height:52px"></label>`;
+  const ov = v360Ov('hdC-ov', `<div style="padding:0 4px"><div style="font-size:21px;font-weight:900;line-height:1.2">${V.vuelta===2?`Cuenta otra vez ${ks.length===1?'esta':'estas '+ks.length}`:`Cuenta estas ${ks.length} piezas`}</div>
       <div style="font-size:15px;margin-top:4px">${V.vuelta===2?`${ks.length===1?'No cuadra':'No cuadran'} con la app. Cuéntala${ks.length===1?'':'s'} bien, también en lo armado.`:'Ve al taller y escribe cuántas hay. Después sigue tu Hoja del día.'}</div>${(()=>{ const ap = []; hojaDiaV.d.grupos.forEach(g=>{ if(g.sep && !g.inst) (g.rows||[]).forEach(r=>{ const c = String(r.n||'').split(' · ').pop(); if(c && !ap.includes(c)) ap.push(c); }); });
         return ap.length ? `<div style="margin-top:8px;padding:9px 11px;border-radius:12px;background:#fde047;color:#1a1a1a;font-size:14.5px;font-weight:700">No cuentes lo que ya está separado para instalar: ${ap.slice(0,6).map(herrEsc).join(', ')}${ap.length>6?' y '+(ap.length-6)+' más':''}.</div>` : ''; })()}</div>
-    ${ks.map((k,i)=>{ const r = V.R[k], arm = HD5_ARM[r.p5], col = hd5Grupo(r.grupo); return `<div class="card" style="margin-top:10px;padding:12px;border:2px solid var(--line)">
+    ${ks.map((k,i)=>{ const r = V.R[k], arm = HDC_ARM[r.p5], col = hdCGrupo(r.grupo); return `<div class="card" style="margin-top:10px;padding:12px;border:2px solid var(--line)">
       <div style="display:flex;gap:10px;align-items:center"><span style="width:30px;height:30px;flex:none;border-radius:50%;background:#3E5CDE;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center">${i+1}</span><div style="flex:1;min-width:0"><div style="font-weight:900;font-size:17px;line-height:1.2">${r.n}</div><div style="font-weight:800;margin-top:2px"><span style="display:inline-block;width:15px;height:15px;border-radius:50%;vertical-align:-2px;border:1px solid #9ca3af;background:${/^mdf/.test(r.itemId)?'#a0785a':(SWATCH_COLOR[pzpColor(r.itemId)]||'#ccc')}"></span> ${nomVer(col)}</div></div></div>
       <div style="display:flex;gap:10px;margin-top:10px">${inp(k,0,arm?'Sueltas':'¿Cuántas hay?')}${arm?inp(k,1,'En armados'):''}</div>${arm?`<div class="hint" style="margin:6px 0 0">${arm}</div>`:''}</div>`; }).join('')}
-    <button class="btn" style="width:100%;min-height:54px;margin-top:12px;font-size:17px;background:#16a34a" onclick="hd5Listo()">Ya las conté</button>`, '#3E5CDE');
+    <button class="btn" style="width:100%;min-height:54px;margin-top:12px;font-size:17px;background:#16a34a" onclick="hdCListo()">Ya las conté</button>`, '#3E5CDE');
   ov.scrollTop = 0; }
-async function hd5Listo(){ const V = hd5V; if(!V || !hojaDiaV) return; const ks = V.vuelta===2 ? V.otra : V.ks, n = {};
-  for(const k of ks){ const arm = !!HD5_ARM[V.R[k].p5], v = V.v[k]||['',''], a = String(v[0]??'').trim(), b = arm ? String(v[1]??'').trim() : '0';
-    if(a==='' || b==='') return alert(`Falta: ${V.R[k].n} · ${hd5Grupo(V.R[k].grupo)}.\n\nSi no hay, escribe 0.`);
-    n[k] = Number(a)+Number(b); if(!(Number(a)>=0 && Number(b)>=0) || n[k]!==Math.round(n[k])) return alert(`Revisa el número de ${V.R[k].n} · ${hd5Grupo(V.R[k].grupo)}.`); }
+async function hdCListo(){ const V = hdCV; if(!V || !hojaDiaV) return; const ks = V.vuelta===2 ? V.otra : V.ks, n = {};
+  for(const k of ks){ const arm = !!HDC_ARM[V.R[k].p5], v = V.v[k]||['',''], a = String(v[0]??'').trim(), b = arm ? String(v[1]??'').trim() : '0';
+    if(a==='' || b==='') return alert(`Falta: ${V.R[k].n} · ${hdCGrupo(V.R[k].grupo)}.\n\nSi no hay, escribe 0.`);
+    n[k] = Number(a)+Number(b); if(!(Number(a)>=0 && Number(b)>=0) || n[k]!==Math.round(n[k])) return alert(`Revisa el número de ${V.R[k].n} · ${hdCGrupo(V.R[k].grupo)}.`); }
   const mal = ks.filter(k=>Math.abs(n[k]-Number(V.R[k].d))>0.005);
-  if(V.vuelta===1 && mal.length){ V.uno = n; V.vuelta = 2; V.otra = mal; mal.forEach(k=>{ V.v[k] = ['','']; }); hd5Pon(mal[0], 0, ''); return hd5Pintar(); }
-  const res = V.ks.map(k=>{ const r = V.R[k], c = n[k]!=null ? n[k] : V.uno[k]; return {k, n:r.n, color:hd5Grupo(r.grupo), itemId:r.itemId, debe:Number(r.d), conto:c, conto1:V.vuelta===2 && V.uno[k]!=null ? V.uno[k] : c, ok:Math.abs(c-Number(r.d))<=0.005}; });
+  if(V.vuelta===1 && mal.length){ V.uno = n; V.vuelta = 2; V.otra = mal; mal.forEach(k=>{ V.v[k] = ['','']; }); hdCPon(mal[0], 0, ''); return hdCPintar(); }
+  const res = V.ks.map(k=>{ const r = V.R[k], c = n[k]!=null ? n[k] : V.uno[k]; return {k, n:r.n, color:hdCGrupo(r.grupo), itemId:r.itemId, debe:Number(r.d), conto:c, conto1:V.vuelta===2 && V.uno[k]!=null ? V.uno[k] : c, ok:Math.abs(c-Number(r.d))<=0.005}; });
   const up = {ciegoRes:res, ciegoEn:new Date().toISOString(), ciegoSeg:Math.round((Date.now()-V.ini)/1000)};
   try{ await db.collection('piezasPrueba').doc(hojaDiaV.d.id).update(up); }catch(e){ return alert('Error: '+e.message); }
   Object.assign(hojaDiaV.d, up); if(_hojaDia.doc && _hojaDia.doc.id===hojaDiaV.d.id) Object.assign(_hojaDia.doc, up);
-  try{ localStorage.removeItem(hd5Borr()); }catch(e){} hd5V = null; const ov = document.getElementById('hd5-ov'); if(ov) ov.remove();
-  hd5Llevar(); toast(res.every(x=>x.ok)?'✅ Las '+res.length+' cuadran':'Faltó explicar lo que no cuadra'); hojaDiaPintar(); }
-function hd5Llevar(){ const V = hojaDiaV; if(!V) return; (V.d.ciegoRes||[]).forEach(c=>{ V.contado[c.k] = c; if(!c.ok){ V.no[c.k] = true; V.tengo[c.k] = c.conto; } }); }
+  try{ localStorage.removeItem(hdCBorr()); }catch(e){} hdCV = null; const ov = document.getElementById('hdC-ov'); if(ov) ov.remove();
+  hdCLlevar(); toast(res.every(x=>x.ok)?'✅ Las '+res.length+' cuadran':'Faltó explicar lo que no cuadra'); hojaDiaPintar(); }
+function hdCLlevar(){ const V = hojaDiaV; if(!V) return; (V.d.ciegoRes||[]).forEach(c=>{ V.contado[c.k] = c; if(!c.ok){ V.no[c.k] = true; V.tengo[c.k] = c.conto; } }); }
 // Dirección: diferencias por decidir.
 let _hdDifs = {t:0, mod:null, docs:[]};
 function hdDifsCargar(mod){
@@ -10246,7 +10247,7 @@ function hdDifsHtml(mod){
         <div class="hint" style="margin:4px 0 0">Los dos dejan el inventario y las piezas como contaste. Si alguna la quieres distinta (cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
     ${xs.map(({h,d})=>`<div style="margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--line)"><strong>${d.grupo.replace(/^Piezas[^·]*· /,'')} · ${d.n}</strong>
       ${h.tipo==='audVerif'?'<div class="hint" style="margin:0;font-weight:800">🔍 Auditoría</div>':''}<div style="font-size:14px">${d.sep?(d.nota?'“'+d.nota+'”':'No está completo'):`Debía tener <strong>${fmtNum(d.d!=null?d.d:d.teo)}</strong> · tiene <strong>${fmtNum(d.tengo!=null?d.tengo:d.fis)}</strong> · <strong style="color:${d.dif<0?'#dc2626':'#16a34a'}">${d.dif>0?'+':''}${fmtNum(d.dif)}</strong>`}</div>
-      <div class="hint" style="margin:2px 0 0">${d.motivo?'“'+d.motivo+'” · ':''}${fCorta(h.dia||diaLocal(h.fecha))}${d.cinco?` · 🔢 lo contó sin ver el número${d.conto1!=null && d.conto1!==d.tengo?` (primero dijo ${fmtNum(d.conto1)})`:' (2 veces)'}`:''}</div>
+      <div class="hint" style="margin:2px 0 0">${d.motivo?'“'+d.motivo+'” · ':''}${fCorta(h.dia||diaLocal(h.fecha))}${d.ciego?` · 🔢 lo contó sin ver el número${d.conto1!=null && d.conto1!==d.tengo?` (primero dijo ${fmtNum(d.conto1)})`:' (2 veces)'}`:''}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
         <button class="btn small" style="margin:0;padding:2px;background:#16a34a" onclick="hdResolver('${h.id}','${q(d.k)}','ok')">✅ Aceptar</button>
         <button class="btn small" style="margin:0;padding:2px;background:#ca8a04" ${d.dif>0||d.sep?'disabled':''} onclick="hdResolver('${h.id}','${q(d.k)}','deuda')">💰 Deuda</button>
@@ -10696,7 +10697,7 @@ function nov394(){ try{ if(localStorage.getItem(nov394Clave())==='1'){ _novVisto
   const f = (c, t, s) => `<div style="margin-top:12px;padding:12px;border-radius:14px;border:2px solid ${c}"><div style="font-size:17px;font-weight:900;line-height:1.25">${t}</div><div style="font-size:15px;line-height:1.4;margin-top:4px">${s}</div></div>`;
   const ov = document.createElement('div'); ov.id = 'nov-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
   ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0"><div style="font-size:24px;font-weight:900;line-height:1.2">Hay 3 cosas nuevas</div>
-    ${f('#3E5CDE','En la mañana cuentas 5 piezas','Antes de tu Hoja del día, la app te dice cuáles. Escribe cuántas hay, sueltas y en armados.')}
+    ${f('#3E5CDE','En la mañana cuentas 3 piezas','Antes de tu Hoja del día, la app te dice cuáles. Escribe cuántas hay, sueltas y en armados.')}
     ${f('#ca8a04','Si el papel del cortador no da lo mismo que tu cierre','Cuentas otra vez el montón de ese color y la app te dice qué corregir.')}
     ${f('#0e7490','Puertas: ¿usaste tiras de marco que ya estaban cortadas?','Te lo pregunta al capturar la puerta. Si salieron de hoja, déjalo en No.')}
     <button class="btn" style="width:100%;min-height:54px;margin-top:14px;font-size:17px;background:#16a34a" onclick="nov394Ok()">Entendido</button></div>`;
@@ -10746,7 +10747,7 @@ const AYUDA_DIR = [
   ['💾','Descargar el respaldo para la revisión', ['🏠 Hoy → «Respaldo de la noche» → «Descargar» (también en ☰ Más).','Mándalo después de los cierres (alrededor de las 10 pm).'], 'respaldoDesdeInicio()']
 ];
 const AYUDA_COORD = [
-  ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Cuenta en el taller las 5 piezas que te pide (sueltas y en armados). Si una no cuadra, la cuentas otra vez.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
+  ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Cuenta en el taller las 3 piezas que te pide (sueltas y en armados). Si una no cuadra, la cuentas otra vez.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
   ['🔧','Capturar una instalación', ['El mismo día: toca 🔧 Instalación.','Elige el mueble o la puerta, el color y escribe la calle (es obligatoria).','El material se descuenta al guardar. Dirección la verifica después.'], "irA('inst')"],
   ['📥','Capturar material que llegó', ['📥 Entró material → «Llegó material».','Di de dónde viene (proveedor u otro módulo) y cuánto llegó.','Si es un pedido, confírmalo en «Por llegar».'], "irA('mov',{tipo:'entrada'})"],
   ['🔄','Mandar o recibir de otro módulo', ['Mandar: 📤 Salió material → «Mandar a otro módulo».','Recibir: 📥 Entró material → «Me mandaron de otro módulo» y confirma lo que llegó.','Si ya lo contaste en tu cierre, elige «YA las conté en mi cierre».'], "irA('trasp')"],
@@ -10762,7 +10763,7 @@ const AYUDA_PALABRAS = [
   ['Celular al día','Que el celular ya tenga todo lo que se anotó en los otros celulares. Antes del cierre y de la hoja del día la app lo revisa sola.'],
   ['Hojas completas','Hojas enteras, sin cortar.'],
   ['Cortado','Lo que ya se cortó de las hojas: piezas y pedazos que sirven. Las instalaciones se descuentan de aquí.'],
-  ['Hoja del día','Tu inventario de cada mañana. Primero cuentas 5 piezas sin ver el número; al firmarla dices «esto tengo».'],
+  ['Hoja del día','Tu inventario de cada mañana. Primero cuentas 3 piezas sin ver el número; al firmarla dices «esto tengo».'],
   ['Cierre del turno','El conteo de la tarde: hojas completas y herrajes. La app calcula cuánto se cortó.'],
   ['Hoja de corte','La copia, en la app, de la hoja del cortador: qué piezas salieron de cada hoja.'],
   ['Piezas sin explicar','Piezas que se instalaron y no están en la hoja de corte.'],
@@ -15234,7 +15235,7 @@ let _dirRotos = [], _dirDifs = {}, _dirHC = {}, _dirHCT = 0, _dirCpz = 0;
 // v341 · Etapa 2: hoja del día firmada hoy por módulo y colores donde las piezas no cuadran con el cortado (≥ 1 hoja).
 let _dirSinPz = {}; // v344: movimientos del cortado sin piezas, por módulo
 let _dirChk = null, _dirMS = null; // v358
-let _dirC5 = {}, _dirHdHoy = {}, _dirPzc = {}, _dirPasoAbierto = {2:true}, _dirRIHoy = {};
+let _dirCta = {}, _dirHdHoy = {}, _dirPzc = {}, _dirPasoAbierto = {2:true}, _dirRIHoy = {};
 // v341 · ¿Todo fluye?: hora desde la que algo que falta sale ⚠️ (antes sale ⏳). Sacadas de los respaldos (14-nov a 1-dic):
 // la hoja del día se firma de 8 a 11; el reporte de salida casi siempre de 10 a 12; el cierre de 3:45 a 6:40 pm.
 const DIR_HORA = {hoja:12, salida:12, cierre:18};
@@ -15413,7 +15414,7 @@ async function cargarPendDir(forzar){
         // decidido, se avisa; ya decididas, cuenta como firmada (antes salía «Falta firmar» aunque el coordinador sí firmó).
         const pend = x.firma.ok ? [] : (x.difs||[]).filter(d=>!(x.resol||{})[d.k]);
         hh[x.modulo] = pend.length ? {pend:pend.length, nota:x.firma.nota||''} : true;
-        c5[x.modulo] = (x.ciegoRes||[]).length ? ` · contó ${x.ciegoRes.length} piezas${x.ciegoSeg>0?` en ${x.ciegoSeg<90?x.ciegoSeg+' segundos':Math.round(x.ciegoSeg/60)+' min'}`:''} y cuadraron ${x.ciegoRes.filter(c=>c.ok).length}` : ''; }); _dirC5 = c5; _dirHdHoy = hh; }catch(e){}
+        c5[x.modulo] = (x.ciegoRes||[]).length ? ` · contó ${x.ciegoRes.length} piezas${x.ciegoSeg>0?` en ${x.ciegoSeg<90?x.ciegoSeg+' segundos':Math.round(x.ciegoSeg/60)+' min'}`:''} y cuadraron ${x.ciegoRes.filter(c=>c.ok).length}` : ''; }); _dirCta = c5; _dirHdHoy = hh; }catch(e){}
     try{ _dirCpz = (await cpzAudsTodos()).filter(cpzPendiente).length; }catch(e){}
     setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 0);
     setTimeout(()=>{ dirCorrCargar().catch(()=>{}); }, 400); // v360
@@ -15504,7 +15505,7 @@ function pendDirHtml(){
     if(vac){ ok(true, '🎄 De vacaciones · regresan el '+vacFecha(vac.reg), 'vacAbrir()'); // v392: hoy no se pide nada del día; si alguien movió material, sí se avisa
       const vm = (_dirVacMov||{})[k]; if(vm) ok(false, `Se movió material en vacaciones: ${vm.n} captura${vm.n===1?'':'s'}`, `entrarModulo('${k}','movhist')`); }
     if(!domingo && !vac){ // antes de su hora sale ⏳ (no cuenta en el semáforo); horas sacadas de lo real (DIR_HORA)
-      if(_dirHdHoy[k]===true) ok(true, 'Hoja del día firmada'+(_dirC5[k]||'')); else if(_dirHdHoy[k]) ok(false, `Hoja del día firmada con objeción: ${_dirHdHoy[k].pend} diferencia${_dirHdHoy[k].pend===1?'':'s'} por decidir${_dirC5[k]||''}`, `irDifs('${k}')`); else if(hora < DIR_HORA.hoja) espera('Todavía no firma la hoja del día (se firma en la mañana)', `entrarModulo('${k}','home')`); else ok(false, 'Falta firmar la hoja del día', `entrarModulo('${k}','home')`);
+      if(_dirHdHoy[k]===true) ok(true, 'Hoja del día firmada'+(_dirCta[k]||'')); else if(_dirHdHoy[k]) ok(false, `Hoja del día firmada con objeción: ${_dirHdHoy[k].pend} diferencia${_dirHdHoy[k].pend===1?'':'s'} por decidir${_dirCta[k]||''}`, `irDifs('${k}')`); else if(hora < DIR_HORA.hoja) espera('Todavía no firma la hoja del día (se firma en la mañana)', `entrarModulo('${k}','home')`); else ok(false, 'Falta firmar la hoja del día', `entrarModulo('${k}','home')`);
       const ri = _dirRIHoy[k]; // solo si el módulo usa el reporte de instalaciones
       if(ri){ if(ri.salida) ok(true, 'Reporte de salida enviado', jsRI); else if(hora < DIR_HORA.salida) espera('Todavía no manda el reporte de salida', jsRI); else ok(false, 'Falta mandar el reporte de salida', jsRI); }
       if(tarde){ const c = cierresCache.some(x=>x.modulo===k && x.dia===hoy) || cierresMovHoy[k], jsC = "repCierresDia=fechaHoyLocal();repCierreAbierto='';repCierresCache=null;repAbrir('cierres')";
@@ -19740,7 +19741,7 @@ function unaSolaVez(nombre, fn){
  'guardarCierre','guardarMermaArm','guardarMermaPiezas','confirmarSobrante','confirmarTransformacion','guardarPzEnc',
  'guardarTubos','guardarGas','guardarPedido','borrarInstalacionError','aplicarAuditoriaUI','guardarIni',
  'verifRegresa','verifDestino','prestConfirmar','traspConfirmar','verifOtroDia','verifDestGuardar','sobCerrarPuertas','verifPuertasSob','verifPuertasMerma','verifPuertasReinstalar','verifYaRegresado','verifDirReinstalada','verifDirRedecidir','verifEnterado',
- 'dupQuitar','dupIgnorar','verifCambiarFecha','verifCoordReprogramar','herrMeterAjuste','maqGuardar','maqServGuardar','maqBorrar','maqServBorrar','riAgregarTexto','riAgregarTarde','riMandar','riSalida','riTodasSalen','riGuardarMotivo','riCierre','riGuardarEdit','riBorrarDir','riBorrarTodo','valAplicar','pzSxAntesGuardar','pzSxDecidir','hd5Listo'
+ 'dupQuitar','dupIgnorar','verifCambiarFecha','verifCoordReprogramar','herrMeterAjuste','maqGuardar','maqServGuardar','maqBorrar','maqServBorrar','riAgregarTexto','riAgregarTarde','riMandar','riSalida','riTodasSalen','riGuardarMotivo','riCierre','riGuardarEdit','riBorrarDir','riBorrarTodo','valAplicar','pzSxAntesGuardar','pzSxDecidir','hdCListo'
 ].forEach(n=>{ try{ const f = window[n]; if(typeof f==='function') window[n] = unaSolaVez(n, f); }catch(e){} });
 // v194: después de dibujar el formulario de instalación, pregunta de qué día es si ayer no se capturó nada.
 ['renderInstMueble','renderInstPuertas'].forEach(n=>{ try{ const f = window[n]; if(typeof f==='function') window[n] = function(...a){ const r = f.apply(this, a); try{ instDiaPintar(n==='renderInstMueble'?'i':'p'); }catch(e){} return r; }; }catch(e){} });

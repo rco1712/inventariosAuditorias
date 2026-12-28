@@ -9,8 +9,8 @@ Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 Dirección, 28-dic: «cheques el respaldo de Saltillo cuando se hizo auditoría y saber qué pudo ocasionar los faltantes, si hay algo que mejorar». Se revisó la auditoría del
 lun 21-dic (73 piezas faltantes, 55 de más): la hoja del día se firmó en 43 segundos sin contar y la hoja de corte traía piezas de 2 hojas que no se cortaron.
 
-- **Hoja del día: primero se cuentan 5 piezas sin ver el número** (`hd5*`). La app escoge las que más se movieron y va turnando las demás; las de más de 150 iguales, una vez por
-  semana. Lo que no cuadra se cuenta otra vez (sin decir si falta o sobra) y, si sigue igual, lleva su porqué y sale en «Diferencias por decidir» ese día. No mueve inventario.
+- **Hoja del día: primero se cuentan 3 piezas sin ver el número** (`hdC*`). La app escoge la que más material movió (sin repetir la de ayer) y 2 que se van
+  turnando; las de más de 150 iguales, una vez por semana. Eran 5; Dirección, 28-dic: «prefiero que sean 3 piezas diarias». Lo que no cuadra se cuenta otra vez (sin decir si falta o sobra) y, si sigue igual, lleva su porqué y sale en «Diferencias por decidir» ese día. No mueve inventario.
   Sustituye a las 3 al azar de la v298, que se quitaron porque iban a verificar todo. Dirección ve cuántas cuadraron y cuánto se tardó.
 - **Hoja de corte: el montón contra el papel** (`hcPap*`). Si el papel trae otro número de hojas que el cierre, el coordinador cuenta otra vez el montón de ese color: si el cierre
   está bien, quita las piezas de más; si estaba mal contado, se corrige su corte (pasa de completas a cortado, el total no cambia); si no da ni uno ni otro, se guarda y le sale a

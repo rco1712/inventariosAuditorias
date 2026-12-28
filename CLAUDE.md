@@ -280,8 +280,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
   (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.
 - **Hoja del día** (`hdia_…`): conteo diario con firma. Sus diferencias van a «Diferencias por decidir» (`hdResolver`).
-  Desde v394, antes de enseñar los números se cuentan 5 piezas (`hd5Elegir`, `hd5Abrir`, sección «v394 · Conteo de 5 piezas»): `ciegos` = cuáles, `ciegoRes` = lo contado, `ciegoSeg` = cuánto tardó.
-  Cuentan sueltas + armadas (igual que el renglón); lo que lleva cada armado está en `HD5_ARM` (si cambias una receta, cámbialo ahí). Una hoja sin `ciegos` abre como antes.
+  Desde v394, antes de enseñar los números se cuentan 3 piezas (`hdCElegir`, `hdCAbrir`, sección «v394 · Conteo de piezas»): `ciegos` = cuáles, `ciegoRes` = lo contado, `ciegoSeg` = cuánto tardó.
+  Cuentan sueltas + armadas (igual que el renglón); lo que lleva cada armado está en `HDC_ARM` (si cambias una receta, cámbialo ahí). Una hoja sin `ciegos` abre como antes.
 - **Papel contra montón** (v394, sección «v394 · El montón contra el papel del cortador»): `hcPapelRevisar` en `hcGuardar`; lo contestado va en `corte[color].papel394` (`res`: papel, cierre o dir).
   **Regla: el corte manda lo que salió del montón, nunca el papel.** Si el montón está completo, se quitan piezas de la hoja; no se sube el corte.
 - **Tiras de marco** (v394): `tirasMarco` en la instalación = marcos que salieron de tiras 10×244 ya cortadas (`pzpCalcular` baja la tira y no toma ese material de la hoja). Es pregunta, no automático.
@@ -339,7 +339,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `Anti doble toque` | `unaSolaVez` |
 | `v231 · 🧪 Piezas` | Inventario de piezas (`pzpCargar`, `pzpCalcular`) |
 | `v273: Hoja de corte` | Hoja de corte (`hc*`) |
-| `v394 · Conteo de 5 piezas` | Las 5 piezas de la hoja del día (`hd5*`) |
+| `v394 · Conteo de piezas` | Las piezas que se cuentan en la hoja del día (`hdC*`) |
 | `v394 · El montón contra el papel` | Papel del cortador contra el cierre (`hcPap*`) |
 | `v341 · Etapa 3b: Inicio del coordinador` | Inicio, menús, 📜 Historial y ☰ Más del coordinador (`coordNuevoUI`) |
 | `v341 · Etapa 5: «❓ ¿Cómo hago…?»` | Ayuda (`AYUDA_DIR`, `AYUDA_COORD`, `AYUDA_PALABRAS`) |
