@@ -4,6 +4,22 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v394 — (sin subir)
+
+Dirección, 28-dic: «cheques el respaldo de Saltillo cuando se hizo auditoría y saber qué pudo ocasionar los faltantes, si hay algo que mejorar». Se revisó la auditoría del
+lun 21-dic (73 piezas faltantes, 55 de más): la hoja del día se firmó en 43 segundos sin contar y la hoja de corte traía piezas de 2 hojas que no se cortaron.
+
+- **Hoja del día: primero se cuentan 5 piezas sin ver el número** (`hd5*`). La app escoge las que más se movieron y va turnando las demás; las de más de 150 iguales, una vez por
+  semana. Lo que no cuadra se cuenta otra vez (sin decir si falta o sobra) y, si sigue igual, lleva su porqué y sale en «Diferencias por decidir» ese día. No mueve inventario.
+  Sustituye a las 3 al azar de la v298, que se quitaron porque iban a verificar todo. Dirección ve cuántas cuadraron y cuánto se tardó.
+- **Hoja de corte: el montón contra el papel** (`hcPap*`). Si el papel trae otro número de hojas que el cierre, el coordinador cuenta otra vez el montón de ese color: si el cierre
+  está bien, quita las piezas de más; si estaba mal contado, se corrige su corte (pasa de completas a cortado, el total no cambia); si no da ni uno ni otro, se guarda y le sale a
+  Dirección ese mismo día (antes el «⛔ No cabe» no lo dejaba guardar y se pedía subir el corte). Solo si es el último corte de ese color.
+  «Corregir corte» de Dirección avisa que solo se sube si en el montón faltan esas hojas.
+- **Puertas: ¿los marcos salieron de tiras ya cortadas?** (`tirasPuerta`, `tirasMarco`). Pregunta de un toque, «No» de inicio, solo si hay tiras de ese color; baja la tira del
+  inventario de piezas y no cambia el descuento de hojas. No se hizo automático: probado con las auditorías de diciembre, el error subía de 58 a 321 tiras.
+- Aviso corto al coordinador la primera vez (`nov394`).
+
 ## v392 — 28-dic-2026
 
 Dirección, 26 y 27-dic: «no han subido hoja de corte porque estamos en vacaciones»; «tenemos vacaciones el 1 de enero y regresamos el 4».

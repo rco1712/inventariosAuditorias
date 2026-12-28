@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v392';
+const APP_VERSION = 'v394';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -6108,7 +6108,7 @@ async function corregirCorte(id){
   if(r===null) return; const v = Number(String(r).replace(',','.'));
   if(!(v>0) || Math.abs(v-Number(m.cantidad))<0.0005) return v>0 ? null : alert('Escribe un número mayor que 0.');
   const nota = prompt('¿Por qué se corrige? (queda anotado)', 'La hoja del cortador dice '+fmtNum(v)); if(nota===null) return;
-  if(!confirm(`✏️ ${m.itemNombre}: de ${fmtNum(m.cantidad)} a ${fmtNum(v)} hojas cortadas.\n\n${v>m.cantidad?'Bajan':'Suben'} ${fmtNum(Math.abs(v-m.cantidad))} hoja(s) completas y ${v>m.cantidad?'suben':'bajan'} en cortado.\n\n¿Guardar?`)) return;
+  if(!confirm(`✏️ ${m.itemNombre}: de ${fmtNum(m.cantidad)} a ${fmtNum(v)} hojas cortadas.\n\n${v>m.cantidad?'Bajan':'Suben'} ${fmtNum(Math.abs(v-m.cantidad))} hoja(s) completas y ${v>m.cantidad?'suben':'bajan'} en cortado.${v>m.cantidad?'\n\n⚠️ Súbelo solo si en el montón FALTAN esas hojas. Si están, el papel trae hojas de más: deja el corte así y pide que quiten esas piezas de la hoja de corte.':''}\n\n¿Guardar?`)) return;
   if(!(await pedirPinAdmin('corregir el corte'))) return;
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
   try{ const hist = (m.correcciones||[]).concat([{en:ahora, por:quien, antes:Number(m.cantidad), ahora:v, nota}]);
@@ -8879,6 +8879,7 @@ async function instFicha(id){
   const nom = iid => ((CATALOGO.find(i=>i.id===iid)||{}).nombre||iid||'').replace(/^Melamina /,'');
   const ev = []; const add = (f, ic, t, d, c) => ev.push({f:f||'', ic, t, d:d||'', c:c||'var(--ink)'});
   add(l.fecha, '📝', 'La capturó '+quien(l.creadoPor), `Dice que se instaló el ${fCorta(l.fechaDia||diaLocal(l.fecha))}${l.nota?' · '+escCalle(l.nota):''}`);
+  if(Number(l.tirasMarco)>0) add(l.fecha, '📏', `Usó ${fmtNum(l.tirasMarco)} tira${Number(l.tirasMarco)===1?'':'s'} de marco que ya estaban cortadas`, 'Bajan de las piezas; las hojas se descuentan igual'); // v394
   if(l.fechaCorregida) add(l.fechaCorregida.en, '📅', 'Cambiaste el día de instalación', `Antes: ${fCorta(l.fechaCorregida.antes)}`);
   if(l.cambioDe){ const o = L.find(x=>x.id===l.cambioDe); add(l.fecha, '🔄', 'Viene de un cambio de modelo', o ? 'Antes: '+o.descripcion.split(' · ').slice(0,3).join(' · ') : ''); }
   if(l.cambiadaPor){ const n = L.find(x=>x.id===l.cambiadaPor); add((n&&n.fecha)||'', '🔄', 'Se cambió de modelo', n ? 'Ahora: '+n.descripcion.split(' · ').slice(0,3).join(' · ') : '', '#3E5CDE'); }
@@ -9996,7 +9997,8 @@ async function hojaDiaGenerar(){
           if(dd('corte')+dd('ret')) mvp.push('+'+fmtNum(dd('corte')+dd('ret'))+' se cortaron'); if(dd('inst')) mvp.push(dd('inst')+' instalaciones'); if(dd('regreso')) mvp.push('+'+dd('regreso')+' regresaron');
           if(dd('salida')) mvp.push(dd('salida')+' garantía/merma'); if(dd('recorte')) mvp.push(dd('recorte')+' recorte'); if(dd('otro')) mvp.push((dd('otro')>0?'+':'')+dd('otro')+' otros');
           if(dd('sinExplicar')) mvp.push('+'+dd('sinExplicar')+' sin explicar');
-          rows.push({mv:mvp.join(' · ').replace(/--/g,'−').replace(/ -(\d)/g,' −$1').replace(/^-(\d)/,'−$1'), k:'p_'+k, itemId:id, pk:P?P.key:null, n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), t, d, u:'pzas', arm, area:pzpArea(N.dim)}); });
+          const P5 = PIEZAS_AUDIT.find(x=>x.key!=='marcocort' && (x.tipo==='mdf')===/^mdf/.test(id) && pzpNorm(x.dim)===pzpNormPz(N.dim)); // v394
+          rows.push({p5:P5?P5.key:null, mq:P5?['corte','ret','inst','regreso','salida','recorte','otro'].reduce((x,z)=>x+Math.abs(Number(dd(z))||0),0):0, mv:mvp.join(' · ').replace(/--/g,'−').replace(/ -(\d)/g,' −$1').replace(/^-(\d)/,'−$1'), k:'p_'+k, itemId:id, pk:P?P.key:null, n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), t, d, u:'pzas', arm, area:pzpArea(N.dim)}); });
         if(rows.length) G.push({t:'Piezas (sueltas o armadas) · '+pzpColor(id), rows}); }); } }catch(e){}
   // 4) herrajes
   const corr = otros.filter(r=>/corredera/i.test(r.n)), resto = otros.filter(r=>!/corredera/i.test(r.n));
@@ -10011,12 +10013,9 @@ async function hojaDiaGenerar(){
     const sep = ls.filter(l=>l.estado!=='rechazado' && !l.cambiadaPor && !(typeof regresoDeInstalacion==='function' && regresoDeInstalacion(l.id))
       && ((l.separado && !l.separado.resuelto) || (!l.verif && !l.duplicadoAnulado && diaValorInst(l) > hoy) || (l.noSalio && (!l.verif || l.verif.puertas==='pendiente'))));
     if(sep.length) G.push({t:'📌 Material separado', sep:true, rows:sep.map(l=>({k:'s_'+l.id, n:l.descripcion.split(' · ').slice(0,2).join(' · ')+(l.calle?' · '+l.calle:''), t:'', d:'', u:'', det:(l.separado&&!l.separado.resuelto?'Separada · se instala '+fCorta(diaValorInst(l)):(l.noSalio?'No salió · esperando a Dirección':'Apartada · se instala '+fCorta(diaValorInst(l)))), sep:true}))}); }catch(e){}
-  // v298 (pedido por el usuario): para que no tarde tanto, lo que NO se movió va agrupado ("sigue igual") y cada día
-  // la app escoge 3 renglones al azar de lo que no se movió para contarlos "a ciegas" (sin ver cuánto debe haber).
-  const quietos = []; G.forEach(g=>{ if(g.sep || g.inst) return; g.rows.forEach(r=>{ if(!r.sep && Math.abs((Number(r.d)||0)-(Number(r.t)||0))<0.005 && !r.mv && Number(r.d)>0) quietos.push(r.k); }); });
-  let seed = 0; for(const ch of (mod+hoy)) seed = (seed*31 + ch.charCodeAt(0)) % 2147483647;
-  const rnd = () => (seed = (seed*48271) % 2147483647) / 2147483647, ciegos = [];
-  // (pedido por el usuario: se quitó el conteo de 3 al azar; ellos verifican todo)
+  // v394: 5 piezas que se cuentan ANTES de ver los números (sección «v394 · Conteo de 5 piezas»). La v298 escogía 3 al azar de lo que NO se movió y
+  // se quitó porque iban a verificar todo; en diciembre se firmó en segundos (Saltillo 21-dic: 43 s, 250 renglones) con 73 piezas faltando.
+  let ciegos = []; try{ ciegos = hd5Elegir(G, (await db.collection('piezasPrueba').where('modulo','==',mod).get()).docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia'), hoy); }catch(e){ console.warn('conteo de 5', e); }
   const doc = {tipo:'hojaDia', modulo:mod, dia:hoy, fecha:new Date().toISOString(), desde, desdeConteo, grupos:G, ciegos, firma:null, resol:{}};
   await db.collection('piezasPrueba').doc('hdia_'+mod+'_'+hoy).set(doc);
   _hojaDia.doc = Object.assign({id:'hdia_'+mod+'_'+hoy}, doc); return _hojaDia.doc;
@@ -10032,9 +10031,9 @@ function hojaDiaHtml(){
 async function hojaDiaAbrir(){
   // v360: antes de empezar el día, el cierre de los días anteriores en este celular y su hoja de corte completa.
   if(!_hojaDia.doc && v360AntesHojaDia()) return;
-  try{ const d = _hojaDia.doc || await hojaDiaGenerar(); hojaDiaV = {d, no:{}, tengo:{}, mot:{}, firma:false, abiertos:{}, open:null, ciego:{}, verQ:{}}; hojaDiaPintar(); }catch(e){ alert('Error: '+e.message); }
+  try{ const d = _hojaDia.doc || await hojaDiaGenerar(); hojaDiaV = {d, no:{}, tengo:{}, mot:{}, firma:false, abiertos:{}, open:null, contado:{}, verQ:{}}; if((d.ciegos||[]).length && !d.ciegoRes) return hd5Abrir(); hd5Llevar(); hojaDiaPintar(); }catch(e){ alert('Error: '+e.message); }
 }
-function hojaDiaNo(k){ const V = hojaDiaV; if(V.no[k]){ delete V.no[k]; delete V.tengo[k]; delete V.mot[k]; } else V.no[k] = true; hojaDiaPintar(); }
+function hojaDiaNo(k){ const V = hojaDiaV; if(V.contado[k]) return toast('Esa ya la contaste'); if(V.no[k]){ delete V.no[k]; delete V.tengo[k]; delete V.mot[k]; } else V.no[k] = true; hojaDiaPintar(); }
 const HD_MOT = ['Se rompió / dañó','Se usó y no se capturó','No sé','Tengo de más','Otro'];
 function hojaDiaPintar(){
   let ov = document.getElementById('hoja-dia'); const V = hojaDiaV;
@@ -10048,33 +10047,34 @@ function hojaDiaPintar(){
       <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><strong style="font-weight:700">${r.n}</strong>${recon.has(r.k)?' <span style="color:#ca8a04;font-weight:800">🔁 recontar</span>':''}
         ${r.sep?`<div class="hint" style="margin:0">${r.det||''}</div>`:`<div class="hint" style="margin:0">Empezaste con <strong>${fmtNum(r.t)}</strong>${dif?'':' · sin movimiento'}${r.arm&&r.arm>0?` · ${fmtNum(r.arm)} más en armados`:''}</div>${r.mv?`<div style="font-size:12.5px;margin:1px 0 0;color:var(--ink)">${r.mv}</div>`:(dif?`<div style="font-size:12.5px;margin:1px 0 0">${dif>0?'+':''}${fmtNum(dif)}</div>`:'')}${r.det?`<div class="hint" style="margin:0;font-size:11.5px">${r.det}</div>`:''}`}</div>
         ${r.sep?'':`<div style="text-align:right"><div style="font-size:18px;font-weight:900;line-height:1">${fmtNum(r.d)}</div><div class="hint" style="margin:0;font-size:11px">debes tener</div></div>`}
-        <button class="btn small" style="margin:0;min-width:46px;min-height:38px;padding:0;background:${no?'#dc2626':'#16a34a'}" onclick="hojaDiaNo('${q(r.k)}')">${no?'No':'Sí'}</button></div>
+        ${V.contado[r.k]?`<div style="text-align:center;min-width:62px;border-radius:10px;padding:4px 6px;color:#fff;background:${no?'#dc2626':'#16a34a'}"><div style="font-size:18px;font-weight:900;line-height:1">${fmtNum(V.contado[r.k].conto)}</div><div style="font-size:11px">contaste</div></div>`:`<button class="btn small" style="margin:0;min-width:46px;min-height:38px;padding:0;background:${no?'#dc2626':'#16a34a'}" onclick="hojaDiaNo('${q(r.k)}')">${no?'No':'Sí'}</button>`}</div>
       ${no&&r.inst?`<div class="hint" style="margin:6px 0 0;color:#dc2626;font-weight:800">No salió: <u>sepárala</u> y <u>no la cuentes</u> en tu inventario de abajo. Queda apartada y Dirección la verifica con el grupo.</div>`:''}
-      ${no&&!r.inst?`<div style="display:flex;gap:6px;margin-top:6px;align-items:center">${r.sep?'':`<input type="number" inputmode="decimal" placeholder="Tengo" value="${V.tengo[r.k]??''}" oninput="hojaDiaV.tengo['${q(r.k)}']=this.value" style="width:80px;min-width:80px;margin:0">`}
+      ${no&&!r.inst?`<div style="display:flex;gap:6px;margin-top:6px;align-items:center">${r.sep||V.contado[r.k]?'':`<input type="number" inputmode="decimal" placeholder="Tengo" value="${V.tengo[r.k]??''}" oninput="hojaDiaV.tengo['${q(r.k)}']=this.value" style="width:80px;min-width:80px;margin:0">`}
         <select onchange="hojaDiaV.mot['${q(r.k)}']=this.value" style="flex:1;min-width:0;margin:0"><option value="">¿Por qué?</option>${HD_MOT.map(m=>`<option ${V.mot[r.k]===m?'selected':''}>${m}</option>`).join('')}</select></div>`:''}</div>`; };
   const mueve = r => r.sep || r.inst || Math.abs((Number(r.d)||0)-(Number(r.t)||0))>=0.005 || !!r.mv || recon.has(r.k);
   const rowsAll = {}; d.grupos.forEach(g=>g.rows.forEach(r=>{ rowsAll[r.k] = Object.assign({grupo:g.t}, r); }));
-  const ciegos = (d.ciegos||[]).filter(k=>rowsAll[k]);
-  const ciegoHtml = ciegos.length ? `<div style="margin-top:8px;border:2px solid ${ciegos.every(k=>V.ciego[k]!==undefined && V.ciego[k]!=='')?'#16a34a':'#ca8a04'};border-radius:12px;padding:8px 10px;background:rgba(202,138,4,.06)">
-      <div style="font-weight:900;font-size:14px">🔍 Cuenta estos ${ciegos.length} (sin ver la app)</div><div class="hint" style="margin:2px 0 4px">Cada día la app escoge al azar. Cuenta en físico y escribe cuántos hay.</div>
-      ${ciegos.map(k=>{ const r = rowsAll[k]; return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:0"><strong>${r.n}</strong><div class="hint" style="margin:0">${r.grupo.replace('Piezas sueltas · ','Piezas · ')}${r.arm&&r.arm>0?' · solo las sueltas':''}</div></div><input type="number" inputmode="decimal" placeholder="¿Cuántos?" value="${V.ciego[k]??''}" oninput="hojaDiaV.ciego['${q(k)}']=this.value" style="width:96px;min-width:96px;margin:0"></div>`; }).join('')}</div>` : '';
+  // v394: lo que no cuadró de las 5 va arriba (solo falta decir por qué); en su grupo ya no se repite.
+  const c5 = Object.keys(V.contado).filter(k=>rowsAll[k]), c5no = c5.filter(k=>V.no[k]);
+  const ciegoHtml = c5.length ? `<div style="margin-top:8px;border:2px solid ${c5no.length?'#dc2626':'#16a34a'};border-radius:12px;padding:8px 10px">
+      <div style="font-weight:900;font-size:15px">🔢 Contaste ${c5.length} piezas: ${c5no.length?`${c5.length-c5no.length} cuadran y ${c5no.length} no`:'todas cuadran'}</div>
+      ${c5no.length?`<div class="hint" style="margin:2px 0 0">Elige por qué. Dirección lo revisa hoy.</div>${c5no.map(k=>`<div style="font-size:12.5px;font-weight:800;margin-top:8px">${hd5Grupo(rowsAll[k].grupo)}</div>${fila(rowsAll[k])}`).join('')}`:''}</div>` : '';
   ov.innerHTML = `<div style="width:100%;max-width:470px;background:var(--card);color:var(--ink);border:2px solid #3E5CDE;border-radius:18px;padding:14px;margin-top:8px">
     <div style="display:flex;justify-content:space-between"><div style="font-size:18px;font-weight:900">📋 Hoja del día · ${d.modulo}</div><button onclick="hojaDiaV=null;hojaDiaPintar()" style="all:unset;cursor:pointer;font-size:20px;color:var(--sub)">✕</button></div>
     <p class="hint" style="margin:2px 0 6px">${new Date(d.dia+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'})}. Revisa cada renglón: <strong>Sí</strong> lo tengo, o <strong>No</strong> + cuánto tienes + por qué. Abre cada grupo (${d.grupos.filter((g,gi)=>V.abiertos[gi]).length} de ${d.grupos.length}). Tienes que verificar que tengas <strong>todo</strong>: lo que se movió va arriba con su detalle y lo que no se movió va junto, con su cantidad.</p>
     ${ciegoHtml}
-    ${d.grupos.map((g,gi)=>{ const nNoG = g.rows.filter(r=>V.no[r.k]).length, vis = !!V.abiertos[gi]; return `<details ${V.open===gi?'open':''} ontoggle="if(!hojaDiaV)return;if(this.open){hojaDiaV.abiertos[${gi}]=true;if(hojaDiaV.open!==${gi}){hojaDiaV.open=${gi};hojaDiaPintar();}}else if(hojaDiaV.open===${gi}){hojaDiaV.open=null;}" style="margin-top:8px;border:2px solid ${nNoG?'#dc2626':(vis?'#16a34a':'var(--line)')};border-radius:12px;padding:8px 10px">
+    ${d.grupos.map((g,gi)=>{ const nNoG = g.rows.filter(r=>V.no[r.k] && !V.contado[r.k]).length, vis = !!V.abiertos[gi]; return `<details ${V.open===gi?'open':''} ontoggle="if(!hojaDiaV)return;if(this.open){hojaDiaV.abiertos[${gi}]=true;if(hojaDiaV.open!==${gi}){hojaDiaV.open=${gi};hojaDiaPintar();}}else if(hojaDiaV.open===${gi}){hojaDiaV.open=null;}" style="margin-top:8px;border:2px solid ${nNoG?'#dc2626':(vis?'#16a34a':'var(--line)')};border-radius:12px;padding:8px 10px">
       <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px;align-items:center"><span style="font-weight:900;font-size:14px">${g.t}</span><span style="white-space:nowrap;font-weight:800;color:${nNoG?'#dc2626':(vis?'#16a34a':'var(--sub)')}">${nNoG?'No: '+nNoG:(vis?'✅ revisado':g.rows.length+' ▾')}</span></summary>
-      ${(()=>{ const mv = g.rows.filter(mueve), qu = g.rows.filter(r=>!mueve(r)), quNo = qu.filter(r=>V.no[r.k]).length;
+      ${(()=>{ const mv = g.rows.filter(r=>mueve(r) && !(V.contado[r.k] && V.no[r.k])), qu = g.rows.filter(r=>!mueve(r) && !(V.contado[r.k] && V.no[r.k])), quNo = qu.filter(r=>V.no[r.k]).length;
         return mv.map(fila).join('') + (qu.length ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;border:1.5px dashed ${quNo?'#dc2626':'#94a3b8'};background:rgba(127,127,127,.06)">
           <div><strong>😴 Sin movimiento desde ayer (${qu.length})</strong><div class="hint" style="margin:0">También tienes que tenerlo. Revisa que esté todo; si algo no está, toca <strong>Sí</strong> para cambiarlo a <strong>No</strong>.</div></div>
-          ${qu.map(r=>V.no[r.k] ? fila(r) : `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:14px">${r.n}${r.arm&&r.arm>0?` <span class="hint" style="margin:0">(+${fmtNum(r.arm)} en armados)</span>`:''}</span><strong style="font-size:16px;white-space:nowrap">${fmtNum(r.d)} <span class="hint" style="margin:0;font-weight:400">${r.u||''}</span></strong><button class="btn small" style="margin:0;min-width:44px;min-height:32px;padding:0;background:#16a34a" onclick="hojaDiaNo('${q(r.k)}')">Sí</button></div>`).join('')}</div>` : ''); })()}</details>`; }).join('')}
+          ${qu.map(r=>V.no[r.k] || V.contado[r.k] ? fila(r) : `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:0;font-size:14px">${r.n}${r.arm&&r.arm>0?` <span class="hint" style="margin:0">(+${fmtNum(r.arm)} en armados)</span>`:''}</span><strong style="font-size:16px;white-space:nowrap">${fmtNum(r.d)} <span class="hint" style="margin:0;font-weight:400">${r.u||''}</span></strong><button class="btn small" style="margin:0;min-width:44px;min-height:32px;padding:0;background:#16a34a" onclick="hojaDiaNo('${q(r.k)}')">Sí</button></div>`).join('')}</div>` : ''); })()}</details>`; }).join('')}
     <label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:10px 12px;border-radius:12px;border:2px solid ${V.firma?'#16a34a':'#ca8a04'};background:${V.firma?'rgba(22,163,74,.10)':'rgba(202,138,4,.10)'};cursor:pointer"><input type="checkbox" ${V.firma?'checked':''} onchange="hojaDiaV.firma=this.checked;hojaDiaPintar()" style="width:24px;height:24px;min-width:24px;margin:2px 0 0"><span><strong>✍️ Yo, ${firmanteDe(modulo())}, firmo:</strong> verifiqué en físico que tengo <strong>todo</strong> lo de esta hoja.${nNo?` Las diferencias (${nNo}) tienen su motivo.`:''} Si firmo sin revisar, es mi responsabilidad.</span></label>
     <button class="btn" style="width:100%;min-height:54px;margin-top:10px;background:${V.firma?'linear-gradient(135deg,#16a34a,#15803d)':'#94a3b8'}" onclick="hojaDiaFirmar()">${V.firma?'✍️ Firmar hoja':'Marca la firma para guardar'}</button></div>`;
   ov.scrollTop = top;
 }
 async function hojaDiaFirmar(){
   const V = hojaDiaV; if(!V) return; if(!V.firma) return alert('Marca la casilla ✍️ Firmo.');
-  const cg = (V.d.ciegos||[]); if(cg.some(k=>V.ciego[k]===undefined || V.ciego[k]==='' || isNaN(Number(V.ciego[k])))) return alert('Arriba: cuenta los renglones de «🔍 Cuenta estos» y escribe cuántos hay.');
+  const sinMot = Object.keys(V.contado).filter(k=>V.no[k] && !V.mot[k]); if(sinMot.length) return alert(`Arriba: elige por qué no cuadra${sinMot.length===1?' la pieza que contaste':'n las piezas que contaste'}.`); // v394
   const sinVer = V.d.grupos.filter((g,gi)=>!V.abiertos[gi]); if(sinVer.length) return alert('Falta revisar '+sinVer.length+' grupo(s): '+sinVer.slice(0,4).map(g=>g.t).join(', ')+(sinVer.length>4?'…':'')+'.');
   const rows = {}; V.d.grupos.forEach(g=>g.rows.forEach(r=>{ rows[r.k] = Object.assign({grupo:g.t}, r); }));
   const mal = Object.keys(V.no).filter(k=>!rows[k].inst && (!V.mot[k] || (!rows[k].sep && (V.tengo[k]===undefined || V.tengo[k]==='' || isNaN(Number(V.tengo[k]))))));
@@ -10083,14 +10083,67 @@ async function hojaDiaFirmar(){
   const siSal = []; V.d.grupos.forEach(g=>g.rows.forEach(r=>{ if(r.inst && !V.no[r.k]) siSal.push(r.logId); }));
   for(const id of siSal){ try{ await db.collection('instalacionesLog').doc(id).update({salioOk:{por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString(), hojaDia:V.d.id}}); }catch(e){} }
   for(const id of noSal){ try{ await db.collection('instalacionesLog').doc(id).update({noSalio:{por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString(), hojaDia:V.d.id}}); }catch(e){} }
-  const difs = Object.keys(V.no).filter(k=>!rows[k].inst).map(k=>{ const r = rows[k], tengo = r.sep ? null : Number(V.tengo[k]); return Object.assign({}, r, {tengo, dif:r.sep?null:fmtNum(tengo - r.d), motivo:V.mot[k]}); });
-  // conteo a ciegas: si no coincide, también es diferencia
-  cg.forEach(k=>{ if(!rows[k] || V.no[k]) return; const t = Number(V.ciego[k]); if(Math.abs(t - Number(rows[k].d)) > 0.005) difs.push(Object.assign({}, rows[k], {tengo:t, dif:fmtNum(t - rows[k].d), motivo:'Conteo a ciegas'})); });
-  const ciegoRes = cg.map(k=>({k, n:rows[k]&&rows[k].n, debe:rows[k]&&rows[k].d, conto:Number(V.ciego[k])}));
-  try{ await db.collection('piezasPrueba').doc(V.d.id).update({difs, noSalio:noSal, ciegoRes, firma:{nombre:firmanteDe(modulo()), por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString(), ok:!difs.length, nota:difs.map(x=>x.n+': '+(x.sep?'':('tengo '+fmtNum(x.tengo)+' · '))+x.motivo).join(' · ')}});
+  const difs = Object.keys(V.no).filter(k=>!rows[k].inst).map(k=>{ const r = rows[k], tengo = r.sep ? null : Number(V.tengo[k]); return Object.assign({}, r, {tengo, dif:r.sep?null:fmtNum(tengo - r.d), motivo:V.mot[k]}, V.contado[k]?{cinco:true, conto1:V.contado[k].conto1}:{}); });
+  try{ await db.collection('piezasPrueba').doc(V.d.id).update({difs, noSalio:noSal, firma:{nombre:firmanteDe(modulo()), por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString(), ok:!difs.length, nota:difs.map(x=>x.n+': '+(x.sep?'':('tengo '+fmtNum(x.tengo)+' · '))+x.motivo).join(' · ')}});
     hojaDiaV = null; hojaDiaPintar(); _hojaDia.t = 0; if(_hojaDia.doc) _hojaDia.doc.firma = {ok:!difs.length}; toast(difs.length?'✍️ Firmada. Dirección revisa las diferencias.':'✍️ Hoja firmada. ¡Buen día!'); renderHome(); }
   catch(e){ alert('Error: '+e.message); }
 }
+// ===== v394 · Conteo de 5 piezas (pedido por Dirección, 28-dic) =====
+// Por qué: la hoja del día enseña cuánto «debes tener» y se firmaba sin contar. Antes de ver los números, el coordinador cuenta 5 piezas; lo que
+// no cuadra se cuenta otra vez (sin decirle si falta o sobra) y, si sigue sin cuadrar, queda como diferencia de la hoja del día con su porqué: le sale
+// a Dirección ese mismo día. NO mueve inventario: Dirección decide, como siempre. Se guarda en la hoja: `ciegos` (qué contar) y `ciegoRes`.
+const HD5_N = 5, HD5_MAX = 150; // piezas al día · las que tienen más de 150 iguales se cuentan solo una vez por semana (contar 500 entrepaños diario nadie lo hace)
+// Lo que lleva cada mueble armado, para que cuente también las puestas (la hoja del día cuenta sueltas y armadas).
+const HD5_ARM = {pared:'Cada cajonera, espejo o entrepañera armada lleva 2.', entrepano:'Armadas: la cajonera de 5 lleva 4; la de 3, la de espejo y la entrepañera, 5.', pgrande:'Cada cajón armado lleva 2.', pchica:'Cada cajón armado lleva 2.',
+  frente:'Cada cajón con frente lleva 1.', frenteemma:'Cada cajón con frente lleva 1.', frentemax:'Cada cajón Max con frente lleva 1.', zoclo:'Cada mueble armado lleva 2 (la Emma, 5).', fondocajon:'Cada cajón armado con fondo lleva 1.', fondocajonera:'Cada cajonera armada con fondo lleva 1.',
+  paredmax:'Cada mueble Max armado lleva 2.', entmaxlargo:'Armadas: la cajonera Max lleva 2; la entrepañera y el espejo Max, 5.', entmaxcorto:'Cada cajonera Max armada lleva 2.', respaldomax:'Cada cajonera Max armada lleva 1.', zoclomax:'Armadas: la cajonera Max lleva 4; la entrepañera Max, 2.',
+  pchicamax:'Cada cajón Max armado lleva 2.', pgrandemax:'Cada cajón Max armado lleva 2.', fondomax:'Cada cajón Max armado con fondo lleva 1.', espmarco160:'Cada espejo armado lleva 2.', espmarco35:'Cada espejo armado lleva 2.', espzoclo16:'Cada espejo armado lleva 1.', espzoclo18:'Cada espejo armado lleva 1.',
+  entzap:'Cada zapatera armada lleva 8.', zoclozap:'Cada zapatera armada lleva 2.'};
+const hd5Grupo = t => String(t||'').replace(/^Piezas[^·]*· /,'');
+// Qué se cuenta hoy: 1) lo que Dirección pidió recontar · 2) las 2 que más material movieron · 3) de las demás que se movieron, la que lleva más días
+// sin contarse · 4) si faltan, de las que no se movieron. Así las importantes salen seguido y las otras se van turnando.
+function hd5Elegir(G, hojas, hoy){
+  const filas = []; G.forEach(g=>{ if(!g.sep && !g.inst) (g.rows||[]).forEach(r=>{ if(/^p_/.test(r.k) && r.p5 && Number(r.d)>0 && Math.abs(r.d-Math.round(r.d))<0.005) filas.push(r); }); });
+  const ult = {}; hojas.filter(h=>h.dia<hoy && h.ciegoRes).forEach(h=>h.ciegoRes.forEach(c=>{ if(!(ult[c.k] > h.dia)) ult[c.k] = h.dia; }));
+  const previa = hojas.filter(h=>h.dia<hoy && h.firma).sort((a,b)=>String(b.dia).localeCompare(String(a.dia)))[0], rec = new Set((previa && previa.recontar)||[]);
+  const val = r => (Number(r.mq)||0)*(Number(r.area)||0), out = [], mete = r => { if(r && out.length<HD5_N && !out.includes(r.k)) out.push(r.k); };
+  filas.filter(r=>rec.has(r.k)).forEach(mete);
+  const mov = filas.filter(r=>Number(r.mq)>0.005), chico = r => Number(r.d)<=HD5_MAX ? 0 : 1, turno = (a,b)=>chico(a)-chico(b) || String(ult[a.k]||'').localeCompare(String(ult[b.k]||''));
+  const h7 = new Date(Date.parse(hoy+'T12:00:00Z')-6*864e5).toISOString().slice(0,10), toca = r => Number(r.d)<=HD5_MAX || !(ult[r.k]>h7);
+  mov.filter(toca).sort((a,b)=>val(b)-val(a)).slice(0,2).forEach(mete);
+  mov.slice().sort((a,b)=>turno(a,b) || val(b)-val(a)).forEach(mete);
+  filas.filter(r=>!(Number(r.mq)>0.005)).sort((a,b)=>turno(a,b) || Number(b.d)*b.area-Number(a.d)*a.area).forEach(mete);
+  return out; }
+let hd5V = null;
+function hd5Borr(){ return 'am_hd5_'+(hojaDiaV ? hojaDiaV.d.id : ''); }
+function hd5Abrir(){ const d = hojaDiaV.d, R = {}; d.grupos.forEach(g=>g.rows.forEach(r=>{ R[r.k] = Object.assign({grupo:g.t}, r); }));
+  hd5V = {ks:d.ciegos.filter(k=>R[k]), R, v:{}, uno:{}, vuelta:1, ini:Date.now()}; if(!hd5V.ks.length){ hd5V = null; hd5Llevar(); return hojaDiaPintar(); }
+  try{ const b = JSON.parse(localStorage.getItem(hd5Borr())||'null'); if(b && b.v) Object.assign(hd5V, b); }catch(e){}
+  hd5Pintar(); }
+function hd5Pon(k, i, v){ const V = hd5V; (V.v[k] = V.v[k]||['','']) [i] = v; try{ localStorage.setItem(hd5Borr(), JSON.stringify({v:V.v, uno:V.uno, vuelta:V.vuelta, ini:V.ini, otra:V.otra})); }catch(e){} }
+function hd5Pintar(){ const V = hd5V; if(!V) return; const ks = V.vuelta===2 ? V.otra : V.ks, q = k => String(k).replace(/'/g,"\\'");
+  const inp = (k, i, ph) => `<label style="flex:1;min-width:0"><span class="hint" style="display:block;margin:0 0 3px;font-weight:800">${ph}</span><input type="number" min="0" inputmode="numeric" value="${(V.v[k]||[])[i]??''}" oninput="hd5Pon('${q(k)}',${i},this.value)" style="width:100%;margin:0;font-size:22px;font-weight:900;text-align:center;min-height:52px"></label>`;
+  const ov = v360Ov('hd5-ov', `<div style="padding:0 4px"><div style="font-size:21px;font-weight:900;line-height:1.2">${V.vuelta===2?`Cuenta otra vez ${ks.length===1?'esta':'estas '+ks.length}`:`Cuenta estas ${ks.length} piezas`}</div>
+      <div style="font-size:15px;margin-top:4px">${V.vuelta===2?`${ks.length===1?'No cuadra':'No cuadran'} con la app. Cuéntala${ks.length===1?'':'s'} bien, también en lo armado.`:'Ve al taller y escribe cuántas hay. Después sigue tu Hoja del día.'}</div>${(()=>{ const ap = []; hojaDiaV.d.grupos.forEach(g=>{ if(g.sep && !g.inst) (g.rows||[]).forEach(r=>{ const c = String(r.n||'').split(' · ').pop(); if(c && !ap.includes(c)) ap.push(c); }); });
+        return ap.length ? `<div style="margin-top:8px;padding:9px 11px;border-radius:12px;background:#fde047;color:#1a1a1a;font-size:14.5px;font-weight:700">No cuentes lo que ya está separado para instalar: ${ap.slice(0,6).map(herrEsc).join(', ')}${ap.length>6?' y '+(ap.length-6)+' más':''}.</div>` : ''; })()}</div>
+    ${ks.map((k,i)=>{ const r = V.R[k], arm = HD5_ARM[r.p5], col = hd5Grupo(r.grupo); return `<div class="card" style="margin-top:10px;padding:12px;border:2px solid var(--line)">
+      <div style="display:flex;gap:10px;align-items:center"><span style="width:30px;height:30px;flex:none;border-radius:50%;background:#3E5CDE;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center">${i+1}</span><div style="flex:1;min-width:0"><div style="font-weight:900;font-size:17px;line-height:1.2">${r.n}</div><div style="font-weight:800;margin-top:2px"><span style="display:inline-block;width:15px;height:15px;border-radius:50%;vertical-align:-2px;border:1px solid #9ca3af;background:${/^mdf/.test(r.itemId)?'#a0785a':(SWATCH_COLOR[pzpColor(r.itemId)]||'#ccc')}"></span> ${nomVer(col)}</div></div></div>
+      <div style="display:flex;gap:10px;margin-top:10px">${inp(k,0,arm?'Sueltas':'¿Cuántas hay?')}${arm?inp(k,1,'En armados'):''}</div>${arm?`<div class="hint" style="margin:6px 0 0">${arm}</div>`:''}</div>`; }).join('')}
+    <button class="btn" style="width:100%;min-height:54px;margin-top:12px;font-size:17px;background:#16a34a" onclick="hd5Listo()">Ya las conté</button>`, '#3E5CDE');
+  ov.scrollTop = 0; }
+async function hd5Listo(){ const V = hd5V; if(!V || !hojaDiaV) return; const ks = V.vuelta===2 ? V.otra : V.ks, n = {};
+  for(const k of ks){ const arm = !!HD5_ARM[V.R[k].p5], v = V.v[k]||['',''], a = String(v[0]??'').trim(), b = arm ? String(v[1]??'').trim() : '0';
+    if(a==='' || b==='') return alert(`Falta: ${V.R[k].n} · ${hd5Grupo(V.R[k].grupo)}.\n\nSi no hay, escribe 0.`);
+    n[k] = Number(a)+Number(b); if(!(Number(a)>=0 && Number(b)>=0) || n[k]!==Math.round(n[k])) return alert(`Revisa el número de ${V.R[k].n} · ${hd5Grupo(V.R[k].grupo)}.`); }
+  const mal = ks.filter(k=>Math.abs(n[k]-Number(V.R[k].d))>0.005);
+  if(V.vuelta===1 && mal.length){ V.uno = n; V.vuelta = 2; V.otra = mal; mal.forEach(k=>{ V.v[k] = ['','']; }); hd5Pon(mal[0], 0, ''); return hd5Pintar(); }
+  const res = V.ks.map(k=>{ const r = V.R[k], c = n[k]!=null ? n[k] : V.uno[k]; return {k, n:r.n, color:hd5Grupo(r.grupo), itemId:r.itemId, debe:Number(r.d), conto:c, conto1:V.vuelta===2 && V.uno[k]!=null ? V.uno[k] : c, ok:Math.abs(c-Number(r.d))<=0.005}; });
+  const up = {ciegoRes:res, ciegoEn:new Date().toISOString(), ciegoSeg:Math.round((Date.now()-V.ini)/1000)};
+  try{ await db.collection('piezasPrueba').doc(hojaDiaV.d.id).update(up); }catch(e){ return alert('Error: '+e.message); }
+  Object.assign(hojaDiaV.d, up); if(_hojaDia.doc && _hojaDia.doc.id===hojaDiaV.d.id) Object.assign(_hojaDia.doc, up);
+  try{ localStorage.removeItem(hd5Borr()); }catch(e){} hd5V = null; const ov = document.getElementById('hd5-ov'); if(ov) ov.remove();
+  hd5Llevar(); toast(res.every(x=>x.ok)?'✅ Las '+res.length+' cuadran':'Faltó explicar lo que no cuadra'); hojaDiaPintar(); }
+function hd5Llevar(){ const V = hojaDiaV; if(!V) return; (V.d.ciegoRes||[]).forEach(c=>{ V.contado[c.k] = c; if(!c.ok){ V.no[c.k] = true; V.tengo[c.k] = c.conto; } }); }
 // Dirección: diferencias por decidir.
 let _hdDifs = {t:0, mod:null, docs:[]};
 function hdDifsCargar(mod){
@@ -10193,7 +10246,7 @@ function hdDifsHtml(mod){
         <div class="hint" style="margin:4px 0 0">Los dos dejan el inventario y las piezas como contaste. Si alguna la quieres distinta (cobrar o recontar), decídela abajo primero; el botón aplica solo las que queden.</div>`; }).join(''); })()}
     ${xs.map(({h,d})=>`<div style="margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--line)"><strong>${d.grupo.replace(/^Piezas[^·]*· /,'')} · ${d.n}</strong>
       ${h.tipo==='audVerif'?'<div class="hint" style="margin:0;font-weight:800">🔍 Auditoría</div>':''}<div style="font-size:14px">${d.sep?(d.nota?'“'+d.nota+'”':'No está completo'):`Debía tener <strong>${fmtNum(d.d!=null?d.d:d.teo)}</strong> · tiene <strong>${fmtNum(d.tengo!=null?d.tengo:d.fis)}</strong> · <strong style="color:${d.dif<0?'#dc2626':'#16a34a'}">${d.dif>0?'+':''}${fmtNum(d.dif)}</strong>`}</div>
-      <div class="hint" style="margin:2px 0 0">${d.motivo?'“'+d.motivo+'” · ':''}${fCorta(h.dia||diaLocal(h.fecha))}</div>
+      <div class="hint" style="margin:2px 0 0">${d.motivo?'“'+d.motivo+'” · ':''}${fCorta(h.dia||diaLocal(h.fecha))}${d.cinco?` · 🔢 lo contó sin ver el número${d.conto1!=null && d.conto1!==d.tengo?` (primero dijo ${fmtNum(d.conto1)})`:' (2 veces)'}`:''}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
         <button class="btn small" style="margin:0;padding:2px;background:#16a34a" onclick="hdResolver('${h.id}','${q(d.k)}','ok')">✅ Aceptar</button>
         <button class="btn small" style="margin:0;padding:2px;background:#ca8a04" ${d.dif>0||d.sep?'disabled':''} onclick="hdResolver('${h.id}','${q(d.k)}','deuda')">💰 Deuda</button>
@@ -10597,7 +10650,7 @@ let _novVisto = false;
 function novedadesClave(){ return 'am_nov356_' + String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').toLowerCase(); }
 function novedadesCoord(){
   if(_novVisto || !coordNuevoUI() || document.getElementById('nov-ov')) return;
-  try{ if(localStorage.getItem(novedadesClave())==='1'){ _novVisto = true; return; } }catch(e){}
+  try{ if(localStorage.getItem(novedadesClave())==='1') return nov394(); }catch(e){}
   const nombre = String((typeof getCurrentUserEmail==='function' && getCurrentUserEmail()) || '').split('@')[0];
   const fila = (n, c, t, s) => `<div style="display:flex;gap:10px;align-items:center;margin-top:7px"><span style="width:30px;height:30px;min-width:30px;border-radius:50%;background:${c};color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center">${n}</span><span><strong style="font-size:16px">${t}</strong><span class="hint" style="display:block;margin:0">${s}</span></span></div>`;
   const b = (c, ic, t) => `<div style="border-radius:12px;background:${c};color:#fff;font-weight:900;font-size:14px;text-align:center;padding:9px 4px"><div style="font-size:22px;line-height:1.1">${ic}</div>${t}</div>`;
@@ -10633,10 +10686,22 @@ function novedadesCoord(){
   document.body.appendChild(ov);
 }
 function novedadesCoordOk(){
-  _novVisto = true; try{ localStorage.setItem(novedadesClave(), '1'); }catch(e){}
+  try{ localStorage.setItem(novedadesClave(), '1'); }catch(e){ _novVisto = true; }
   const ov = document.getElementById('nov-ov'); if(ov) ov.remove();
-  window.scrollTo(0,0);
+  window.scrollTo(0,0); novedadesCoord();
 }
+// v394 · Lo nuevo, corto (una sola vez por celular y usuario; el que nunca ha entrado ve primero el de arriba).
+const nov394Clave = () => novedadesClave().replace('nov356','nov394');
+function nov394(){ try{ if(localStorage.getItem(nov394Clave())==='1'){ _novVisto = true; return; } }catch(e){ _novVisto = true; return; }
+  const f = (c, t, s) => `<div style="margin-top:12px;padding:12px;border-radius:14px;border:2px solid ${c}"><div style="font-size:17px;font-weight:900;line-height:1.25">${t}</div><div style="font-size:15px;line-height:1.4;margin-top:4px">${s}</div></div>`;
+  const ov = document.createElement('div'); ov.id = 'nov-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
+  ov.innerHTML = `<div style="width:100%;max-width:440px;background:var(--card);color:var(--ink);border:3px solid #3E5CDE;border-radius:20px;padding:18px 16px;margin:10px 0"><div style="font-size:24px;font-weight:900;line-height:1.2">Hay 3 cosas nuevas</div>
+    ${f('#3E5CDE','En la mañana cuentas 5 piezas','Antes de tu Hoja del día, la app te dice cuáles. Escribe cuántas hay, sueltas y en armados.')}
+    ${f('#ca8a04','Si el papel del cortador no da lo mismo que tu cierre','Cuentas otra vez el montón de ese color y la app te dice qué corregir.')}
+    ${f('#0e7490','Puertas: ¿usaste tiras de marco que ya estaban cortadas?','Te lo pregunta al capturar la puerta. Si salieron de hoja, déjalo en No.')}
+    <button class="btn" style="width:100%;min-height:54px;margin-top:14px;font-size:17px;background:#16a34a" onclick="nov394Ok()">Entendido</button></div>`;
+  document.body.appendChild(ov); }
+function nov394Ok(){ _novVisto = true; try{ localStorage.setItem(nov394Clave(), '1'); }catch(e){} const ov = document.getElementById('nov-ov'); if(ov) ov.remove(); window.scrollTo(0,0); }
 // 📜 Historial del coordinador: lo que ya pasó en su módulo, en un solo lugar.
 function renderHistCoord(){
   current = 'hist';
@@ -10681,7 +10746,7 @@ const AYUDA_DIR = [
   ['💾','Descargar el respaldo para la revisión', ['🏠 Hoy → «Respaldo de la noche» → «Descargar» (también en ☰ Más).','Mándalo después de los cierres (alrededor de las 10 pm).'], 'respaldoDesdeInicio()']
 ];
 const AYUDA_COORD = [
-  ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
+  ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Cuenta en el taller las 5 piezas que te pide (sueltas y en armados). Si una no cuadra, la cuentas otra vez.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
   ['🔧','Capturar una instalación', ['El mismo día: toca 🔧 Instalación.','Elige el mueble o la puerta, el color y escribe la calle (es obligatoria).','El material se descuenta al guardar. Dirección la verifica después.'], "irA('inst')"],
   ['📥','Capturar material que llegó', ['📥 Entró material → «Llegó material».','Di de dónde viene (proveedor u otro módulo) y cuánto llegó.','Si es un pedido, confírmalo en «Por llegar».'], "irA('mov',{tipo:'entrada'})"],
   ['🔄','Mandar o recibir de otro módulo', ['Mandar: 📤 Salió material → «Mandar a otro módulo».','Recibir: 📥 Entró material → «Me mandaron de otro módulo» y confirma lo que llegó.','Si ya lo contaste en tu cierre, elige «YA las conté en mi cierre».'], "irA('trasp')"],
@@ -10697,7 +10762,7 @@ const AYUDA_PALABRAS = [
   ['Celular al día','Que el celular ya tenga todo lo que se anotó en los otros celulares. Antes del cierre y de la hoja del día la app lo revisa sola.'],
   ['Hojas completas','Hojas enteras, sin cortar.'],
   ['Cortado','Lo que ya se cortó de las hojas: piezas y pedazos que sirven. Las instalaciones se descuentan de aquí.'],
-  ['Hoja del día','Tu inventario de cada mañana. Al firmarla dices «esto tengo».'],
+  ['Hoja del día','Tu inventario de cada mañana. Primero cuentas 5 piezas sin ver el número; al firmarla dices «esto tengo».'],
   ['Cierre del turno','El conteo de la tarde: hojas completas y herrajes. La app calcula cuánto se cortó.'],
   ['Hoja de corte','La copia, en la app, de la hoja del cortador: qué piezas salieron de cada hoja.'],
   ['Piezas sin explicar','Piezas que se instalaron y no están en la hoja de corte.'],
@@ -13063,12 +13128,30 @@ function calcPuerta(){
     html += regLibDestHtml(consumo) + `<div class="card"><button class="btn" style="width:100%;min-height:56px;font-size:16px;background:linear-gradient(135deg,#1f9d55,#178045)" onclick="confirmarRegresoPuerta()">↩️ Guardar el regreso</button></div>`;
   } else {
     html += avisoAutoCorteHtml(consumo);
+    if(!instCambio && sisNuevoMod(modulo())) html += '<div id="p-tiras-card"></div>'; // v394
     if(sobOferta) html += `<div class="card" id="p-sob-card"></div>`;
     html += instCambio ? cambioPreviewHtml(consumo, `registrarPuerta('${tipo}',${alto},${ancho})`) : `<div class="card"><button class="btn" style="width:100%;min-height:56px;font-size:16px;background:linear-gradient(135deg,#1f9d55,#178045)" onclick="registrarPuerta('${tipo}',${alto},${ancho})">✅ Confirmar instalación de puertas</button></div>`;
   }
   $('#p-result').innerHTML = html;
-  pintarSobPuerta();
+  pintarSobPuerta(); tirasPuerta(puertaPreview);
 }
+// v394 (Dirección, 28-dic): los marcos de una puerta pueden salir de tiras de 10×244 que ya estaban cortadas. La app siempre tomaba el material de la hoja y
+// las tiras se quedaban «de más» en el inventario de piezas. Se pregunta (No de inicio) y solo si hay tiras de ese color. Descontarlas solas salió peor al
+// probarlo con las auditorías de diciembre (error de 321 tiras contra 58): el cortador casi siempre las saca de la hoja del día. No cambia el descuento de
+// hojas; solo dice de qué pieza salió (`tirasMarco` en la instalación, lo lee `pzpCalcular`).
+async function tirasPuerta(pp){ try{
+    if(!pp || pp.bloqueado || pp.regreso || !document.getElementById('p-tiras-card')) return; const mod = modulo();
+    if(!pzpD || pzpD.mod!==mod) await pzpCargar(mod); if(puertaPreview!==pp || modulo()!==mod) return;
+    const R = pzpCalcular(pzpD), hay = Math.floor(Number(R && R.T[pzpKey(pp.melItemId, '10×244')])||0), van = (pp.piezasMel||[]).filter(p=>p.n==='Marco' && Math.max(...(pzpDims(p.dim)||[999]))<=244).reduce((t,p)=>t+(Number(p.q)||0),0);
+    if(!(hay>0 && van>0)) return; pp.tirasHay = hay; pp.tirasMax = Math.min(hay, van); pp.tiras = 0; tirasPuertaPintar();
+  }catch(e){ console.warn('tiras de marco', e); } }
+function tirasPuertaPintar(){ const el = document.getElementById('p-tiras-card'), pp = puertaPreview; if(!el || !pp || !(pp.tirasMax>0)) return; const n = pp.tiras||0;
+  const bt = (on, t, js) => `<button type="button" class="btn" style="flex:1;min-height:50px;margin:0;font-size:15px;${on?'background:#0e7490':'background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none'}" onclick="${js}">${t}</button>`;
+  el.innerHTML = `<div class="card" style="border:2px solid #0e7490"><div style="font-size:16px;font-weight:900;line-height:1.25">¿Los marcos salieron de tiras que ya estaban cortadas?</div>
+    <div class="hint" style="margin:4px 0 8px">Tienes ${fmtNum(pp.tirasHay)} tira${pp.tirasHay===1?'':'s'} de 10×244 en ${nomVer(pp.color)}.</div>
+    <div style="display:flex;gap:8px">${bt(!n,'No, de hoja','tirasPuertaPon(0)')}${bt(!!n,'Sí, usé tiras',`tirasPuertaPon(${n||pp.tirasMax})`)}</div>
+    ${n?`<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px"><button type="button" class="btn small" style="margin:0;min-width:48px;min-height:48px;font-size:22px" onclick="tirasPuertaPon(${Math.max(1,n-1)})">−</button><div style="text-align:center;min-width:90px"><div style="font-size:28px;font-weight:900;line-height:1">${n}</div><div class="hint" style="margin:0">tira${n===1?'':'s'}</div></div><button type="button" class="btn small" style="margin:0;min-width:48px;min-height:48px;font-size:22px" onclick="tirasPuertaPon(${Math.min(pp.tirasMax,n+1)})">+</button></div>`:''}</div>`; }
+function tirasPuertaPon(n){ if(!puertaPreview) return; puertaPreview.tiras = Math.max(0, Math.min(puertaPreview.tirasMax||0, Number(n)||0)); tirasPuertaPintar(); }
 function pintarSobPuerta(){
   const el = document.getElementById('p-sob-card'); const pp = puertaPreview;
   if(!el || !pp || !pp.sobOferta) return;
@@ -13151,7 +13234,7 @@ async function registrarPuerta(tipo, alto, ancho){
     await db.collection('instalacionesPuertas').doc(cryptoId()).set({modulo:modulo(),tipo,color:puertaPreview.color,alto,ancho,altoMax:puertaPreview.altoMax||alto,medidas:puertaPreview.medidasTxt||'',nota,calle,fechaDia,fecha:new Date().toISOString(),estado});
     await db.collection('instalacionesLog').doc(logId).set({
       modulo:modulo(), categoria:'Puerta', descripcion:desc, nota, calle, fechaDia, modeloKey:'Puerta '+tipo,
-      consumo:consumoP, ...(deRegreso?{deRegreso}:{}), ...(noDeRegreso?{noDeRegreso:true}:{}), melNeta:puertaPreview.melNeta, piezasMel:puertaPreview.piezasMel||null, fecha:new Date().toISOString(), estado, creadoPor
+      consumo:consumoP, ...(deRegreso?{deRegreso}:{}), ...(noDeRegreso?{noDeRegreso:true}:{}), melNeta:puertaPreview.melNeta, piezasMel:puertaPreview.piezasMel||null, ...(puertaPreview.tiras>0?{tirasMarco:puertaPreview.tiras}:{}), fecha:new Date().toISOString(), estado, creadoPor
     });
     const so = puertaPreview.sobOferta; let conSob = false;
     if(so && puertaPreview.aSob && so.cantidad>0){
@@ -15151,7 +15234,7 @@ let _dirRotos = [], _dirDifs = {}, _dirHC = {}, _dirHCT = 0, _dirCpz = 0;
 // v341 · Etapa 2: hoja del día firmada hoy por módulo y colores donde las piezas no cuadran con el cortado (≥ 1 hoja).
 let _dirSinPz = {}; // v344: movimientos del cortado sin piezas, por módulo
 let _dirChk = null, _dirMS = null; // v358
-let _dirHdHoy = {}, _dirPzc = {}, _dirPasoAbierto = {2:true}, _dirRIHoy = {};
+let _dirC5 = {}, _dirHdHoy = {}, _dirPzc = {}, _dirPasoAbierto = {2:true}, _dirRIHoy = {};
 // v341 · ¿Todo fluye?: hora desde la que algo que falta sale ⚠️ (antes sale ⏳). Sacadas de los respaldos (14-nov a 1-dic):
 // la hoja del día se firma de 8 a 11; el reporte de salida casi siempre de 10 a 12; el cierre de 3:45 a 6:40 pm.
 const DIR_HORA = {hoja:12, salida:12, cierre:18};
@@ -15325,11 +15408,12 @@ async function cargarPendDir(forzar){
     try{ const sp = await db.collection('piezasPrueba').get(); const dd = {};
       sp.docs.map(x=>x.data()).filter(x=>(x.tipo==='hojaDia' || x.tipo==='audVerif') && x.modulo).forEach(x=>{ const n = (x.difs||[]).filter(k=>!(x.resol||{})[k.k]).length; if(n) dd[x.modulo] = (dd[x.modulo]||0) + n; });
       _dirDifs = dd;
-      const hoyL = fechaHoyLocal(), hh = {}; sp.docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia' && x.modulo && x.dia===hoyL && x.firma).forEach(x=>{
+      const hoyL = fechaHoyLocal(), hh = {}, c5 = {}; sp.docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia' && x.modulo && x.dia===hoyL && x.firma).forEach(x=>{
         // v344 (pedido por Dirección, 2-dic): firmar con objeción también es firmar. Si quedan diferencias que Dirección no ha
         // decidido, se avisa; ya decididas, cuenta como firmada (antes salía «Falta firmar» aunque el coordinador sí firmó).
         const pend = x.firma.ok ? [] : (x.difs||[]).filter(d=>!(x.resol||{})[d.k]);
-        hh[x.modulo] = pend.length ? {pend:pend.length, nota:x.firma.nota||''} : true; }); _dirHdHoy = hh; }catch(e){}
+        hh[x.modulo] = pend.length ? {pend:pend.length, nota:x.firma.nota||''} : true;
+        c5[x.modulo] = (x.ciegoRes||[]).length ? ` · contó ${x.ciegoRes.length} piezas${x.ciegoSeg>0?` en ${x.ciegoSeg<90?x.ciegoSeg+' segundos':Math.round(x.ciegoSeg/60)+' min'}`:''} y cuadraron ${x.ciegoRes.filter(c=>c.ok).length}` : ''; }); _dirC5 = c5; _dirHdHoy = hh; }catch(e){}
     try{ _dirCpz = (await cpzAudsTodos()).filter(cpzPendiente).length; }catch(e){}
     setTimeout(()=>{ dirHcCargar().catch(()=>{}); }, 0);
     setTimeout(()=>{ dirCorrCargar().catch(()=>{}); }, 400); // v360
@@ -15420,7 +15504,7 @@ function pendDirHtml(){
     if(vac){ ok(true, '🎄 De vacaciones · regresan el '+vacFecha(vac.reg), 'vacAbrir()'); // v392: hoy no se pide nada del día; si alguien movió material, sí se avisa
       const vm = (_dirVacMov||{})[k]; if(vm) ok(false, `Se movió material en vacaciones: ${vm.n} captura${vm.n===1?'':'s'}`, `entrarModulo('${k}','movhist')`); }
     if(!domingo && !vac){ // antes de su hora sale ⏳ (no cuenta en el semáforo); horas sacadas de lo real (DIR_HORA)
-      if(_dirHdHoy[k]===true) ok(true, 'Hoja del día firmada'); else if(_dirHdHoy[k]) ok(false, `Hoja del día firmada con objeción: ${_dirHdHoy[k].pend} diferencia${_dirHdHoy[k].pend===1?'':'s'} por decidir`, `irDifs('${k}')`); else if(hora < DIR_HORA.hoja) espera('Todavía no firma la hoja del día (se firma en la mañana)', `entrarModulo('${k}','home')`); else ok(false, 'Falta firmar la hoja del día', `entrarModulo('${k}','home')`);
+      if(_dirHdHoy[k]===true) ok(true, 'Hoja del día firmada'+(_dirC5[k]||'')); else if(_dirHdHoy[k]) ok(false, `Hoja del día firmada con objeción: ${_dirHdHoy[k].pend} diferencia${_dirHdHoy[k].pend===1?'':'s'} por decidir${_dirC5[k]||''}`, `irDifs('${k}')`); else if(hora < DIR_HORA.hoja) espera('Todavía no firma la hoja del día (se firma en la mañana)', `entrarModulo('${k}','home')`); else ok(false, 'Falta firmar la hoja del día', `entrarModulo('${k}','home')`);
       const ri = _dirRIHoy[k]; // solo si el módulo usa el reporte de instalaciones
       if(ri){ if(ri.salida) ok(true, 'Reporte de salida enviado', jsRI); else if(hora < DIR_HORA.salida) espera('Todavía no manda el reporte de salida', jsRI); else ok(false, 'Falta mandar el reporte de salida', jsRI); }
       if(tarde){ const c = cierresCache.some(x=>x.modulo===k && x.dia===hoy) || cierresMovHoy[k], jsC = "repCierresDia=fechaHoyLocal();repCierreAbierto='';repCierresCache=null;repAbrir('cierres')";
@@ -19656,7 +19740,7 @@ function unaSolaVez(nombre, fn){
  'guardarCierre','guardarMermaArm','guardarMermaPiezas','confirmarSobrante','confirmarTransformacion','guardarPzEnc',
  'guardarTubos','guardarGas','guardarPedido','borrarInstalacionError','aplicarAuditoriaUI','guardarIni',
  'verifRegresa','verifDestino','prestConfirmar','traspConfirmar','verifOtroDia','verifDestGuardar','sobCerrarPuertas','verifPuertasSob','verifPuertasMerma','verifPuertasReinstalar','verifYaRegresado','verifDirReinstalada','verifDirRedecidir','verifEnterado',
- 'dupQuitar','dupIgnorar','verifCambiarFecha','verifCoordReprogramar','herrMeterAjuste','maqGuardar','maqServGuardar','maqBorrar','maqServBorrar','riAgregarTexto','riAgregarTarde','riMandar','riSalida','riTodasSalen','riGuardarMotivo','riCierre','riGuardarEdit','riBorrarDir','riBorrarTodo','valAplicar','pzSxAntesGuardar','pzSxDecidir'
+ 'dupQuitar','dupIgnorar','verifCambiarFecha','verifCoordReprogramar','herrMeterAjuste','maqGuardar','maqServGuardar','maqBorrar','maqServBorrar','riAgregarTexto','riAgregarTarde','riMandar','riSalida','riTodasSalen','riGuardarMotivo','riCierre','riGuardarEdit','riBorrarDir','riBorrarTodo','valAplicar','pzSxAntesGuardar','pzSxDecidir','hd5Listo'
 ].forEach(n=>{ try{ const f = window[n]; if(typeof f==='function') window[n] = unaSolaVez(n, f); }catch(e){} });
 // v194: después de dibujar el formulario de instalación, pregunta de qué día es si ayer no se capturó nada.
 ['renderInstMueble','renderInstPuertas'].forEach(n=>{ try{ const f = window[n]; if(typeof f==='function') window[n] = function(...a){ const r = f.apply(this, a); try{ instDiaPintar(n==='renderInstMueble'?'i':'p'); }catch(e){} return r; }; }catch(e){} });
@@ -19878,10 +19962,12 @@ function pzpCalcular(D, hasta, borrador){
         avisos.push({dia, t:'Instalación sin detalle de piezas ('+String(l.descripcion||'').split(' · ')[0]+'): se tomó del retazo en hojas.'});
         return;
       }
+      let tiras = Number(l.tirasMarco)||0; // v394: marcos que salieron de tiras ya cortadas (lo dice quien captura la puerta): baja la tira, no la hoja
       pz.forEach(p=>{
         const q = Number(p.q)||0; if(!(q>0) || !p.itemId) return;
         if(!PZP_A_LA_MEDIDA.includes(p.n)){ add(p.itemId, p.dim, -q, p.n, 'inst'); return; }
         let a = q*pzpArea(p.dim); const id = p.itemId;
+        if(tiras>0 && p.n==='Marco'){ const u = Math.min(tiras, q), M = PIEZAS_AUDIT.find(x=>x.key==='marcotira'); tiras -= u; add(id, M.dim, -u, M.nombre, 'inst'); a -= u*pzpArea(p.dim); if(!(a>0)) return; }
         info.puertas[id] = (info.puertas[id]||0) + a;
         // v234: lo apartado HOY es para puertas de otro día; las puertas de hoy solo toman lo apartado antes.
         // v273: en la hoja del coordinador, "Hojas para PUERTAS" cubre las puertas de hoy y las de otro día.
@@ -20266,6 +20352,54 @@ function hcHojasColor(id){ const cc = (hcCap.corte||{})[id]||{}; const cie = hcC
 function hcSet(id, campo, v){ const cc = hcCorte(id); cc[campo] = v; hcBorrGuardar(); hcRender(); }
 function hcStep(val, js, w){ return `<div style="display:flex;align-items:center;gap:4px;flex:none"><button type="button" onclick="${js}(-1,true)" style="all:unset;cursor:pointer;width:34px;height:36px;border:1px solid var(--line);border-radius:8px;text-align:center;font-weight:900;font-size:18px;line-height:36px">−</button><input type="number" inputmode="numeric" min="0" value="${val||''}" placeholder="0" onchange="${js}(this.value,false)" style="width:${w||62}px;min-height:36px;margin:0;text-align:center;font-weight:900;font-size:17px;padding:2px;border:2px solid var(--ink)"><button type="button" onclick="${js}(1,true)" style="all:unset;cursor:pointer;width:34px;height:36px;border:1px solid var(--line);border-radius:8px;text-align:center;font-weight:900;font-size:18px;line-height:36px">+</button></div>`; }
 // Nombres tal como vienen en la hoja de papel del cortador.
+// ===== v394 · El montón contra el papel del cortador (pedido por Dirección, 28-dic) =====
+// Origen: Saltillo, lun 21-dic. El papel decía 19 hojas blancas y del montón salieron 17. La app solo preguntaba «¿Guardar así?»; se subió el corte a 19
+// y se quedaron en el inventario piezas de 2 hojas que no se cortaron (faltaron en la auditoría). Ahora el coordinador cuenta otra vez el montón y:
+//  · está lo que la app dice → el cierre está bien y el papel trae hojas de más: se quitan esas piezas (el corte NO se mueve);
+//  · falta justo lo del papel → el cierre estaba mal contado: se corrige el corte (pasa de completas a cortado; el total no cambia);
+//  · otra cosa → se guarda y Dirección lo revisa (como antes: no se calcula la merma).
+// Solo si es el último corte de ese color (con uno después, el montón de hoy ya no dice nada de ese día) y solo para el coordinador.
+let hcPap = null;
+function hcPapelCompletas(id){ return fmtNum(calcFormulaHasta(id, null).completas); }
+function hcPapelMovs(id, f){ return ((pzpD && pzpD.movs)||[]).filter(m=>m.tipo==='corte' && m.itemId===id && !m.anulado && m.estado!=='rechazado' && m.fecha && diaLocal(m.fecha)===f); }
+function hcPapelRevisar(mod, f, corte){
+  if(esAdmin()) return true;
+  const cortes = hcCortesCierre(), xs = [];
+  Object.keys(corte).forEach(id=>{ const c = Number(cortes[id])||0, hp = Number(corte[id].hojasPapel)||0, a = (hcCap.corte[id]||{}).papel394;
+    if(a && a.res==='papel' && Math.abs(hp-c)<=0.01 && a.sig===hcPapelSig(corte[id]) && !a.igual){ xs.push({id, c, hp:a.papel, st:'igual'}); return; }
+    if(!(c>0 && hp>0 && Math.abs(hp-c)>0.01)) return;
+    if(a && a.res==='dir' && a.papel===hp && a.cierre===c) return;
+    if(((pzpD && pzpD.movs)||[]).some(m=>m.tipo==='corte' && m.itemId===id && !m.anulado && m.estado!=='rechazado' && m.fecha && diaLocal(m.fecha)>f)) return; // hay un corte después: como antes
+    xs.push({id, c, hp, st:'contar', debe:hcPapelCompletas(id)}); });
+  if(!xs.length) return true;
+  hcPap = {mod, f, x:xs[0]}; hcPapelPintar(); return false; }
+const hcPapelSig = cc => JSON.stringify([(cc.piezas||[]).map(r=>[r.k, Number(r.q)]).sort(), (cc.otras||[]).map(r=>[r.w, r.h, Number(r.q)]).sort(), Number(cc.puertasOtroDia)||0]);
+function hcPapelPintar(){ const P = hcPap; if(!P) return; const x = P.x, n = v => `${fmtNum(v)} hoja${Number(v)===1?'':'s'}`, col = nomVer(pzpColor(x.id)), d = Math.abs(x.hp-x.c);
+  const sw = `<span style="display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-3px;border:1px solid #9ca3af;background:${/^mdf/.test(x.id)?'#a0785a':(SWATCH_COLOR[pzpColor(x.id)]||'#ccc')}"></span>`;
+  const dato = (t, v, c) => `<div style="flex:1;border-radius:12px;padding:10px;text-align:center;background:var(--card);border:2px solid ${c}"><div style="font-size:13px;font-weight:700">${t}</div><div style="font-size:26px;font-weight:900;line-height:1.1">${fmtNum(v)}</div></div>`;
+  const bt = (t, js, c, lleno=true) => `<button class="btn" style="width:100%;min-height:52px;margin-top:10px;font-size:16px;${lleno?`background:${c}`:`background:transparent;color:${c};border:2px solid ${c};box-shadow:none`}" onclick="${js}">${t}</button>`;
+  const cab = `<div style="display:flex;gap:8px;margin-top:10px">${dato('Salieron del montón', x.c, '#0e7490')}${dato('Dice el papel', x.hp, '#ca8a04')}</div>`;
+  const tx = t => `<div style="font-size:16px;line-height:1.4;margin-top:12px">${t}</div>`;
+  const cuerpo = x.st==='contar' ? cab + tx(`Ve al montón y cuenta otra vez las <b>hojas completas de ${col}</b> que hay ahorita.${P.f<fechaHoyLocal()?' Si hoy ya sacaron hojas de ese color, súmalas.':''}`)
+      + `<input id="hcpap-n" type="number" min="0" inputmode="numeric" placeholder="¿Cuántas hay?" style="width:100%;margin-top:10px;font-size:24px;font-weight:900;text-align:center;min-height:56px">` + bt('Ya las conté','hcPapelConto()','#16a34a')
+    : x.st==='papel' ? cab + tx(x.hp>x.c ? `Contaste <b>${fmtNum(x.cnt)}</b> y es lo que debe haber: <b>se cortaron ${fmtNum(x.c)}</b>. El papel trae ${n(d)} de más.<br><br>Quita de la hoja las piezas de ${d===1?'esa hoja':'esas '+n(d)}: no existen.` : `Contaste <b>${fmtNum(x.cnt)}</b> y es lo que debe haber: <b>se cortaron ${fmtNum(x.c)}</b>. Al papel le ${d===1?'falta':'faltan'} ${n(d)}.<br><br>Pregúntale al cortador qué salió de ${d===1?'esa hoja':'esas hojas'} y anótalo.`) + bt(x.hp>x.c?'Quitar las piezas de más':'Anotar lo que falta','hcPapelPiezas()','#0e7490')
+    : x.st==='cierre' ? cab + tx(`Contaste <b>${fmtNum(x.cnt)}</b> y la app esperaba ${fmtNum(x.debe)}: <b>el papel está bien</b>, sí se cortaron ${fmtNum(x.hp)}.<br><br>Se corrige tu cierre de ${fmtNum(x.c)} a ${fmtNum(x.hp)}. El total de ${col} no cambia.`) + bt('Corregir mi cierre','hcPapelCierre()','#16a34a')
+    : x.st==='igual' ? tx(`El papel decía ${fmtNum(x.hp)} hojas y se cortaron ${fmtNum(x.c)}, pero <b>no cambiaste ninguna pieza</b>.`) + bt(x.hp>x.c?'Quitar las piezas de más':'Anotar lo que falta','hcPapelPiezas()','#0e7490') + bt(`Las piezas sí salieron de ${n(x.c)}`,'hcPapelIgual()','#475569',false)
+    : cab + tx(`Contaste <b>${fmtNum(x.cnt)}</b>. Con eso se cortaron ${fmtNum(x.real)}, y no da ni con tu cierre ni con el papel.`) + bt('Contar otra vez',"hcPap.x.st='contar';hcPapelPintar()",'#0e7490') + bt('Guardar y que lo revise Dirección','hcPapelDir()','#dc2626',false);
+  v360Ov('hc-pap-ov', `<div style="padding:0 4px 6px"><div style="font-size:21px;font-weight:900;line-height:1.2">${x.st==='igual'?'Revisa las piezas':'El montón y el papel no dan lo mismo'}</div><div style="font-size:17px;font-weight:800;margin-top:6px">${sw} ${col} · ${pzpFmtDia(P.f)}</div>${cuerpo}</div>`, '#ca8a04'); }
+const hcPapelCerrar = () => { const ov = document.getElementById('hc-pap-ov'); if(ov) ov.remove(); };
+function hcPapelConto(){ const x = hcPap && hcPap.x; if(!x) return; const t = String((document.getElementById('hcpap-n')||{}).value||'').trim(), v = Number(t); if(t==='' || !(v>=0)) return alert('Escribe cuántas hojas completas hay.');
+  x.cnt = v; x.real = fmtNum(x.c + (x.debe - v)); x.st = Math.abs(v-x.debe)<0.01 ? 'papel' : Math.abs(x.real-x.hp)<0.01 && hcPapelMovs(x.id, hcPap.f).length===1 ? 'cierre' : 'dir'; hcPapelPintar(); }
+function hcPapelAnota(o){ const x = hcPap.x, cc = hcCorte(x.id); cc.papel394 = Object.assign({papel:x.hp, cierre:x.c, conto:x.cnt!=null?x.cnt:null, debia:x.debe!=null?x.debe:null, en:new Date().toISOString(), por:getCurrentUserEmail?getCurrentUserEmail():''}, cc.papel394 && x.st==='igual' ? cc.papel394 : {}, o); hcBorrGuardar(); }
+function hcPapelPiezas(){ const x = hcPap && hcPap.x; if(!x) return; const cc = hcCorte(x.id); if(x.st!=='igual'){ hcPapelAnota({res:'papel', sig:hcPapelSig(cc)}); cc.hojasPapel = x.c; hcBorrGuardar(); }
+  const id = x.id; hcPap = null; hcPapelCerrar(); hcColAnotar(id); }
+function hcPapelIgual(){ if(!hcPap) return; hcPapelAnota({igual:true}); hcPap = null; hcPapelCerrar(); hcGuardar(); }
+function hcPapelDir(){ if(!hcPap) return; hcPapelAnota({res:'dir'}); hcPap = null; hcPapelCerrar(); hcGuardar(); }
+async function hcPapelCierre(){ const P = hcPap, x = P && P.x; if(!x) return; const m = hcPapelMovs(x.id, P.f)[0]; if(!m) return alert('No encontré el corte de ese día.');
+  const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString();
+  try{ await db.collection('movimientos').doc(m.id).update({cantidad:x.hp, correcciones:(m.correcciones||[]).concat([{en:ahora, por:quien, antes:Number(m.cantidad), ahora:x.hp, nota:'Contó otra vez el montón: '+fmtNum(x.cnt)}]), nota:(m.nota||'')+` · Corregido por el coordinador: ${fmtNum(m.cantidad)} → ${fmtNum(x.hp)} (contó otra vez el montón: ${fmtNum(x.cnt)})`}); }
+  catch(e){ return alert('Error: '+e.message); }
+  hcPapelAnota({res:'cierre'}); hcPap = null; hcPapelCerrar(); await pzpCargar(P.mod); toast('✅ Cierre corregido'); hcRender(); hcGuardar(); }
 const HC_NOMBRE = {pared:'Pared (o maletero chico)', entrepano:'Entrepaño', maletero:'Maletero grande', zoclo:'Zóclo', cargador:'Cargador',
   frente:'Frente de cajón', pchica:'Pieza chica de cajón', pgrande:'Pieza grande de cajón', frenteemma:'Frente de cajón Emma', puertita3:'Puertita de 3', puertita5:'Puertita de 5 / Emma', puertitamax:'Puertita Max',
   entzap:'Entrepaño zapatera (y tapa)', puertazap:'Puerta de zapatera', zoclozap12:'Zóclo zapatera con puerta', zoclozap:'Zóclo de zapatera', entzapg:'Entrepaño zapatera GRANDE', tapazapg:'Tapa zapatera GRANDE', zoclozapg:'Zóclo zapatera GRANDE',
@@ -20277,7 +20411,7 @@ function hcPiezasHtml(id){
   const it = CATALOGO.find(i=>i.id===id), esMDF = it && it.cat==='MDF', cc = hcCorte(id);
   const lista = pzpPiezasDe(id);
   const q = k => { const r = cc.piezas.find(x=>x.k===k); return r ? r.q : 0; };
-  const fila = P => `<div style="display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0;font-weight:800;font-size:14px;line-height:1.15">${hcNom(P)}${P.key.startsWith('puertita')?' <span style="font-weight:600;color:#e0742a">(cada una)</span>':''}<span style="display:block;font-weight:500;font-size:12px;opacity:.75">${String(P.dimTxt||P.dim).replace(' cm','')}</span></span>${hcStep(q(P.key), `((v,r)=>hcSetPieza('${id}','${P.key}',v,r))`)}</div>`;
+  const fila = P => `<div style="display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0;font-weight:800;font-size:14px;line-height:1.15">${hcNom(P)}${P.key.startsWith('puertita')?' <span style="font-weight:600;color:#e0742a">(cada una)</span>':''}${P.key==='marcotira'?'<span style="display:block;font-weight:700;font-size:12px;color:#b45309">Solo las que se guardaron. Las de las puertas de hoy no.</span>':''}<span style="display:block;font-weight:500;font-size:12px;opacity:.75">${String(P.dimTxt||P.dim).replace(' cm','')}</span></span>${hcStep(q(P.key), `((v,r)=>hcSetPieza('${id}','${P.key}',v,r))`)}</div>`;
   let h = '';
   if(esMDF) h += `<div style="border:1px solid var(--line);border-radius:12px;padding:0 10px;margin-top:10px">${lista.map(fila).join('')}</div>`;
   else FAMILIAS_PIEZA.forEach(f=>{ const ps = lista.filter(p=>familiaDePieza(p.key).k===f.k).sort((x,y)=>f.keys.indexOf(x.key)-f.keys.indexOf(y.key)); if(!ps.length) return;
@@ -20314,6 +20448,7 @@ function hcColorHtml(id){
       <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f5d77a;margin-top:6px"><span style="flex:1;font-weight:900">Hojas para PUERTAS<span style="display:block;font-weight:600;font-size:12px">hojas</span></span>${hcStep(cc.puertasOtroDia||'', `((v,r)=>hcSet('${id}','puertasOtroDia',r?Math.max(0,(Number(hcCorte('${id}').puertasOtroDia)||0)+v):Math.max(0,Number(v)||0)))`)}</div>
       ${Number(cc.puertasOtroDia)>0?`<input placeholder="DIRECCIÓN de las puertas (calle y número)" value="${herrEsc(cc.puertasDir||'')}" onchange="hcSet('${id}','puertasDir',this.value)" style="margin:2px 0 6px">`:''}
     </div>
+    ${cc.papel394 && cc.papel394.res==='papel' && !cc.papel394.igual && cc.papel394.sig===hcPapelSig(cc) ? `<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#0e7490;color:#fff;font-weight:800;font-size:15px">${cc.papel394.papel>cc.papel394.cierre?`Se cortaron ${fmtNum(cc.papel394.cierre)} hojas, no ${fmtNum(cc.papel394.papel)}. Quita lo que no salió y guarda.`:`Se cortaron ${fmtNum(cc.papel394.cierre)} hojas y el papel decía ${fmtNum(cc.papel394.papel)}. Anota lo que falta y guarda.`}</div>` : ''}
     ${hcPiezasHtml(id)}
     <div style="background:#fff3cd;border:1px solid #f5d77a;border-radius:12px;padding:8px 12px;margin-top:10px;color:#1f2937"><b>Lo que SOBRÓ</b>
       ${H>0?`<div style="height:10px;border-radius:6px;background:#e5e7eb;overflow:hidden;margin-top:6px"><div style="height:100%;width:${pct}%;background:${resto<-1?'#dc2626':'#2563eb'}"></div></div><div style="font-size:12.5px;margin-top:3px">${resto<-1?`⛔ Lo anotado (${pzpH(A)} hojas) no cabe en ${fmtNum(H)} hoja(s).`:`Piezas: ${pzpH(A)} de ${fmtNum(H)} hoja(s)`}</div>`:''}
@@ -20858,6 +20993,7 @@ async function hcGuardar(){
     corte[id] = {piezas, otras, hojasPapel:Number(x.hojasPapel)||0, puertasOtroDia:Number(x.puertasOtroDia)||0, puertasDir:x.puertasDir||'', sobrante:(x.retazos||[]).length?'retazo':'desperdicio', sobroRet:x.sobroRet||'', retazos:x.sobroRet==='si'?(x.retazos||[]).filter(r=>r.w>0&&r.h>0&&r.q>0):[]}; });
   // v345 (A3): lo que se tiró de más necesita su porqué.
   Object.keys(corte).forEach(id=>{ const t = String((c.corte[id]||{}).porqueTiro||'').trim(); if(t) corte[id].porqueTiro = t; });
+  Object.keys(corte).forEach(id=>{ const x = c.corte[id]||{}; if(x.papel394) corte[id].papel394 = x.papel394; }); // v394: lo que se contestó de «el montón y el papel»
   const tiroSin = Object.keys(corte).filter(id=>Number((c.corte[id]||{})._tiro)>0 && !corte[id].porqueTiro);
   if(tiroSin.length) return alert('Se tiró mucho en: '+tiroSin.map(pzpColor).join(', ')+'.\n\nAnota el retazo que sobró o escribe por qué se tiró.');
   const sinResp = Object.keys(corte).filter(id=>!corte[id].sobroRet || (corte[id].sobroRet==='si' && !corte[id].retazos.length));
@@ -20866,6 +21002,7 @@ async function hcGuardar(){
   // cortó el cierre lleva lo que salió, o «No se cortó» (lo decide Dirección); un color con piezas que el cierre no cortó dice
   // cuántas hojas se cortaron (se anota ese corte).
   if(!hcColRevisar(mod, f, corte)) return;
+  if(!hcPapelRevisar(mod, f, corte)) return; // v394: el montón contra el papel
   // v290: lo que sobró de las hojas para puertas
   const PL = hcPuertasPend(), puertasSobra = {};
   for(const x of PL){ const s = (c.puertasSobra||{})[x.id] || {};
@@ -20883,8 +21020,9 @@ async function hcGuardar(){
     else if(s.dest==='faltan') puertasSobra[x.id] = {dest:'faltan', retazos:[]}; }
   // Avisos antes de guardar: lo que no cabe y la diferencia con el cierre
   const cortes = hcCortesCierre(), malos = [], dif = [];
-  Object.keys(corte).forEach(id=>{ const H = Number(cortes[id])>0 ? Number(cortes[id]) : corte[id].hojasPapel; if(H>0 && hcAreaColor(id) > H*PZP_A + 1) malos.push(pzpColor(id));
-    if(Number(cortes[id])>0 && corte[id].hojasPapel>0 && Math.abs(Number(cortes[id])-corte[id].hojasPapel)>0.01) dif.push(`${pzpColor(id)}: cierre ${fmtNum(cortes[id])}, hoja ${fmtNum(corte[id].hojasPapel)}`); });
+  Object.keys(corte).forEach(id=>{ const aDir = (corte[id].papel394||{}).res==='dir' && corte[id].papel394.papel===corte[id].hojasPapel; // v394: ya contó otra vez y lo revisa Dirección: se guarda como viene en el papel
+    const H = Number(cortes[id])>0 ? (aDir ? Math.max(Number(cortes[id]), corte[id].hojasPapel) : Number(cortes[id])) : corte[id].hojasPapel; if(H>0 && hcAreaColor(id) > H*PZP_A + 1) malos.push(pzpColor(id));
+    if(!aDir && Number(cortes[id])>0 && corte[id].hojasPapel>0 && Math.abs(Number(cortes[id])-corte[id].hojasPapel)>0.01) dif.push(`${pzpColor(id)}: cierre ${fmtNum(cortes[id])}, hoja ${fmtNum(corte[id].hojasPapel)}`); });
   if(malos.length) return alert('⛔ No cabe lo anotado en: '+malos.join(', ')+'\n\nLas piezas anotadas ocupan más que las hojas cortadas. Revisa las cantidades o las hojas cortadas.');
   if((dif.length) && !confirm(`Revisa antes de guardar:\n\n${malos.length?'⛔ No cabe lo anotado en: '+malos.join(', ')+'\n':''}${dif.length?'⚠️ Hojas cortadas distintas:\n'+dif.join('\n'):''}\n\n¿Guardar así? A Dirección le llega el aviso.`)) return;
   // v276: se lee la hoja guardada directo de la base (no de la copia en memoria) para conservar qué mermas del
@@ -20938,6 +21076,7 @@ function pzSxNuevas(D, f, doc){
   const rN = R => { const o = {}; Object.keys(R.ret||{}).forEach(id=>{ if((R.ret[id]||0) < 0) o[id] = -R.ret[id]; }); return o; };
   const ra = rN(R1), rb = rN(R0), dd = (R1.porDia||{})[f]||{};
   Object.keys(ra).forEach(id=>{ const a = ra[id] - (rb[id]||0); if(!(a > PZP_A*0.02)) return;
+    if((((doc.corte||{})[id]||{}).papel394||{}).res==='dir') return; // v394: el papel trae más de lo que cortó el cierre y lo revisa Dirección: no es retazo
     const ls = (dd.insts||[]).filter(l=>(pzpInstPiezas(l)||[]).some(p=>p.itemId===id && PZP_A_LA_MEDIDA.includes(p.n)));
     const gar = (dd.otros||[]).some(m=>m.itemId===id && m.tipo==='garantia');
     out.push({k:'ret|'+id, itemId:id, dim:'122×244', n:'A la medida (puertas, fijos, marcos)', medida:true, medA:Math.round(a), q:Math.round(a/PZP_A*100)/100,
@@ -23084,14 +23223,14 @@ async function dirCorrCargar(forzar){
               return {q:fmtNum(Number(m.cantidad)||0), n:m.tipo==='merma'?(m.motivo==='hojaCorteDesperdicio'?'merma del corte':'merma'):m.tipo==='instalacion'?'instalación':m.tipo, dia:diaLocal(m.fecha), que:rech?'la rechazaste':(m.anulado?'se anuló':'se corrigió'), en:rech?m.revisadoEn:(m.correccion||{}).fecha}; }); });
           if(fs.length) out.push({tipo:'cuadre', id:'cu_'+ult.id, mod, audId:ult.id, dia:diaLocal(ult.fecha), filas:fs}); }
         const desde = ult ? diaLocal(ult.fecha) : '', hoy = fechaHoyLocal();
-        P.filter(x=>x.tipo==='dia' && x.modulo===mod && x.hojaCoord && (x.fecha||'') > desde && (x.fecha||'') >= hace14 && (x.fecha||'') < hoy).forEach(doc=>{
+        P.filter(x=>x.tipo==='dia' && x.modulo===mod && x.hojaCoord && (x.fecha||'') > desde && (x.fecha||'') >= hace14 && (x.fecha||'') <= hoy).forEach(doc=>{ // v394: la de hoy solo si ya contó otra vez el montón y no dio
           const cortes = {}; mm.filter(m=>m.tipo==='corte' && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && m.fecha && diaLocal(m.fecha)===doc.fecha).forEach(m=>{ cortes[m.itemId] = (cortes[m.itemId]||0) + (Number(m.cantidad)||0); });
           const calc = [], mal = [], rev = doc.noCabeRev||{}, dm = doc.desperdicioMov||{};
-          Object.keys(doc.corte||{}).forEach(id=>{ const cc = doc.corte[id]||{}, H = fmtNum(cortes[id]||0); if(!(H>0) || !cc.sobroRet) return;
+          Object.keys(doc.corte||{}).forEach(id=>{ const cc = doc.corte[id]||{}, H = fmtNum(cortes[id]||0); if(!(H>0) || !cc.sobroRet) return; if(doc.fecha===hoy && (cc.papel394||{}).res!=='dir') return;
             // v377: la que se calculó con la v376 (contaba dos veces el retazo de las hojas para puertas) y sigue por aprobar, se vuelve a calcular
             const rv = rev[id], mv = rv && dm[id] ? mm.find(m=>m.id===dm[id]) : null, re = !!(rv && rv.acc==='calculada' && !rv.v377 && mv && mv.estado==='pendiente' && !mv.anulado);
             if(rv && !re) return;
-            if(Number(cc.hojasPapel)>0 && Math.abs(Number(cc.hojasPapel)-H)>0.01){ mal.push({itemId:id, H, papel:Number(cc.hojasPapel)}); return; }
+            if(Number(cc.hojasPapel)>0 && Math.abs(Number(cc.hojasPapel)-H)>0.01){ mal.push(Object.assign({itemId:id, H, papel:Number(cc.hojasPapel)}, cc.papel394 && cc.papel394.res==='dir' && cc.papel394.conto!=null ? {conto:cc.papel394.conto, debia:cc.papel394.debia} : {})); return; }
             const nc = hcNoCabe(id, cc, H); if(nc.nuevo) mal.push(Object.assign({itemId:id, H}, nc)); else if(nc.viejo && (!dm[id] || re)) calc.push(Object.assign({itemId:id, H, re}, nc)); });
           const por = modCoordNombre(mod);
           if(calc.length) out.push({tipo:'hcCalc', id:'hcc_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:calc, re:calc.every(f=>f.re)});
@@ -23113,7 +23252,7 @@ function dirCorrFila(x){ // renglón de «Por decidir»
   if(x.tipo==='cuadre') return {t:`${x.mod}: el cuadre del cortado de la auditoría del ${fCorta(x.dia)} quedó viejo`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: ${fmtNum(Math.abs(f.baja))} hoja(s) ${f.baja<0?'de más':'de menos'} en el cortado`).join(' · ')+' · cambió algo después de contar'};
   if(x.tipo==='hcCalc' && x.re) return {t:`${x.mod}: vuelve a calcular la merma de la hoja de corte del ${fCorta(x.dia)}`, s:x.filas.map(f=>pzpColor(f.itemId)).join(', ')+' · salía baja: el retazo de las hojas para puertas se contaba dos veces'}; // v377
   if(x.tipo==='hcCalc') return {t:`${x.mod}: no se calculó la merma de la hoja de corte del ${fCorta(x.dia)}`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: anotó ${fmtNum(f.anotado)} de ${fmtNum(f.H)} hojas`).join(' · ')+' · se pasaba por poquito'};
-  if(x.tipo==='hcMal') return {t:`${x.mod}: la hoja de corte del ${fCorta(x.dia)} no cuadra`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: `+(f.papel!=null?`dice ${fmtNum(f.papel)} hojas y el cierre cortó ${fmtNum(f.H)}`:(f.puertas>f.H?`${fmtNum(f.puertas)} hojas para puertas de ${fmtNum(f.H)} cortadas`:`anotó ${fmtNum(f.sinPuertas)} hojas de piezas y retazos de ${fmtNum(f.H)} cortadas`))).join(' · ')+' · no se calculó la merma'};
+  if(x.tipo==='hcMal') return {t:`${x.mod}: la hoja de corte del ${fCorta(x.dia)} no cuadra`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: `+(f.papel!=null?`dice ${fmtNum(f.papel)} hojas y el cierre cortó ${fmtNum(f.H)}${f.conto!=null?` (contó otra vez el montón: hay ${fmtNum(f.conto)}, debía haber ${fmtNum(f.debia)})`:''}`:(f.puertas>f.H?`${fmtNum(f.puertas)} hojas para puertas de ${fmtNum(f.H)} cortadas`:`anotó ${fmtNum(f.sinPuertas)} hojas de piezas y retazos de ${fmtNum(f.H)} cortadas`))).join(' · ')+' · no se calculó la merma'};
   return {t:`${x.mod}: auditoría del ${fCorta(x.dia)} con datos que llegaron después`, s:x.filas.slice(0,2).map(f=>`${f.n}: debía haber ${fmtNum(f.dNew)}, no ${fmtNum(f.dOld)}`).join(' · ')+' · en hojas no cambia nada'}; }
 function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return toast('Ya no está pendiente.');
   const botNo = `<button class="btn" style="width:100%;min-height:50px;margin-top:9px;background:#535b78" onclick="dirCorrNoEs('${x.id}')">No es error (dejarlo así)</button>`;
@@ -23181,8 +23320,8 @@ function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) r
   else if(x.tipo==='hcMal'){ // v376
     html = `<div style="font-size:19px;font-weight:900;padding:0 4px">✂️ ${x.mod} · hoja de corte del ${fCorta(x.dia)}</div>
       <div class="card" style="margin-top:8px;border:2px solid #dc2626"><b>Qué pasó</b><div style="margin-top:3px;font-size:14.5px">Lo anotado en la hoja de corte no cuadra con lo que cortó el cierre. Mientras no se corrija, la app <b>no calcula la merma</b> de ese color.</div>
-      <div style="margin-top:4px">${x.filas.map(f=>renglon(herrEsc(pzpColor(f.itemId)), `El cierre cortó ${fmtNum(f.H)} hojas`, f.papel!=null?`La hoja dice <b>${fmtNum(f.papel)}</b> hojas`:(f.puertas>f.H?`Anotó <b>${fmtNum(f.puertas)}</b> hojas para puertas`:`Anotó <b>${fmtNum(f.sinPuertas)}</b> hojas de piezas y retazos (sin contar puertas)`))).join('')}</div></div>
-      <div class="card" style="margin-top:8px;border:2px solid ${REC_COL.ojo};font-size:14.5px">${recHtml('ojo', 'pídele a '+herrEsc(x.por||'el coordinador')+' que la corrija', 'Que revise cuántas hojas fueron para puertas, las piezas y los retazos de ese color. Al guardarla bien, la app calcula la merma sola y esto ya no te sale.')}</div>
+      <div style="margin-top:4px">${x.filas.map(f=>renglon(herrEsc(pzpColor(f.itemId)), `El cierre cortó ${fmtNum(f.H)} hojas`, f.papel!=null?`La hoja dice <b>${fmtNum(f.papel)}</b> hojas${f.conto!=null?`<br>Contó otra vez el montón: hay <b>${fmtNum(f.conto)}</b> y debía haber <b>${fmtNum(f.debia)}</b>`:''}`:(f.puertas>f.H?`Anotó <b>${fmtNum(f.puertas)}</b> hojas para puertas`:`Anotó <b>${fmtNum(f.sinPuertas)}</b> hojas de piezas y retazos (sin contar puertas)`))).join('')}</div></div>
+      <div class="card" style="margin-top:8px;border:2px solid ${REC_COL.ojo};font-size:14.5px">${x.filas.some(f=>f.conto!=null)?recHtml('ojo', 'que el cortador también cuente el montón', 'El coordinador ya lo contó otra vez y no da ni con el cierre ni con el papel. Si faltan más hojas de las que dice el papel, no están en ningún lado: pregunta en el taller antes de mover algo. Mientras, la app no mueve nada.'):recHtml('ojo', 'pídele a '+herrEsc(x.por||'el coordinador')+' que la corrija', 'Que revise cuántas hojas fueron para puertas, las piezas y los retazos de ese color. Al guardarla bien, la app calcula la merma sola y esto ya no te sale.')}</div>
       <div class="card" style="margin-top:8px">${botNo}</div>`; }
   else { const A = x.filas.filter(f=>f.auto), B = x.filas.filter(f=>!f.auto);
     const lista = fs => fs.map(f=>renglon(`${herrEsc(pzpColor(f.itemId))} · ${herrEsc(f.n)}`, `Contaste ${fmtNum(f.cont)}`,
