@@ -4,7 +4,7 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
-## v397 — (sin subir)
+## v397 — 29-dic-2026
 
 Dirección, 28-dic, con el aviso «Piezas que no cuadran con el cortado»: «¿por qué pasa, cómo se arregla y por qué sucede?» y «necesito hacer todo más sencillo y que tenga una
 explicación del posible faltante». El aviso nació en la v341 para ver si las piezas y el cortado dicen lo mismo; solo daba un número por color y, con el respaldo del 28-dic, los 3 de
