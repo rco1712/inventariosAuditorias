@@ -4,6 +4,28 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v397 — 29-dic-2026
+
+Dirección, 28-dic, con el aviso «Piezas que no cuadran con el cortado»: «¿por qué pasa, cómo se arregla y por qué sucede?» y «necesito hacer todo más sencillo y que tenga una
+explicación del posible faltante». El aviso nació en la v341 para ver si las piezas y el cortado dicen lo mismo; solo daba un número por color y, con el respaldo del 28-dic, los 3 de
+Escobedo eran falsa alarma (capturas de antes del cierre) y el de Apodaca, retazo de puertas sin instalar. No cambia ningún cálculo del inventario: solo cuándo avisa y qué explica.
+
+- **Ya no se cuentan las 3 piezas en la mañana** (v394, `HDC_ON = false`). Dirección, 29-dic: «eso no me gusta, los está trabando, quita ese paso»: Alexis no pudo capturar hasta contarlas. Se
+  puso porque la hoja del día se firmaba en segundos y no se veían los faltantes; eso sigue pendiente de resolver sin bloquear. «Piezas que debo tener» se abre a cualquier hora. A los
+  coordinadores les sale un aviso corto.
+- **iPhone:** las pantallas encimadas ya no quedan debajo de la hora (no se alcanzaba la ✕).
+- **Material cortado sin explicar** (`pzcRevisar`, antes «Piezas que no cuadran con el cortado»): se compara hasta el último día cerrado (cierre y hoja de corte completa) y sale solo si hoy
+  sigue sin cuadrar para el mismo lado. Así ya no sale en la tarde por instalaciones cuyo corte se anota en el cierre. Se resta lo que ya se sabe (`pzcConocido`): piezas que el coordinador
+  explicó, retazo de puertas sin instalar y mermas del corte por aprobar. No sale si hay una auditoría por aplicar ni si ese color ya está en «Por decidir».
+- **Puertas cortadas sin instalar** (`pzcPuertas`): hojas cortadas para una puerta hace 4 días o más sin que nadie capture que se instaló (en diciembre, 130 de 134 se capturaron en 3 días).
+  Es la señal más clara de un posible faltante. Se mira al último día cerrado: en la tarde, una puerta capturada antes de su corte «usaba» lo apartado para otra casa.
+- **Al tocar el aviso** (`pzcAbrir`): qué pasó, desde qué día, qué se cortó y anotó ese día, qué puede faltar y botones «Preguntar a …» (el mensaje ya va escrito), «Ver la hoja de corte de
+  ese día» y «Ya lo revisé» (`config/revisadoDir`, se guarda 90 días).
+- **Posible causa de cada faltante** (`faltPistas`) en Diferencias por decidir, en el 📒 Registro y en su PDF: corte que se subió, pieza parecida o de otro color que sobra, material que regresó, tira
+  usada en un marco. Es una pista, no mueve nada; si no hay ninguna clara, no dice nada.
+- **Cada aviso de Hoy dice en una frase qué es** (`DIR_EXP`). Se cambiaron palabras difíciles: «cuadre del cortado», «movimientos del cortado sin piezas», «quedó viejo».
+- ✂️ Inventario de piezas: arriba, solo qué es y desde cuándo cuenta; lo demás, en ⚙️.
+
 ## v396 — 28-dic-2026
 
 Textos y colores que quedaron viejos con la v394 y la v395 (Dirección, 28-dic: «corrige lo que tengas que corregir y súbelo»). No cambia ningún cálculo.

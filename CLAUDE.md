@@ -112,13 +112,17 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   (`irDifs`), «Ver» y «✍️ Capturar como coordinador» cerrado. 📋 Auditoría = `audDirAbrir(mod)` (la pestaña; `irA('aud')` sigue abriendo
   la auditoría directo). ☰ Más = `renderMasDir` con «🗄️ Casi no se usa». Lo que no es del día va a ☰ Más; nada se quita, se cierra.
 - **🧭 Tu día** (Inicio de Dirección, `pendDirHtml` / `cargarPendDir`, v341): sus 4 pasos — 1 🔍 Verificar · 2 ✅ Por decidir (`D`: todo lo que
-  solo ella decide, una lista) · 3 🚦 ¿Todo fluye? (`chk` por módulo + avisos generales `A`; piezas contra cortado con `dirPzcCalc` en `dirHcCargar`)
+  solo ella decide, una lista) · 3 🚦 ¿Todo fluye? (`chk` por módulo + avisos generales `A`; piezas contra cortado con `pzcRevisar` en `dirHcCargar`)
   · 4 ✏️ Hacer un movimiento (`dirMovAbrir`, `DIR_MOV_ACC`). Semáforo por módulo (`MS`). Solo lleva a las pantallas de siempre; no mueve nada.
   Desde v387 cada razón del semáforo se guarda con `mark(mod, 'rojo'|'nar', etiqueta, js, texto, detalle)` (`MS[mod].w`) y sale en «¿Por qué no está en verde?»: si agregas un aviso, dale su texto y su `js`.
   Desde v388 los colores son llenos y por importancia (`PRI`, `priMod`): rojo = decides tú, naranja = no fluye, amarillo = sin prisa (`PRI_BAJA`); igual en las tarjetas de «Antes de aplicar».
   **Desde v389 Hoy es UNA lista** (Dirección: «los anuncios repetidos»): los renglones de `mark` se juntan por tipo (`TIPOS`, `GR`) con sus módulos, y lo que no es de un
   módulo entra con `suelto` (`SU`); grupos Por decidir (rojo) · No va fluyendo (naranja) · Sin prisa (amarillo, cerrado). Ya no se pintan los 4 pasos ni `D`/`A` (se siguen
   armando); `chk` completo sale en «Revisión completa». Un aviso nuevo: `mark` (de un módulo) o `suelto` (general), nunca los dos. El clóset (`.clo`, un cuerpo `.cb` por módulo, un cajón `.cj.on` por renglón de `MS[mod].w`) y los cajones grandes (`.dr`, armados en `ren`) están en `index.html`. Tocar un módulo = `dirSel` (`_dirSel`: abajo solo lo suyo; se quita solo a los 10 min); el cajón que se resuelve se cierra con `_cloAnt`/`_cloCie`; los dibujos son `CLO_DIB`. Un tipo de aviso que puede salir en varios módulos va en `TIPOS`, para que se junte.
+  **Desde v397 cada aviso lleva su frase en `DIR_EXP`** (qué es y qué puede faltar, en palabras simples): si agregas un tipo de aviso, agrega la suya.
+  **Material cortado sin explicar** (v397, sección «v397 · ¿Por qué no cuadra?»): `pzcRevisar` compara piezas y cortado al último día cerrado (`pzcCierre`) y hoy, y resta lo conocido (`pzcConocido`); **Puertas cortadas
+  sin instalar** = `pzcPuertas` (4 días, `PAP_DIAS`). Los dos abren `pzcAbrir(mod)`, que explica y no mueve nada; «Ya lo revisé» = `dirVistoPon` (`config/revisadoDir`). Si algo nuevo hace que piezas y cortado no
+  den lo mismo por una causa conocida, réstalo en `pzcConocido`.
   Desde v389 los botones de Dirección llevan relieve (`.b3` y `body.dir3` en `index.html`, `ico3`): verde (`b3v`) sí · rojo (`b3r`) no · naranja (`b3n`) corregir · azul (`b3a`) abrir · gris (`b3s`) dejarlo. Un botón nuevo de decidir va con `b3 b3f`, dibujo y qué va a pasar en `<small>`. Verificar enseña siempre la lista completa.
   Si agregas un aviso nuevo para Dirección: si ella lo decide, a `D`; si es de un módulo, una línea en `chk`; si es general, a `A`.
   En `chk`, lo que todavía está a tiempo sale ⏳ (`espera`, no pinta el semáforo) y pasa a ⚠️ a su hora (`DIR_HORA`, sacada de los
@@ -144,8 +148,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   pantalla de siempre. Si agregas algo del coordinador: si lo tiene que resolver, su tarjeta va a «Te toca»; si es del día, a un menú; si ya pasó,
   al Historial; si casi no se usa, a ☰ Más.
   Desde v394, además, un aviso corto con lo nuevo (`nov394`): para la siguiente versión con cambios para el coordinador, agrega su renglón a `NOV` (v395; clave `am_nov<versión>_<correo>`).
-  **🧩 Piezas que debo tener** (v395, `mpAbrir`, sección «v395 · 🧩 Mis piezas»): el coordinador ve cuántas debe tener de cada pieza (`pzpYa`, igual que su Hoja del día). Solo enseña. No se abre
-  mientras falte contar las piezas del día (`ciegoRes`): si agregas otra pantalla del coordinador con números de piezas, que respete eso.
+  **🧩 Piezas que debo tener** (v395, `mpAbrir`, sección «v395 · 🧩 Mis piezas»): el coordinador ve cuántas debe tener de cada pieza (`pzpYa`, igual que su Hoja del día). Solo enseña. (Con `HDC_ON`
+  prendido no se abre hasta contar las piezas del día.)
   La primera vez que abre la v341 (y otra vez con la v345) le sale «📱 Tu app cambió» (`novedadesCoord`), una sola vez por celular y usuario (`am_nov345_<correo>`);
   solo se cierra con «Entendido». Para otra versión con cambios para el coordinador, cambia la clave y el texto.
 - **«❓ ¿Cómo hago…?»** (v341, `ayudaAbrir`): las 10 dudas de Dirección (`AYUDA_DIR`) o del coordinador (`AYUDA_COORD`), con pasos y «Llévame
@@ -201,6 +205,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
       «✅ Aplicar toda SIN COBRAR» (`hdAplicarAud(id, true)`): lo mismo sin la marca de cobrado (es el que usa Dirección).
   - **📒 Registro de faltantes (v395)**: `faltRegCalc` lo saca de las auditorías y hojas del día ya decididas (`difs` con `resol` ok o deuda), más los `deudasAuditoria` viejos.
     PDF: `faltRegPDF`. **Solo consulta: no avisa, no se salda y no mueve nada** (Dirección: «solo como registro»). No le vuelvas a poner pendiente. «Cobrar» sigue creando su doc en `deudasAuditoria` como marca.
+  - **Posible causa (v397)**: `faltPistas(doc, {pp, movs, logs})` da una pista por pieza faltante (registro, su PDF y Diferencias por decidir). Solo enseña; si agregas una pista, mídela contra las auditorías pasadas.
   - **🔎 Antes de aplicar (v387)**: `audRevCards(h, ex)` arma las preguntas (solo lo raro: comp, raro, falta, sobra, baja, sube, rotas, cierre), `audRevHtml` las pinta y
     `hdAplicarAud` no aplica hasta que se contestan (`revAntes`, con `sig` de lo contado: si cambia, vuelve a preguntar). No mueve inventario. Los umbrales se midieron con las 9
     auditorías de diciembre. «📐 Medir» (`audRevMedir`/`audRMGuardar`) agrega retazos a una auditoría guardada y sin aplicar (`retMed`, `retAj` y el cuadre `c_<color>`).
@@ -284,7 +289,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
   (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.
 - **Hoja del día** (`hdia_…`): conteo diario con firma. Sus diferencias van a «Diferencias por decidir» (`hdResolver`).
-  Desde v394, antes de enseñar los números se cuentan 3 piezas (`hdCElegir`, `hdCAbrir`, sección «v394 · Conteo de piezas»): `ciegos` = cuáles, `ciegoRes` = lo contado, `ciegoSeg` = cuánto tardó.
+  **Apagado en v397 (`HDC_ON = false`; Dirección: «los está trabando, quita ese paso»; no lo prendas sin que ella lo pida y nunca vuelvas a bloquear la captura con un conteo).** En v394–v396, antes de enseñar los números se contaban 3 piezas (`hdCElegir`, `hdCAbrir`, sección «v394 · Conteo de piezas»): `ciegos` = cuáles, `ciegoRes` = lo contado, `ciegoSeg` = cuánto tardó.
   Cuentan sueltas + armadas (igual que el renglón); lo que lleva cada armado está en `HDC_ARM` (si cambias una receta, cámbialo ahí). Una hoja sin `ciegos` abre como antes.
 - **Papel contra montón** (v394, sección «v394 · El montón contra el papel del cortador»): `hcPapelRevisar` en `hcGuardar`; lo contestado va en `corte[color].papel394` (`res`: papel, cierre o dir).
   **Regla: el corte manda lo que salió del montón, nunca el papel.** Si el montón está completo, se quitan piezas de la hoja; no se sube el corte.
@@ -349,6 +354,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `v341 · Etapa 5: «❓ ¿Cómo hago…?»` | Ayuda (`AYUDA_DIR`, `AYUDA_COORD`, `AYUDA_PALABRAS`) |
 | `v364 · Garantías: ¿regresó el material?` | Te toca del coordinador, «No regresó nada», regresos en Por decidir (`garReg*`, `garDir*`) |
 | `v364 · 📣 Avisos de Dirección` | Avisos con «Entendido» obligatorio (`aviso*`) |
+| `v397 · ¿Por qué no cuadra?` | Material cortado sin explicar, puertas cortadas sin instalar y frases de los avisos (`pzc*`, `DIR_EXP`) |
 | `v363 · Te recomiendo` | Recomendación en mermas, piezas sin explicar y herrajes (`recMerma`, `recSx`, `recHerr`) |
 | `v360 · Cierre y hoja de corte al día` | Celular al día, «¿Hiciste el cierre…?», hoja de corte completa y las correcciones de Dirección (`dirCorr*`, `audTarde*`) |
 
