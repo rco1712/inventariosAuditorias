@@ -265,7 +265,9 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   - Lo anotado tiene que caber en las hojas cortadas (`hcNoCabe`, v376): las piezas y el retazo pueden salir también de lo que sobró de las hojas para
     puertas; solo es error (no se calcula la merma) si piezas y retazos solos no caben o si hay más hojas para puertas que cortadas. Y nunca se crea una
     merma del corte nueva para un día que ya contó una auditoría aplicada (ese día o después, `audCubre`). Desde v377, el retazo de las hojas para
-    puertas (auto) ya es parte del retazo anotado: la merma y «¿Qué salió de las hojas?» no lo cuentan dos veces (`aRetM`); una merma calculada con
+    puertas (auto) ya es parte del retazo anotado: la merma y «¿Qué salió de las hojas?» no lo cuentan dos veces (`aRetM`). Desde v398 se pregunta con `hcPsAuto(ps, cc)`,
+    nunca con `ps.auto` a secas (al guardar dos veces se perdía la marca); lo contestado a mano lleva `man`. Y «falta calcular la merma» solo avisa si la cuenta en seco
+    (`hcDesperdicioSync0(mod, f, null, datos)`, no guarda nada) no da cero. Una merma calculada con
     la v376 que sigue por aprobar sale otra vez en «Por decidir» para recalcularla (`noCabeRev[].v377`).
   - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
     0.75 hoja, pide `porqueTiro`. Desde v347, en «Piezas sacadas de un retazo» se puede anotar una pieza a la medida (`retFilas[].med`): solo dice

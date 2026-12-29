@@ -4,6 +4,17 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v398 — 29-dic-2026
+
+Dirección, 29-dic: «no quiero esos errores que no son de nada». Dos avisos salían sin que hubiera nada que resolver. No cambia ningún inventario ya guardado.
+
+- **Retazo de las puertas contado dos veces.** Al guardar la hoja de corte por segunda vez, lo que la app contestó sola en `puertasSobra` perdía la marca `auto`: la merma salía baja (Escobedo, Polar del
+  28-dic: 0.39 en vez de 1.53), en Hoy salía «Material cortado sin explicar» y en la lista de retazos aparecía uno que no existe (139×244). Ahora la marca se conserva y se vuelve a calcular si
+  corrigen el retazo; solo se respeta lo contestado a mano (`man`). `hcPsAuto` reconoce las hojas que ya la perdieron.
+- **Lo que ya quedó así no se mueve solo:** «Material cortado sin explicar» lo resta como causa conocida (`dob` en `pzcConocido`) y la siguiente auditoría acomoda el cortado.
+- **«Falta calcular lo que se tiró al cortar»** solo sale si de verdad falta: primero se hace la cuenta (`hcDesperdicioSync0` con `seco`) y si da cero no avisa (Apodaca, Cenizo del 28-dic). El texto
+  de esa tarjeta quedó en dos renglones.
+
 ## v397 — 29-dic-2026
 
 Dirección, 28-dic, con el aviso «Piezas que no cuadran con el cortado»: «¿por qué pasa, cómo se arregla y por qué sucede?» y «necesito hacer todo más sencillo y que tenga una

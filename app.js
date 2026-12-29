@@ -297,7 +297,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v397';
+const APP_VERSION = 'v398';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -15321,7 +15321,7 @@ const pzcMovs = (D, L) => (D.movs||[]).filter(m=>(m.hojaCorte && m.hojaCorte.fec
 // Lo que queda sin explicación de una diferencia `d` (en hojas). Lo que ya se sabe solo la acerca a 0, nunca la crea ni la voltea.
 //  + (piezas de más): lo que el coordinador ya explicó (`sinExplicar`) y puertas de antes de la auditoría que siguen apartadas (la auditoría las quitó del cortado).
 //  − (cortado sin piezas): retazo de hojas para puertas sin instalar y mermas del corte que faltan de aprobar (en piezas ya bajaron).
-function pzcResto(D, R, id, L, d){ const k = pzcConocido(D, R, id, L); return fmtNum(d > 0 ? Math.max(0, d - k.sx - k.apAntes) : Math.min(0, d + k.ap + k.merma)); }
+function pzcResto(D, R, id, L, d){ const k = pzcConocido(D, R, id, L); return fmtNum(d > 0 ? Math.max(0, d - k.sx - k.apAntes) : Math.min(0, d + k.ap + k.merma + k.dob)); }
 function pzcConocido(D, R, id, L){ let sx = 0; const vig = f => (!L || f<=L) && !(R.absorbido && R.absorbido(f)), fuera = new Set((R.sxFuera||[]).map(e=>e.ref||'')); 
   Object.keys(R.capt||{}).filter(vig).forEach(f=>(R.capt[f].sinExplicar||[]).forEach(e=>{ if(e.itemId!==id || (e.ref && fuera.has(e.ref))) return; const q = Number(e.q)||0; sx += Number(e.medA)>0 ? Number(e.medA)/PZP_A : (e.dim ? q*pzValorMedida(e.dim) : 0); }));
   let ap = 0, apAntes = 0; if(((R.pend||{})[id]||0) > 0.05*PZP_A) (((R.pendInfo||{})[id]||{}).ap||[]).forEach(a=>{ if(R.absorbido && R.absorbido(a.dia)){ apAntes += a.h-(a.pz||0); return; } const cc = (((R.capt||{})[a.dia]||{}).corte||{})[id]||{}, H = ((((R.porDia||{})[a.dia]||{}).cortes||{})[id]||0)*PZP_A;
@@ -15329,7 +15329,11 @@ function pzcConocido(D, R, id, L){ let sx = 0; const vig = f => (!L || f<=L) && 
     const aR = (cc.retazos||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0), us = (cc.piezas||[]).reduce((t,x)=>{ const P = PIEZAS_AUDIT.find(y=>y.key===x.k); return t + (P ? (Number(x.q)||0)*pzpArea(P.dim) : 0); },0) + (cc.otras||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0);
     ap += Math.max(0, aR - Math.max(0, H - us - (a.h-(a.pz||0))*PZP_A)); });
   const merma = (D.movs||[]).filter(m=>m.itemId===id && m.motivo==='hojaCorteDesperdicio' && m.estado==='pendiente' && !m.anulado && !cuentaEnInventario(m) && m.hojaCorte && vig(m.hojaCorte.fecha)).reduce((t,m)=>t+(Number(m.cantidad)||0),0);
-  return {sx, ap:ap/PZP_A, apAntes:Math.min(apAntes, ((R.pend||{})[id]||0)/PZP_A), merma}; }
+  // v398: hojas de corte guardadas dos veces antes de la v398: su merma contó dos veces el retazo de las puertas. Es error de la app, no material que falte; la auditoría lo acomoda.
+  let dob = 0; Object.keys(R.capt||{}).filter(vig).forEach(f=>{ const c = R.capt[f]||{}, cc = (c.corte||{})[id], ps = (c.puertasSobra||{})[id], x = (((R.porDia||{})[f]||{}).puertasCierre||{})[id]; if(!x || !(x.ret>0) || !ps || ps.auto || !hcPsAuto(ps, cc)) return;
+    const m = (D.movs||[]).find(y=>y.id===(c.desperdicioMov||{})[id]); if(!m || m.anulado || !cuentaEnInventario(m) || String(m.nota||'').includes('ya está en lo que salió')) return;
+    dob += Math.min(x.ret, (cc.retazos||[]).reduce((t,y)=>t+(Number(y.w)||0)*(Number(y.h)||0)*(Number(y.q)||0),0)); });
+  return {sx, ap:ap/PZP_A, apAntes:Math.min(apAntes, ((R.pend||{})[id]||0)/PZP_A), merma, dob:dob/PZP_A}; }
 // El último día cerrado y cómo estaban las piezas ese día (se calcula una vez por lectura: `D` es nuevo en cada `pzpLeer`).
 function pzcCierre(D, R){ if(D._pzcC && D._pzcC.R===R) return D._pzcC; const L = pzcDiaCerrado(D, R), val = !!L && !(R.partida && L <= R.partida.dia); return (D._pzcC = {R, L, val, RL: val ? pzpCalcular(D, L) : null}); }
 // Lo que de verdad no cuadra: [{id, n, d, dia}] (d en hojas: + hay piezas de más en la lista · − se cortó y no está en la lista).
@@ -20647,8 +20651,12 @@ function hcPuertasPend(){
     const sOf = Math.min(R.pend[id], Math.max(0, pi.ap.reduce((t,a)=>t+(a.h-(a.pz||0))*PZP_A,0) - pi.us.reduce((t,u)=>t+(u.of||u.a),0)));
     return {id, p:(pi.ap.length ? sOf : R.pend[id]), ap:pi.ap, us:pi.us, hoy:pi.us.filter(u=>u.dia===hcFecha).reduce((t,u)=>t+u.a,0)}; });
 }
+// v398: ¿ese retazo de las hojas para puertas ya está en «¿Sobró retazo útil?»? Sí, si lo contestó la app (`auto`) o si perdió la marca al guardarse otra vez:
+// una sola tira de 244 que cabe en el retazo anotado (así la arma la app).
+function hcPsAuto(ps, cc){ if(!ps) return false; if(ps.auto) return true; if(ps.man || ps.dest!=='retazo' || !cc || cc.sobroRet!=='si') return false; const L = ps.retazos||[];
+  return L.length===1 && Number(L[0].h)===244 && Number(L[0].q)===1 && Number(L[0].w)*244 <= (cc.retazos||[]).reduce((t,x)=>t+(Number(x.w)||0)*(Number(x.h)||0)*(Number(x.q)||0),0) + 30; }
 function hcPS(id){ const o = hcCap.puertasSobra = hcCap.puertasSobra || {}; if(!o[id]) o[id] = {dest:'', retazos:[]}; return o[id]; }
-function hcPSet(id, dest){ const s = hcPS(id); if(dest!=='retazo' && (s.retazos||[]).length && !confirm('¿Quitar las medidas anotadas?')) return; s.dest = dest; if(dest!=='retazo') s.retazos = []; hcBorrGuardar(); hcRender(); }
+function hcPSet(id, dest){ const s = hcPS(id); if(dest!=='retazo' && (s.retazos||[]).length && !confirm('¿Quitar las medidas anotadas?')) return; s.dest = dest; s.man = true; delete s.auto; if(dest!=='retazo') s.retazos = []; hcBorrGuardar(); hcRender(); }
 function hcPRetAgregar(id){ const w = Number((document.getElementById('hcp-w-'+id)||{}).value), h = Number((document.getElementById('hcp-h-'+id)||{}).value), q = Math.round(Number((document.getElementById('hcp-q-'+id)||{}).value)||1);
   if(!(w>0 && h>0)) return alert('Escribe ancho y alto del retazo (cm).'); if(Math.min(w,h)>122 || Math.max(w,h)>244) return alert('Una hoja mide 122×244. Revisa la medida.');
   if(Math.min(w,h)<10 || Math.max(w,h)<27) return alert('Un retazo útil es de 10×27 o más. Si es más chico, es basura: elige «Se tiró».');
@@ -20780,7 +20788,7 @@ function pzpRetLista(D, antesDe){
     (c.retFilas||[]).forEach(rf=>quita(rf.itemId, rf.w, rf.h, 1));
     (c.retTirar||[]).forEach(id=>{ L[id] = []; });
     Object.keys(c.corte||{}).forEach(id=>{ const cc = c.corte[id]||{}; if(cc.sobroRet==='si') (cc.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'corte')); });
-    Object.keys(c.puertasSobra||{}).forEach(id=>{ const ps = c.puertasSobra[id]||{}; if(ps.dest==='retazo' && !ps.auto) (ps.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'puertas')); }); }}));
+    Object.keys(c.puertasSobra||{}).forEach(id=>{ const ps = c.puertasSobra[id]||{}; if(ps.dest==='retazo' && !hcPsAuto(ps, (c.corte||{})[id])) (ps.retazos||[]).forEach(r=>push(id, r.w, r.h, r.q, c.fecha, 'puertas')); }); }}));
   // v356: lo que regresó y se aprovecha (acta de regreso, garantía, sobrante pasado a retazos), con su medida y su calle.
   const okM = m => m && m.tipo==='devolucion' && m.estado!=='rechazado' && !m.anulado, movs = (D && D.movs) || [];
   movs.filter(m=>okM(m) && Array.isArray(m.retMed) && m.retMed.length).forEach(m=>{ const dia = diaLocal(m.fecha); if(fuera(dia, m.fecha)) return;
@@ -20997,7 +21005,7 @@ async function hcMermaVer(mod, f, id, movId, soloVer){
     if(aRet>0){ salio += aRet/PZP_A; L.push(fila(`♻️ Retazo guardado: ${(cc.retazos||[]).map(x=>`${x.q>1?x.q+' de ':''}${fmtNum(x.w)}×${fmtNum(x.h)}`).join(', ')}`, pzpH(aRet)+' hojas')); }
     const otros = []; let tiro = 0;
     const pc = (info.puertasCierre||{})[id]; if(pc && pc.desOf>0.0005){ tiro += pc.desOf/PZP_A; otros.push(fila(`🗑️ De las hojas de puertas sobró ${pzpH(pc.sobra)} y se tiró`, pzpH(pc.desOf)+' hojas', pc.ret>0 ? 'se guardó de retazo '+pzpH(pc.ret) : 'no se guardó retazo')); }
-    { const ps = (doc.puertasSobra||{})[id]||{}, dbl = (pc && ps.auto) ? Math.min(Number(pc.ret)||0, aRet) : 0; if(dbl > 0.5) salio -= dbl/PZP_A; } // v377: ese retazo ya está en «Retazo guardado»
+    { const ps = (doc.puertasSobra||{})[id]||{}, dbl = (pc && hcPsAuto(ps, cc)) ? Math.min(Number(pc.ret)||0, aRet) : 0; if(dbl > 0.5) salio -= dbl/PZP_A; } // v377: ese retazo ya está en «Retazo guardado»
     (doc.retFilas||[]).filter(r=>r.itemId===id).forEach(rf=>{ const R0 = (Number(rf.w)||0)*(Number(rf.h)||0); if(!(R0>0)) return;
       const sal = (rf.salio||[]).map(x=>{ const P = PIEZAS_AUDIT.find(y=>y.key===x.k); return P ? x.q+' '+hcNom(P) : ''; }).filter(Boolean).join(', ');
       otros.push(fila(`♻️ Usaron el retazo ${fmtNum(rf.w)}×${fmtNum(rf.h)}${sal?': salió '+sal:''}`, rf.resto==='basura' ? 'lo demás a la basura' : 'lo demás sigue de retazo')); });
@@ -21051,7 +21059,8 @@ async function hcMermaVer(mod, f, id, movId, soloVer){
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" style="background:#0e7490" onclick="document.getElementById('hc-merma-ov').remove();entrarModulo('${mod}','home').then(()=>{ hcFecha='${f}'; hcCap=null; pzpD=null; irA('hcorte'); })">✂️ Abrir la hoja de corte</button></div>`);
   }catch(e){ if(soloVer) return null; ov.innerHTML = caja(`<p class="hint">No se pudo revisar: ${e.message}</p>`); }
 }
-async function hcDesperdicioSync0(mod, f, solo){ // v376: solo = colores que se recalculan (los demás no se tocan)
+async function hcDesperdicioSync0(mod, f, solo, seco){ // v376: solo = colores que se recalculan (los demás no se tocan) · v398: seco = los datos ya leídos; solo devuelve cuánto daría por color, no guarda nada
+  let PD = seco || pzpD;
   // v276 (pedido por el usuario, revisado a fondo): en REAL, la hoja de corte deja el CORTADO oficial igual a lo que
   // físicamente salió, valuado con el MISMO rendimiento con el que lo descuentan las instalaciones:
   //   valor que sale = piezas (con su rendimiento de receta) + retazo útil (por área)
@@ -21060,17 +21069,17 @@ async function hcDesperdicioSync0(mod, f, solo){ // v376: solo = colores que se 
   // Si sale MÁS (ej. 24 frentes + 4 zóclos de una hoja, o el retazo que sí sirve) ➜ «Ajuste del corte» a favor,
   // SIEMPRE lo aprueba Dirección. Un solo movimiento por color y día; corregir la hoja corrige ese movimiento.
   // En PRÁCTICA no se toca nada.
-  const cfgM = (pzpD && pzpD.mod===mod && pzpD.cfg) || hcCfgDe(mod) || {};
+  const cfgM = (PD && PD.mod===mod && PD.cfg) || hcCfgDe(mod) || {};
   if(cfgM.modo!=='real') return;
   try{
     const d = await db.collection('piezasPrueba').doc('dia_'+mod+'_'+f).get(); const doc = d && d.data ? d.data() : null;
     if(!doc || !doc.hojaCoord) return;
-    if(!pzpD || pzpD.mod!==mod) await pzpCargar(mod);
-    const R = pzpCalcular(pzpYa(pzpD), f); const cortes = (R && R.porDia[f] && R.porDia[f].cortes) || {};
+    if(!PD || PD.mod!==mod) PD = await pzpCargar(mod);
+    const R = pzpCalcular(pzpYa(PD), f); const cortes = (R && R.porDia[f] && R.porDia[f].cortes) || {};
     // v376: lo que ya contó una auditoría aplicada no crea merma nueva: la auditoría ya contó lo que había. Cuenta si se contó DESPUÉS de cortar
     // (la hora del corte del cierre de ese color); sin corte de ese color ese día, si la auditoría es de ese día o de después.
-    const audT = (pzpD.audv||[]).filter(a=>Object.keys(a.resol||{}).length).map(a=>String(a.tomado || a.fecha || '')).sort().pop() || '';
-    const audCubre = id => { if(!audT) return false; const tc = (pzpD.movs||[]).filter(m=>m.tipo==='corte' && m.itemId===id && !m.anulado && m.estado!=='rechazado' && m.fecha && diaLocal(m.fecha)===f).map(m=>m.fecha).sort().pop();
+    const audT = (PD.audv||[]).filter(a=>Object.keys(a.resol||{}).length).map(a=>String(a.tomado || a.fecha || '')).sort().pop() || '';
+    const audCubre = id => { if(!audT) return false; const tc = (PD.movs||[]).filter(m=>m.tipo==='corte' && m.itemId===id && !m.anulado && m.estado!=='rechazado' && m.fecha && diaLocal(m.fecha)===f).map(m=>m.fecha).sort().pop();
       return tc ? audT > tc : diaLocal(audT) >= f; };
     const map = Object.assign({}, doc.desperdicioMov||{}, doc.basuraMov||{}); let cambio = !!doc.basuraMov;
     const quien = getCurrentUserEmail?getCurrentUserEmail():'';
@@ -21098,10 +21107,11 @@ async function hcDesperdicioSync0(mod, f, solo){ // v376: solo = colores que se 
     Object.keys(pcie).forEach(id=>{ const x = pcie[id];
       // v377: con la hoja de corte de v346 (auto), el retazo de las hojas para puertas es parte del retazo anotado, que ya está en «salió»:
       // no se cuenta dos veces (Escobedo, mar 15: Gris salía 1.91 en vez de 2.11; Roble Santana del 16, +0.08 a favor en vez de 0.25 de merma).
-      const ps = (doc.puertasSobra||{})[id]||{}, dbl = (ps.auto && Hc[id]) ? Math.min(Number(x.ret)||0, aRetM[id]||0) : 0;
+      const ps = (doc.puertasSobra||{})[id]||{}, dbl = (Hc[id] && hcPsAuto(ps, (doc.corte||{})[id])) ? Math.min(Number(x.ret)||0, aRetM[id]||0) : 0;
       if(dbl > 0.5){ sinAuto[id] = true; addD(id, -dbl, `el retazo de ${pzpH(dbl)} salió de lo que sobró de las hojas para puertas (ya está en lo que salió)`); }
       if(!(x.desOf > 0.0005)) return; sinAuto[id] = true;
       addD(id, -x.desOf, `sobrante de hojas para puertas${(x.ap||[]).filter(a=>a.dir).length?' ('+x.ap.filter(a=>a.dir).map(a=>a.dir).join(', ')+')':''}: ${x.dest==='tiro'?'se tiró '+pzpH(x.sobra):'sobró '+pzpH(x.sobra)+', se guardó retazo '+pzpH(x.ret)}`); });
+    if(seco){ const o = {}; Object.keys(doc.corte||{}).forEach(id=>{ o[id] = (malo[id] || !(Hc[id]>0)) ? null : audCubre(id) ? 0 : Math.round(((D[id]||0)/PZP_A)*100)/100; }); return o; }
     const ids = new Set([...Object.keys(D), ...Object.keys(map)]);
     for(const id of ids){
       if(solo && !solo.includes(id)) continue; // v376
@@ -21162,15 +21172,17 @@ async function hcGuardar(){
     // v345 (pedido por Dirección: la pregunta confundía): las puertas se cortan el mismo día que se instalan. Lo que sobra de sus
     // hojas ya está en «¿Sobró retazo útil?» (el cortador lo marca con P): el retazo anotado que no cabe en las demás hojas es de
     // las puertas y lo demás se tiró. Ya no se pregunta. Una puerta que se pasa a otro día se queda apartada desde Verificar.
-    if(!s.dest && x.hoy>0){ const cc = (c.corte||{})[x.id]||{}, aRet = (cc.sobroRet==='si' ? (cc.retazos||[]) : []).reduce((t,r)=>t+(Number(r.w)||0)*(Number(r.h)||0)*(Number(r.q)||0),0);
+    // v398: la segunda vez que se guardaba la hoja, lo que la app había contestado sola se tomaba como contestado a mano (se perdía `auto`): el retazo de las
+    // puertas se contaba dos veces (Escobedo, Polar del 28-dic: 1.14 hojas) y, si corregían el retazo, no se volvía a calcular. A mano solo si trae `man`.
+    if(!(s.dest && s.man) && x.hoy>0){ const cc = (c.corte||{})[x.id]||{}, aRet = (cc.sobroRet==='si' ? (cc.retazos||[]) : []).reduce((t,r)=>t+(Number(r.w)||0)*(Number(r.h)||0)*(Number(r.q)||0),0);
       const extra = Math.min(x.p, Math.max(0, aRet - (Number(cc._rW)||0)));
       puertasSobra[x.id] = extra > 1 ? {dest:'retazo', retazos:[{w:Math.round(extra/244*10)/10, h:244, q:1}], auto:true} : {dest:'tiro', retazos:[], auto:true}; continue; }
     if(s.dest==='retazo'){ const aR = (s.retazos||[]).reduce((t,r)=>t+r.w*r.h*r.q,0);
       if(!(aR>0)) return alert(`${pzpColor(x.id)}: anota la medida del retazo que se guardó de las puertas (ancho × alto y +).`);
       if(aR > x.p + 1) return alert(`${pzpColor(x.id)}: los retazos anotados (${pzpH(aR)}) son más de lo que sobró de las puertas (${pzpH(x.p)}). Revisa la medida.`);
-      puertasSobra[x.id] = {dest:'retazo', retazos:s.retazos}; }
-    else if(s.dest==='tiro') puertasSobra[x.id] = {dest:'tiro', retazos:[]};
-    else if(s.dest==='faltan') puertasSobra[x.id] = {dest:'faltan', retazos:[]}; }
+      puertasSobra[x.id] = Object.assign({dest:'retazo', retazos:s.retazos}, s.auto?{auto:true}:{}, s.man?{man:true}:{}); }
+    else if(s.dest==='tiro') puertasSobra[x.id] = Object.assign({dest:'tiro', retazos:[]}, s.auto?{auto:true}:{}, s.man?{man:true}:{});
+    else if(s.dest==='faltan') puertasSobra[x.id] = Object.assign({dest:'faltan', retazos:[]}, s.man?{man:true}:{}); }
   // Avisos antes de guardar: lo que no cabe y la diferencia con el cierre
   const cortes = hcCortesCierre(), malos = [], dif = [];
   Object.keys(corte).forEach(id=>{ const aDir = (corte[id].papel394||{}).res==='dir' && corte[id].papel394.papel===corte[id].hojasPapel; // v394: ya contó otra vez y lo revisa Dirección: se guarda como viene en el papel
@@ -23376,7 +23388,7 @@ async function dirCorrCargar(forzar){
               return {q:fmtNum(Number(m.cantidad)||0), n:m.tipo==='merma'?(m.motivo==='hojaCorteDesperdicio'?'merma del corte':'merma'):m.tipo==='instalacion'?'instalación':m.tipo, dia:diaLocal(m.fecha), que:rech?'la rechazaste':(m.anulado?'se anuló':'se corrigió'), en:rech?m.revisadoEn:(m.correccion||{}).fecha}; }); });
           if(fs.length) out.push({tipo:'cuadre', id:'cu_'+ult.id, mod, audId:ult.id, dia:diaLocal(ult.fecha), filas:fs}); }
         const desde = ult ? diaLocal(ult.fecha) : '', hoy = fechaHoyLocal();
-        P.filter(x=>x.tipo==='dia' && x.modulo===mod && x.hojaCoord && (x.fecha||'') > desde && (x.fecha||'') >= hace14 && (x.fecha||'') <= hoy).forEach(doc=>{ // v394: la de hoy solo si ya contó otra vez el montón y no dio
+        for(const doc of P.filter(x=>x.tipo==='dia' && x.modulo===mod && x.hojaCoord && (x.fecha||'') > desde && (x.fecha||'') >= hace14 && (x.fecha||'') <= hoy)){ // v394: la de hoy solo si ya contó otra vez el montón y no dio
           const cortes = {}; mm.filter(m=>m.tipo==='corte' && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && m.fecha && diaLocal(m.fecha)===doc.fecha).forEach(m=>{ cortes[m.itemId] = (cortes[m.itemId]||0) + (Number(m.cantidad)||0); });
           const calc = [], mal = [], rev = doc.noCabeRev||{}, dm = doc.desperdicioMov||{};
           Object.keys(doc.corte||{}).forEach(id=>{ const cc = doc.corte[id]||{}, H = fmtNum(cortes[id]||0); if(!(H>0) || !cc.sobroRet) return; if(doc.fecha===hoy && (cc.papel394||{}).res!=='dir') return;
@@ -23386,8 +23398,11 @@ async function dirCorrCargar(forzar){
             if(Number(cc.hojasPapel)>0 && Math.abs(Number(cc.hojasPapel)-H)>0.01){ mal.push(Object.assign({itemId:id, H, papel:Number(cc.hojasPapel)}, cc.papel394 && cc.papel394.res==='dir' && cc.papel394.conto!=null ? {conto:cc.papel394.conto, debia:cc.papel394.debia} : {})); return; }
             const nc = hcNoCabe(id, cc, H); if(nc.nuevo) mal.push(Object.assign({itemId:id, H}, nc)); else if(nc.viejo && (!dm[id] || re)) calc.push(Object.assign({itemId:id, H, re}, nc)); });
           const por = modCoordNombre(mod);
+          // v398 (Dirección, 29-dic: «no quiero esos errores que no son de nada»; Apodaca, Cenizo del 28): sin merma guardada no quiere decir que falte: primero se hace la cuenta y,
+          // si da cero, no se avisa.
+          if(calc.some(f=>!f.re)){ let v = null; try{ v = await hcDesperdicioSync0(mod, doc.fecha, null, await pzpLeer(mod)); }catch(e){} if(v) for(let i=calc.length-1;i>=0;i--) if(!calc[i].re && v[calc[i].itemId]!=null && Math.abs(v[calc[i].itemId]) <= 0.004) calc.splice(i,1); }
           if(calc.length) out.push({tipo:'hcCalc', id:'hcc_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:calc, re:calc.every(f=>f.re)});
-          if(mal.length) out.push({tipo:'hcMal', id:'hcm_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:mal}); });
+          if(mal.length) out.push({tipo:'hcMal', id:'hcm_'+mod+'_'+doc.fecha, mod, dia:doc.fecha, por, filas:mal}); }
       }catch(e){ console.warn('v376 cuadre / hoja de corte', e); }
       // v383 (Dirección, 19-dic): lo que la última auditoría aplicada dejó sin terminar: lo cortado para puertas que se quitó sin medirlo
       // y el cuadre del cortado que quedó en «Recontar» (no se movía nada y la app no daba cómo terminarlo).
@@ -23404,7 +23419,7 @@ function dirCorrFila(x){ // renglón de «Por decidir»
   if(x.tipo==='noCorte') return {t:`${x.mod}: dice que no cortó ${pzpColor(x.itemId)} el ${fCorta(x.dia)}`, s:`El cierre marcó ${fmtNum(x.q)} hoja(s)`};
   if(x.tipo==='cuadre') return {t:`${x.mod}: la auditoría del ${fCorta(x.dia)} necesita un ajuste`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: ${fmtNum(Math.abs(f.baja))} hoja(s) ${f.baja<0?'de más':'de menos'} en el cortado`).join(' · ')};
   if(x.tipo==='hcCalc' && x.re) return {t:`${x.mod}: hay que calcular otra vez lo que se tiró al cortar el ${fCorta(x.dia)}`, s:x.filas.map(f=>pzpColor(f.itemId)).join(', ')+' · salía baja: el retazo de las hojas para puertas se contaba dos veces'}; // v377
-  if(x.tipo==='hcCalc') return {t:`${x.mod}: falta calcular lo que se tiró al cortar el ${fCorta(x.dia)}`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: anotó ${fmtNum(f.anotado)} de ${fmtNum(f.H)} hojas`).join(' · ')+' · la app lo calcula con un toque'};
+  if(x.tipo==='hcCalc') return {t:`${x.mod}: falta calcular lo que se tiró al cortar el ${fCorta(x.dia)}`, s:x.filas.map(f=>pzpColor(f.itemId)).join(', ')+' · la app lo calcula con un toque'};
   if(x.tipo==='hcMal') return {t:`${x.mod}: la hoja de corte del ${fCorta(x.dia)} no cuadra`, s:x.filas.map(f=>`${pzpColor(f.itemId)}: `+(f.papel!=null?`dice ${fmtNum(f.papel)} hojas y el cierre cortó ${fmtNum(f.H)}${f.conto!=null?` (contó otra vez el montón: hay ${fmtNum(f.conto)}, debía haber ${fmtNum(f.debia)})`:''}`:(f.puertas>f.H?`${fmtNum(f.puertas)} hojas para puertas de ${fmtNum(f.H)} cortadas`:`anotó ${fmtNum(f.sinPuertas)} hojas de piezas y retazos de ${fmtNum(f.H)} cortadas`))).join(' · ')+' · todavía no se descuenta lo que se tiró'};
   return {t:`${x.mod}: auditoría del ${fCorta(x.dia)} con datos que llegaron después`, s:x.filas.slice(0,2).map(f=>`${f.n}: debía haber ${fmtNum(f.dNew)}, no ${fmtNum(f.dOld)}`).join(' · ')+' · en hojas no cambia nada'}; }
 function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) return toast('Ya no está pendiente.');
@@ -23465,9 +23480,9 @@ function dirCorrAbrir(id){ const x = (_dirCorr||[]).find(y=>y.id===id); if(!x) r
       ${x.filas.map(blk).join('')}`; }
   else if(x.tipo==='hcCalc'){ // v376
     html = `<div style="font-size:19px;font-weight:900;padding:0 4px">✂️ ${x.mod} · hoja de corte del ${fCorta(x.dia)}</div>
-      <div class="card" style="margin-top:8px;border:2px solid #ca8a04"><b>Qué pasó</b><div style="margin-top:3px;font-size:14.5px">${herrEsc(x.por||'El coordinador')} anotó un poco más de lo que se cortó porque el retazo salió de lo que sobró de las hojas para puertas. La app no contaba ese retazo ahí: tomó la hoja como error y <b>no calculó la merma</b>. Ese material sigue en el cortado.</div>
-      <div style="margin-top:4px">${x.filas.map(f=>renglon(herrEsc(pzpColor(f.itemId)), `Se cortaron ${fmtNum(f.H)} hojas · ${fmtNum(f.puertas)} para puertas`, `Anotó <b>${fmtNum(f.anotado)}</b> hojas (puertas + piezas + retazos)`)).join('')}</div></div>
-      <div class="card" style="margin-top:8px;border:2px solid ${REC_COL.ok};font-size:14.5px">${recHtml('ok', 'calcula la merma', 'Ahora el retazo de las hojas para puertas sí cuenta. Lo que sobró de esas hojas y no se guardó como retazo es merma: no se aprueba sola, te llega a Aprobaciones y ahí la decides con «🔍 ¿Qué salió de las hojas?».')}</div>
+      <div class="card" style="margin-top:8px;border:2px solid #ca8a04"><b>Qué pasó</b><div style="margin-top:3px;font-size:14.5px">Falta restar lo que se tiró al cortar ese día. <b>No es un faltante ni se le cobra a nadie.</b></div>
+      <div style="margin-top:4px">${x.filas.map(f=>renglon(herrEsc(pzpColor(f.itemId)), `Se cortaron ${fmtNum(f.H)} hojas · ${fmtNum(f.puertas)} para puertas`, '')).join('')}</div></div>
+      <div class="card" style="margin-top:8px;border:2px solid ${REC_COL.ok};font-size:14.5px">${recHtml('ok', 'toca «Calcular la merma»', 'La app hace la cuenta. Si se tiró bastante, te llega a Aprobaciones para que tú decidas.')}</div>
       <div class="card" style="margin-top:8px;border:2px solid #16a34a"><b>✂️ Al calcular</b><div style="margin-top:3px;font-size:14.5px">La app calcula la merma de ese día como si se acabara de guardar la hoja, solo de ${x.filas.map(f=>pzpColor(f.itemId)).join(', ').replace(/, ([^,]*)$/,' y $1')}. Los demás colores no se tocan.</div>
       <button class="btn" style="width:100%;min-height:52px;margin-top:10px;background:#16a34a" onclick="dirCorrHc('${x.id}')">✂️ Calcular la merma</button>${botNo}</div>`; }
   else if(x.tipo==='hcMal'){ // v376
