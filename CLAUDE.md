@@ -148,8 +148,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   pantalla de siempre. Si agregas algo del coordinador: si lo tiene que resolver, su tarjeta va a «Te toca»; si es del día, a un menú; si ya pasó,
   al Historial; si casi no se usa, a ☰ Más.
   Desde v394, además, un aviso corto con lo nuevo (`nov394`): para la siguiente versión con cambios para el coordinador, agrega su renglón a `NOV` (v395; clave `am_nov<versión>_<correo>`).
-  **🧩 Piezas que debo tener** (v395, `mpAbrir`, sección «v395 · 🧩 Mis piezas»): el coordinador ve cuántas debe tener de cada pieza (`pzpYa`, igual que su Hoja del día). Solo enseña. No se abre
-  mientras falte contar las piezas del día (`ciegoRes`): si agregas otra pantalla del coordinador con números de piezas, que respete eso.
+  **🧩 Piezas que debo tener** (v395, `mpAbrir`, sección «v395 · 🧩 Mis piezas»): el coordinador ve cuántas debe tener de cada pieza (`pzpYa`, igual que su Hoja del día). Solo enseña. (Con `HDC_ON`
+  prendido no se abre hasta contar las piezas del día.)
   La primera vez que abre la v341 (y otra vez con la v345) le sale «📱 Tu app cambió» (`novedadesCoord`), una sola vez por celular y usuario (`am_nov345_<correo>`);
   solo se cierra con «Entendido». Para otra versión con cambios para el coordinador, cambia la clave y el texto.
 - **«❓ ¿Cómo hago…?»** (v341, `ayudaAbrir`): las 10 dudas de Dirección (`AYUDA_DIR`) o del coordinador (`AYUDA_COORD`), con pasos y «Llévame
@@ -289,7 +289,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Día sin cierre** (v341): en el inventario de piezas, una instalación de un día sin cierre cuenta en el siguiente día con cierre
   (`pzpDiaCierre`), porque lo que se cortó para ella queda en ese cierre.
 - **Hoja del día** (`hdia_…`): conteo diario con firma. Sus diferencias van a «Diferencias por decidir» (`hdResolver`).
-  Desde v394, antes de enseñar los números se cuentan 3 piezas (`hdCElegir`, `hdCAbrir`, sección «v394 · Conteo de piezas»): `ciegos` = cuáles, `ciegoRes` = lo contado, `ciegoSeg` = cuánto tardó.
+  **Apagado en v397 (`HDC_ON = false`; Dirección: «los está trabando, quita ese paso»; no lo prendas sin que ella lo pida y nunca vuelvas a bloquear la captura con un conteo).** En v394–v396, antes de enseñar los números se contaban 3 piezas (`hdCElegir`, `hdCAbrir`, sección «v394 · Conteo de piezas»): `ciegos` = cuáles, `ciegoRes` = lo contado, `ciegoSeg` = cuánto tardó.
   Cuentan sueltas + armadas (igual que el renglón); lo que lleva cada armado está en `HDC_ARM` (si cambias una receta, cámbialo ahí). Una hoja sin `ciegos` abre como antes.
 - **Papel contra montón** (v394, sección «v394 · El montón contra el papel del cortador»): `hcPapelRevisar` en `hcGuardar`; lo contestado va en `corte[color].papel394` (`res`: papel, cierre o dir).
   **Regla: el corte manda lo que salió del montón, nunca el papel.** Si el montón está completo, se quitan piezas de la hoja; no se sube el corte.

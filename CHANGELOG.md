@@ -10,6 +10,10 @@ Dirección, 28-dic, con el aviso «Piezas que no cuadran con el cortado»: «¿p
 explicación del posible faltante». El aviso nació en la v341 para ver si las piezas y el cortado dicen lo mismo; solo daba un número por color y, con el respaldo del 28-dic, los 3 de
 Escobedo eran falsa alarma (capturas de antes del cierre) y el de Apodaca, retazo de puertas sin instalar. No cambia ningún cálculo del inventario: solo cuándo avisa y qué explica.
 
+- **Ya no se cuentan las 3 piezas en la mañana** (v394, `HDC_ON = false`). Dirección, 29-dic: «eso no me gusta, los está trabando, quita ese paso»: Alexis no pudo capturar hasta contarlas. Se
+  puso porque la hoja del día se firmaba en segundos y no se veían los faltantes; eso sigue pendiente de resolver sin bloquear. «Piezas que debo tener» se abre a cualquier hora. A los
+  coordinadores les sale un aviso corto.
+- **iPhone:** las pantallas encimadas ya no quedan debajo de la hora (no se alcanzaba la ✕).
 - **Material cortado sin explicar** (`pzcRevisar`, antes «Piezas que no cuadran con el cortado»): se compara hasta el último día cerrado (cierre y hoja de corte completa) y sale solo si hoy
   sigue sin cuadrar para el mismo lado. Así ya no sale en la tarde por instalaciones cuyo corte se anota en el cierre. Se resta lo que ya se sabe (`pzcConocido`): piezas que el coordinador
   explicó, retazo de puertas sin instalar y mermas del corte por aprobar. No sale si hay una auditoría por aplicar ni si ese color ya está en «Por decidir».

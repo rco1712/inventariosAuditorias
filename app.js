@@ -10033,7 +10033,7 @@ async function hojaDiaGenerar(){
     if(sep.length) G.push({t:'📌 Material separado', sep:true, rows:sep.map(l=>({k:'s_'+l.id, n:l.descripcion.split(' · ').slice(0,2).join(' · ')+(l.calle?' · '+l.calle:''), t:'', d:'', u:'', det:(l.separado&&!l.separado.resuelto?'Separada · se instala '+fCorta(diaValorInst(l)):(l.noSalio?'No salió · esperando a Dirección':'Apartada · se instala '+fCorta(diaValorInst(l)))), sep:true}))}); }catch(e){}
   // v394: las piezas que se cuentan ANTES de ver los números (sección «v394 · Conteo de piezas»). La v298 escogía 3 al azar de lo que NO se movió y
   // se quitó porque iban a verificar todo; en diciembre se firmó en segundos (Saltillo 21-dic: 43 s, 250 renglones) con 73 piezas faltando.
-  let ciegos = []; try{ ciegos = hdCElegir(G, (await db.collection('piezasPrueba').where('modulo','==',mod).get()).docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia'), hoy); }catch(e){ console.warn('conteo de 5', e); }
+  let ciegos = []; if(HDC_ON) try{ ciegos = hdCElegir(G, (await db.collection('piezasPrueba').where('modulo','==',mod).get()).docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia'), hoy); }catch(e){ console.warn('conteo de 5', e); }
   const doc = {tipo:'hojaDia', modulo:mod, dia:hoy, fecha:new Date().toISOString(), desde, desdeConteo, grupos:G, ciegos, firma:null, resol:{}};
   await db.collection('piezasPrueba').doc('hdia_'+mod+'_'+hoy).set(doc);
   _hojaDia.doc = Object.assign({id:'hdia_'+mod+'_'+hoy}, doc); return _hojaDia.doc;
@@ -10049,7 +10049,7 @@ function hojaDiaHtml(){
 async function hojaDiaAbrir(){
   // v360: antes de empezar el día, el cierre de los días anteriores en este celular y su hoja de corte completa.
   if(!_hojaDia.doc && v360AntesHojaDia()) return;
-  try{ const d = _hojaDia.doc || await hojaDiaGenerar(); hojaDiaV = {d, no:{}, tengo:{}, mot:{}, firma:false, abiertos:{}, open:null, contado:{}, verQ:{}}; if((d.ciegos||[]).length && !d.ciegoRes) return hdCAbrir(); hdCLlevar(); hojaDiaPintar(); }catch(e){ alert('Error: '+e.message); }
+  try{ const d = _hojaDia.doc || await hojaDiaGenerar(); hojaDiaV = {d, no:{}, tengo:{}, mot:{}, firma:false, abiertos:{}, open:null, contado:{}, verQ:{}}; if(HDC_ON && (d.ciegos||[]).length && !d.ciegoRes) return hdCAbrir(); hdCLlevar(); hojaDiaPintar(); }catch(e){ alert('Error: '+e.message); }
 }
 function hojaDiaNo(k){ const V = hojaDiaV; if(V.contado[k]) return toast('Esa ya la contaste'); if(V.no[k]){ delete V.no[k]; delete V.tengo[k]; delete V.mot[k]; } else V.no[k] = true; hojaDiaPintar(); }
 const HD_MOT = ['Se rompió / dañó','Se usó y no se capturó','No sé','Tengo de más','Otro'];
@@ -10110,6 +10110,9 @@ async function hojaDiaFirmar(){
 // Por qué: la hoja del día enseña cuánto «debes tener» y se firmaba sin contar. Antes de ver los números, el coordinador cuenta 3 piezas; lo que
 // no cuadra se cuenta otra vez (sin decirle si falta o sobra) y, si sigue sin cuadrar, queda como diferencia de la hoja del día con su porqué: le sale
 // a Dirección ese mismo día. NO mueve inventario: Dirección decide, como siempre. Se guarda en la hoja: `ciegos` (qué contar) y `ciegoRes`.
+// v397: APAGADO. Dirección, 29-dic: «eso no me gusta, los está trabando, quita ese paso» (Alexis no podía capturar hasta contar). Ya no se pide ni bloquea nada;
+// una hoja de hoy que ya traía piezas por contar sigue derecho. Lo que ya se contó se sigue viendo. No lo vuelvas a prender sin que ella lo pida.
+const HDC_ON = false;
 const HDC_N = 3, HDC_MAX = 150; // piezas al día (Dirección, 28-dic: «prefiero que sean 3 piezas diarias») · las que tienen más de 150 iguales se cuentan solo una vez por semana (contar 500 entrepaños diario nadie lo hace)
 // Lo que lleva cada mueble armado, para que cuente también las puestas (la hoja del día cuenta sueltas y armadas).
 const HDC_ARM = {pared:'Cada cajonera, espejo o entrepañera armada lleva 2.', entrepano:'Armadas: la cajonera de 5 lleva 4; la de 3, la de espejo y la entrepañera, 5.', pgrande:'Cada cajón armado lleva 2.', pchica:'Cada cajón armado lleva 2.',
@@ -10645,14 +10648,14 @@ function tuDiaCoordHtml(){
 // El Inicio completo del coordinador con sistema nuevo (lo llama renderHome).
 // ===== v395 · 🧩 Mis piezas: cuántas debe tener el coordinador (Dirección, 28-dic: «que los coordinadores puedan checar sus piezas que deben de tener cuando ocupen») =====
 // Hasta aquí el inventario de piezas era solo de Dirección y el coordinador nada más las veía en su Hoja del día. Es el mismo número de la hoja (`pzpYa`): sueltas y armadas juntas.
-// Solo enseña. Mientras no cuenta las piezas del día (v394) no se abre: si viera el número antes, el conteo no serviría.
+// Solo enseña. (Con el conteo de piezas de la v394 prendido, `HDC_ON`, no se abre hasta contarlas.)
 let mpV = null;
 function mpHay(){ return !!modulo() && sisNuevoMod(modulo()) && esCoordinador(); }
 function mpBtnHtml(){ return mpHay() ? `<button class="btn" style="margin-top:10px;width:100%;min-height:52px;background:#0e7490" onclick="mpAbrir()">🧩 Piezas que debo tener</button>` : ''; }
 function mpCerrar(){ mpV = null; const o = document.getElementById('mp-ov'); if(o) o.remove(); }
 async function mpAbrir(){ const mod = modulo(); if(!mpHay()) return; v360Ov('mp-ov', '<div style="padding:18px 6px;font-size:17px;font-weight:800">Sacando tus piezas…</div>', '#0e7490');
   try{ hojaDiaCargar(); for(let i=0; i<12 && !(_hojaDia.mod===mod && _hojaDia.acta); i++) await new Promise(z=>setTimeout(z,150)); // recién abierta la app, la hoja de hoy todavía no carga
-    const H = _hojaDia, falta = hojaDiaToca() && !(H.doc && (H.doc.ciegoRes || !(H.doc.ciegos||[]).length));
+    const H = _hojaDia, falta = HDC_ON && hojaDiaToca() && !(H.doc && (H.doc.ciegoRes || !(H.doc.ciegos||[]).length));
     if(falta){ v360Ov('mp-ov', `<div style="padding:0 4px 6px"><div style="font-size:21px;font-weight:900;line-height:1.2">Primero cuenta tus ${HDC_N} piezas de hoy</div><div style="font-size:16px;line-height:1.4;margin-top:8px">En cuanto las cuentes, aquí ves cuántas debes tener de todas.</div><button class="btn" style="width:100%;min-height:54px;margin-top:14px;font-size:17px;background:#3E5CDE" onclick="mpCerrar();hojaDiaAbrir()">Ir a mi Hoja del día</button></div>`, '#0e7490'); return; }
     await pzpCargar(mod); if(!document.getElementById('mp-ov') || modulo()!==mod) return; const R = pzpCalcular(pzpYa(pzpD)); if(!R) throw new Error('este módulo todavía no tiene inventario de piezas');
     const C = {}; Object.keys(R.N).forEach(k=>{ const N = R.N[k], q = fmtNum(R.T[k]||0); if(Math.abs(q)<0.005) return; const id = N.itemId; (C[id]=C[id]||[]).push({n:/\d×\d/.test(N.n)?N.n:N.n+' '+String(N.dim||'').replace(/ cm$/,''), q, a:N.area}); });
@@ -10741,10 +10744,10 @@ function novedadesCoordOk(){
 }
 // v394 · Lo nuevo, corto (una sola vez por celular y usuario; el que nunca ha entrado ve primero el de arriba). Desde v395 cada cosa lleva su versión y solo
 // sale lo que esa persona no ha visto: para la siguiente versión, agrega su renglón a NOV y listo.
-const NOV = [['394','#3E5CDE','En la mañana cuentas 3 piezas','Antes de tu Hoja del día, la app te dice cuáles. Escribe cuántas hay, sueltas y en armados.'],
+const NOV = [['397','#16a34a','Ya no cuentas las 3 piezas en la mañana','Solo revisas tu Hoja del día y la firmas. Con eso ya puedes capturar.'],
   ['394','#ca8a04','Si el papel del cortador no da lo mismo que tu cierre','Cuentas otra vez el montón de ese color y la app te dice qué corregir.'],
   ['394','#0e7490','Puertas: ¿usaste tiras de marco que ya estaban cortadas?','Te lo pregunta al capturar la puerta. Si salieron de hoja, déjalo en No.'],
-  ['395','#0e7490','Ya puedes ver tus piezas cuando quieras','📦 Inventario → «Piezas que debo tener». En la mañana se abre después de contar tus 3 piezas.']];
+  ['395','#0e7490','Ya puedes ver tus piezas cuando quieras','📦 Inventario → «Piezas que debo tener».']];
 const novVerClave = v => novedadesClave().replace('nov356','nov'+v);
 function nov394(){ let L; try{ L = NOV.filter(x=>localStorage.getItem(novVerClave(x[0]))!=='1'); }catch(e){ L = []; } if(!L.length){ _novVisto = true; return; }
   const ov = document.createElement('div'); ov.id = 'nov-ov'; ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto';
@@ -10798,8 +10801,8 @@ const AYUDA_DIR = [
   ['💾','Descargar el respaldo para la revisión', ['🏠 Hoy → «Respaldo de la noche» → «Descargar» (también en ☰ Más).','Mándalo después de los cierres (alrededor de las 10 pm).'], 'respaldoDesdeInicio()']
 ];
 const AYUDA_COORD = [
-  ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Cuenta en el taller las 3 piezas que te pide (sueltas y en armados). Si una no cuadra, la cuentas otra vez.','Revisa lo que dice que tienes y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
-  ['🧩','Ver cuántas piezas debo tener', ['📦 Inventario → «Piezas que debo tener» (también en ☰ Más).','Toca el color. El número junta las sueltas y las de los muebles armados.','En la mañana se abre después de contar tus 3 piezas del día.'], "mpAbrir()"],
+  ['📋','Firmar la hoja del día', ['Cada mañana: Inicio → 1 Hoja del día.','Abre cada grupo y revisa en el taller que lo tengas. Si algo no está, cambia Sí por No y di por qué.','Hasta abajo, marca la casilla y fírmala.','Hasta firmarla no puedes capturar nada.'], "hojaDiaToca() ? hojaDiaAbrir() : abrirActas()"],
+  ['🧩','Ver cuántas piezas debo tener', ['📦 Inventario → «Piezas que debo tener» (también en ☰ Más).','Toca el color. El número junta las sueltas y las de los muebles armados.'], "mpAbrir()"],
   ['🔧','Capturar una instalación', ['El mismo día: toca 🔧 Instalación.','Elige el mueble o la puerta, el color y escribe la calle (es obligatoria).','El material se descuenta al guardar. Dirección la verifica después.'], "irA('inst')"],
   ['📥','Capturar material que llegó', ['📥 Entró material → «Llegó material».','Di de dónde viene (proveedor u otro módulo) y cuánto llegó.','Si es un pedido, confírmalo en «Por llegar».'], "irA('mov',{tipo:'entrada'})"],
   ['🔄','Mandar o recibir de otro módulo', ['Mandar: 📤 Salió material → «Mandar a otro módulo».','Recibir: 📥 Entró material → «Me mandaron de otro módulo» y confirma lo que llegó.','Si ya lo contaste en tu cierre, elige «YA las conté en mi cierre».'], "irA('trasp')"],
@@ -10815,7 +10818,7 @@ const AYUDA_PALABRAS = [
   ['Celular al día','Que el celular ya tenga todo lo que se anotó en los otros celulares. Antes del cierre y de la hoja del día la app lo revisa sola.'],
   ['Hojas completas','Hojas enteras, sin cortar.'],
   ['Cortado','Lo que ya se cortó de las hojas: piezas y pedazos que sirven. Las instalaciones se descuentan de aquí.'],
-  ['Hoja del día','Tu inventario de cada mañana. Primero cuentas 3 piezas sin ver el número; al firmarla dices «esto tengo».'],
+  ['Hoja del día','Tu inventario de cada mañana. Al firmarla dices «esto tengo».'],
   ['Cierre del turno','El conteo de la tarde: hojas completas y herrajes. La app calcula cuánto se cortó.'],
   ['Hoja de corte','La copia, en la app, de la hoja del cortador: qué piezas salieron de cada hoja.'],
   ['Material cortado sin explicar','Lo que se cortó de las hojas y las piezas anotadas no dan lo mismo. Al tocar el aviso te dice desde qué día y qué puede faltar.'],

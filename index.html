@@ -180,6 +180,8 @@ header .topbar{display:flex;justify-content:space-between;align-items:center;gap
 .movitem{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
 .movitem input{width:96px;flex:0 0 96px;text-align:center;font-size:18px;font-weight:700;background:var(--card)}
 details.card summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+/* v397: en el iPhone, las pantallas encimadas quedaban debajo de la hora y no se podía tocar la ✕. En Android mide 0 y no cambia nada. */
+body>div[style*="inset: 0"],body>div[style*="inset:0"]{border-top:env(safe-area-inset-top,0px) solid transparent}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,40px);opacity:0;pointer-events:none;background:#1f9d55;color:#fff;padding:14px 18px;border-radius:14px;font-weight:700;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:50;max-width:calc(100% - 32px);text-align:center;transition:all .25s ease}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.err{background:var(--bad)}
