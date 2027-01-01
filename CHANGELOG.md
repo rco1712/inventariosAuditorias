@@ -4,6 +4,14 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v401 — ene-2027
+
+- **📋 Lo que descontaste** (`resAbrir`, `resAntesCierre`; Dirección, 1-ene: «que salga una lista… capturaste tantas instalaciones y se descontó este material, ¿es correcto?, con todas las piezas y herrajes… y que le toquen Aceptar»). Al abrir el
+  cierre del turno el coordinador ve cuántas instalaciones capturó hoy y el total de herrajes y de piezas por color. «Aceptar, es correcto» lo guarda con su nombre y hora; «Algo no está bien» abre: me falta una, una está mal, una no salió, una está repetida. No detiene
+  el cierre y no mueve inventario. Si captura otra después, le sale en «Te toca». Dirección lo ve en el módulo → «Lo que descontó». Comprobado con las 1,061 instalaciones de diciembre: 0 diferencias contra lo que de verdad se descontó.
+- **Usuarios en tarjetas** (`renderUsuarios`): en el celular la tabla se salía de la pantalla y no se leían el rol ni el módulo (Dirección, 1-ene, al dar de alta al auditor). Ahora cada usuario dice con palabras qué es y de dónde; «Cambiar» abre el rol, el
+  módulo, la contraseña y «Eliminar». Las funciones son las mismas.
+
 ## v400 — ene-2027
 
 Los dueños (dic): desde enero hay **6 módulos en dos zonas**. La 1 (Saltillo, Escobedo, Apodaca) la lleva Dirección; la 2 (Guadalajara, Tlaquepaque, Querétaro), un **auditor de zona**. Nada cambia en los números ni en las pantallas de los 3
