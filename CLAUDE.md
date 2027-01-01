@@ -363,6 +363,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   auditoría aplicada, un pedido sin decidir ya no sale: ella los contó.
 - **🎨 Cambió de color** (v399): puerta de otro color en una casa con una que no se instaló (`colOtro`). Nunca es «la misma»: `colGuarda` firma el acta de la de antes (completa al apartado) y la nueva se captura normal; `colParte` si no regresó completa.
   `herrCasa` = los herrajes son de otra captura: si esa se regresa (`verifDestino`) o se quita (`misCerrarEn`), se respetan. Si agregas otra forma de regresar o quitar una captura, que también los respete.
+- **📋 Lo que descontaste** (v401, sección «v401 · 📋»): doc `resinst_<mod>_<dia>` tipo `resInst` (`ids`, `piezas`, `herr`, por, nombre, en). `resAntesCierre` lo abre desde `setView('cierre')`, solo al coordinador del sistema nuevo. **Nunca detiene el cierre** y no mueve nada: los
+  totales salen de `consumo` y `piezasMel`. Una instalación es del día en que se capturó (`resDia`). «No salió» = `noSalio` (con `resumen`), «repetida» = `resRep`; los dos salen en Verificar y el material sigue descontado hasta que Dirección decida.
 - **🎄 Vacaciones** (v392, sección «v392 · 🎄 Vacaciones»): docs `config/vac_<mod>` (`rangos` de {del, reg}; `reg` = día que ya trabajan), en memoria `vacMap`. `vacDe(mod, dia)`
   dice si ese día es de vacaciones. **Si agregas un aviso o candado de algo diario, que no salga con `vacDe(mod)`.** Pantalla `vacAbrir`; coordinador `vacCoordHtml`; Hoy `vacHoyHtml` y `vacRegresoHtml`.
 - **📣 Avisos** (v364, sección «v364 · 📣 Avisos de Dirección»): `avisoBtn` en cada ⚠️ de ¿Todo fluye? y «Módulo hoy», `avisoComponer`/`avisoEnviar`
@@ -420,6 +422,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `v399 · Salió de un módulo` | Salidas entre módulos que no llegaron igual (`salMod*`) |
 | `v397 · ¿Por qué no cuadra?` | Material cortado sin explicar, puertas cortadas sin instalar y frases de los avisos (`pzc*`, `DIR_EXP`) |
 | `v363 · Te recomiendo` | Recomendación en mermas, piezas sin explicar y herrajes (`recMerma`, `recSx`, `recHerr`) |
+| `v401 · 📋 Lo que descontaste` | Total del día y «Aceptar» antes del cierre (`res*`) |
 | `v400 · Auditor de zona y módulos nuevos` | Zonas, PIN, preguntas a Dirección, arranque de un módulo (`zona*`, `pin*`, `preg*`, `arr*`) |
 | `v360 · Cierre y hoja de corte al día` | Celular al día, «¿Hiciste el cierre…?», hoja de corte completa y las correcciones de Dirección (`dirCorr*`, `audTarde*`) |
 
