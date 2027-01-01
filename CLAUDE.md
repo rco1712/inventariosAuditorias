@@ -144,7 +144,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   `renderHomeCoordNuevo` arma «TU DÍA» (`tuDiaCoordHtml`): ☀️ 1 Hoja del día · 2 Reporte de salida · 🔨 4 botones (🔧 Instalación · 📥 Entró
   · 📤 Salió · ➕ Otro, menús en `coordMenuOps`/`coordMenu`) · 🌙 3 Reporte de cierre · 4 Cierre del turno y hoja de corte (rojo si falta una hoja
   de corte de un día anterior; con el cierre hecho, botón «📄 PDF del cierre», v345). Abajo, «⚠️ TE TOCA (N)»: las tarjetas de siempre que piden algo (cada tarjeta cuenta una; arriba, «Te toca N ⬇️»).
-  Pestañas: 🏠 Inicio · 📦 Inventario · 📜 Historial (`renderHistCoord`) · ☰ Más (`renderMasCoordNuevo`). Nada cambia de regla: cada botón abre la
+  Pestañas: 🏠 Inicio · 📦 Inventario · 🚪 Apartado (v399, vista `ptas`: puertas y retazos) · 📜 Historial (`renderHistCoord`) · ☰ Más (`renderMasCoordNuevo`). Nada cambia de regla: cada botón abre la
   pantalla de siempre. Si agregas algo del coordinador: si lo tiene que resolver, su tarjeta va a «Te toca»; si es del día, a un menú; si ya pasó,
   al Historial; si casi no se usa, a ☰ Más.
   Desde v394, además, un aviso corto con lo nuevo (`nov394`): para la siguiente versión con cambios para el coordinador, agrega su renglón a `NOV` (v395; clave `am_nov<versión>_<correo>`).
@@ -163,11 +163,13 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     de **🔍 Verificar** tiene 4 decisiones: «✅ Se instaló», «❌ No se instaló» (el coordinador firma el acta de regreso),
     «❓ No coincide o faltó algo» (el coordinador captura lo que de verdad se instaló y vuelve a Verificar; absorbió «🔸 Una parte», que nunca se usó)
     y «🗂️ Se capturó de más» (panel `acc 'dup'`: enseña las otras capturas de esa calle y si sobró ese material en una hoja del día;
-    `verifRepetida(id,true)` anula sus descuentos y el material regresa, `verifRepetida(id)` lo quita sin regresar material). Puertas: además «⏳ Se instala otro día».
+    `verifRepetida(id,true)` anula sus descuentos y el material regresa, `verifRepetida(id)` lo quita sin regresar material). Puertas: además «⏳ Se instala otro día», solo en módulos sin sistema nuevo (v399: en los demás va al apartado).
     Desde v372, si se marcó sin regresar y era la misma, en la 📄 Ficha: «↩️ Era la misma instalación: regresar el material» (`verifRepetidaRegresa`; no si una auditoría aplicada es posterior).
   - **📄 Ficha de la instalación** (`instFicha(id)`, v341): todo lo que le pasó y cada movimiento con su estado. Solo consulta.
   - **Acta de regreso** (`verifDestGuardar`): lo que regresa se aplica directo. Desde v356, en el sistema nuevo no hay «Sobrantes»: 📦 Regresa
-    al inventario / en puertas, fijos y marcos «🧩 A retazos (sobrante)» (se llamó «↩️ Se aprovecha» hasta v359; piezas de la lista a piezas; puertas, fijos y marcos a la lista de retazos con su medida, `retMed`) · 🗑️ Merma · ❌ No la tengo. Desde v341 la **merma** y lo que el
+    al inventario (piezas de la lista a piezas) · 🗑️ Merma · ❌ No la tengo. Desde v399, en puertas, fijos y marcos: 🚪 Se guarda (sigue siendo puerta) o ♻️ Retazo (`rz`); las dos van a la lista de retazos con su medida (`retMed`), la
+    guardada con su puerta (`reg`). La tarjeta de Te toca es `ptNoInstHtml` (`PT_NOINST`: Todo completo al apartado · Solo se ajustan y salen hoy · Van con algo nuevo · Solo regresó una parte) y el acta del sistema nuevo, `actaPintar`; destino `casa` = se quedó instalado: no entra al regreso ni es merma, sigue descontado (herrajes: `hCasa`, `herrajes[].casa`); `regresoTodo` firma con todo de regreso. Una pieza que va a «piezas» (`r.pz`) regresa como retazo
+    y en el mismo guardar se vuelve piezas (`ptGuardaPiezas`). Desde v341 la **merma** y lo que el
     coordinador dice que **no tiene** van como merma pendiente (lote propio, `cuentaPendiente`) a Aprobaciones: descuenta igual que antes;
     si Dirección la rechaza, ese material cuenta como que sí está. Desde v359, si dice que tiene menos, escribe **por qué** (`porque`, obligatorio para el coordinador) y le llega a Dirección en esa merma.
   - `verifGuardar` ya no sobrescribe quién verificó (`verif.por/fecha`) cuando el coordinador decide (v341).
@@ -223,6 +225,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     Si falta una media de juegos completos, al aplicar se separan esos juegos (`rompe`).
   - PDF: Debe haber · Hay · Falta/Sobra (sin la decisión, v350), hojas completas, herrajes y conteo de piezas. Desde v354 el cuadre
     del cortado sale aparte en el PDF («Ajuste del cortado»).
+  - Desde v399, la puerta que regresó y se guardó tiene su renglón (`pg_<instalación>_<color>`, `gua`: ✅/❌, no se mide), lo cortado para puertas va por corte (`ap_<color>`, `ap_<color>#1`…, `aS` en cm²; `pendNo` = las que no estaban) y los
+    retazos anotados se tocan (`rl`). `audVRetFin` guarda lo medido con su `reg`.
   - Desde v350 salen todas las piezas de todos los colores; las que la app dice 0 (`cero`) solo cuentan si encuentras alguna (`audVCta`).
   - **Desde v345 la auditoría es el punto de partida de piezas y cortado:** se miden los retazos por color (`retMed`); al guardar, el
     inventario de piezas queda como se contó (`audVAjustePz`) y el renglón de cuadre por color (`audVCuadre`, motivo `audCortado`, excluido del
@@ -247,7 +251,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     auditoría: la auditoría ya la contó.
 - **Hoja de corte** (sección «v273»):
   - El coordinador copia la hoja del cortador.
-  - La merma del corte va a Aprobaciones; arriba de 10% sale un aviso. Desde v359, en Aprobaciones «🔍 ¿Qué salió de las hojas?» (`hcMermaVer`) enseña hojas cortadas, piezas con su receta, retazo,
+  - La merma del corte va a Aprobaciones solo si es de más de media hoja (`MERMA_SOLA`; o MDF incompleto, o con piezas sin explicar); la demás se aprueba sola (v399, `hcMermaSola`). Desde v359, en Aprobaciones «🔍 ¿Qué salió de las hojas?» (`hcMermaVer`) enseña hojas cortadas, piezas con su receta, retazo,
     lo que se tiró, lo instalado ese día que no está en la hoja (desde v362 con cuántas tenían ya cortadas: ✅ alcanzaban / ⚠️ faltan) y un veredicto (🔴 ≥ 1 hoja sin piezas · 🟠 > 10 % · ✅). Solo consulta. Desde v348 se calcula una a la vez por módulo y día (`_hcSyncCola`) y las copias repetidas se anulan solas (`hcMermaDobleLimpiar`).
   - **Piezas sin explicar** (v341, sección «v341 · Piezas sin explicar»): al guardar, `pzSxPreparar` busca lo que falta de nuevo ese día
     (`pzSxNuevas`: total de cada pieza, sin capturas «de más» ni «No se instaló», `pzSxD`) y pregunta ✂️ se cortaron (se anotan; deben
@@ -256,6 +260,8 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     Desde v345 también pregunta lo «A la medida» que usó retazo sin anotar (renglón `ret|<color>`, `medA`) y existe «🔁 De otra pieza» (recorte `sx`). Las de antes (hasta `pzSxCorte`) se contestan una vez (`pzantes_<mod>`).
     Dirección decide (`pzSxDirAbrir`/`pzSxDecidir`, docs `pzDecide`): cobrar = deuda `sinInventario` (no mueve inventario). La auditoría
     guarda `sx` y el PDF tiene la sección «Piezas sin explicar». Desde v355 las de antes de una auditoría se cierran solas (`dec:'auditoria'`). Desde v365 también las de antes que nunca se contestaron (`pzSxAntes` → `porAud`). Nada de esto mueve el inventario oficial.
+    **Desde v399 (`pzSxD(D, f)`)** solo se quitan las capturas «No se instaló» o repetidas de después de la última auditoría aplicada y sin acta de regreso; las demás ya quedaron contadas y quitarlas suma sus piezas dos veces.
+    Prueba: el día de la auditoría, `pzpCalcular(pzSxD(D,dia),dia)` debe dar lo mismo que `pzpCalcular(pzpYa(D),dia)`. Antes, al guardar, `hcMaxRevisar` pregunta si los cajones son Max o normales (`HC_GEM`).
     Desde v379, las de una captura que ya no cuenta (borrada, cambiada de modelo o quitada como repetida) no se suman al inventario de piezas (`sxSinCaptura`, `R.sxFuera`).
     Desde v380 no hay «❓ No sé»: primero se revisa cada instalación (✅ Está bien / ✏️ Está mal → cambio de modelo, `pzSxCapBien`/`pzSxCapMal`) y la opción de
     respaldo es «📦 Ya estaban cortadas (de otro día)» (`otroDia`, igual que «nose» para todo lo demás, `pzSxSinExp`).
@@ -269,7 +275,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     nunca con `ps.auto` a secas (al guardar dos veces se perdía la marca); lo contestado a mano lleva `man`. Y «falta calcular la merma» solo avisa si la cuenta en seco
     (`hcDesperdicioSync0(mod, f, null, datos)`, no guarda nada) no da cero. Una merma calculada con
     la v376 que sigue por aprobar sale otra vez en «Por decidir» para recalcularla (`noCabeRev[].v377`).
-  - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
+  - Retazos con medida (v345): la Hoja 2 enseña los retazos anotados (y desde v399 las puertas guardadas, `hcPuertaAPiezas`) para tocar el usado (`pzpRetLista`); si se tira más de 12 % y
     0.75 hoja, pide `porqueTiro`. Desde v347, en «Piezas sacadas de un retazo» se puede anotar una pieza a la medida (`retFilas[].med`): solo dice
     qué retazo se usó y qué se tiró; no vuelve a descontar.
   - «🔁 Corregir pieza mal anotada» (reclas) es solo para Dirección.
@@ -302,11 +308,53 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
     si no caben, se cobran proporcional, nunca una hoja completa.
   - Un pedazo de 10 cm × 27 cm o más queda en cortado; de menos de 10 cm es merma.
 - **Regreso de garantías** (v364, sección «v364 · Garantías: ¿regresó el material?»): el coordinador anota lo que regresó (↩️ Regreso) o «No regresó»;
-  le sale diario en «Te toca» (`garRegCoordHtml`). Las de antes de la última auditoría solo se anotan (`garAntesAud`). Dirección: morado en Por decidir (`garDirAbrir`).
+  le sale diario en «Te toca» (`garRegCoordHtml`). Desde v399 se pregunta al terminar el cierre, ya guardado (`garPreguntar`, máximo 3, nunca detiene); «Todavía no» = `espera:{dia,veces}`. Todo se guarda con `garRegresoGuardar` (pantalla y pregunta). Si salió antes de la
+  última auditoría se pregunta si regresó antes (solo se anota, `garAntesAud`) o después (suma, `garCuandoReg`). Dirección: morado en Por decidir (`garDirAbrir`).
 - **Mermas de herrajes por recoger** (v364): motivo obligatorio y «guárdalas»; lista del coordinador (`merRecCoordHtml`) y de Dirección en 📋 Auditoría
   (`merRecAbrir`, `recogida`). Solo control, empieza de cero en cada auditoría aplicada.
   «📦 Por regresar» (`merRecAbrir`, `porRegCargar`) junta garantías (`audRec`) y mermas con ✅ / ❌ / ➖ No aplica. El PDF de la auditoría
   empieza con «Resumen de faltantes» y «Lo que se fue y si regresó» (`audPdfResumen`, entre la auditoría anterior y esta).
+- **🚪 Puertas y retazos** (v399, sección «v399 · 🚪 Puertas»; vista `ptas`, `ptArma(mod, D)`): `ap` = cortadas sin instalar (`pzcPuertas`) · `reg` = regresaron completas (`ptGuardadas`: todas sus hojas de puerta siguen
+  en la lista de retazos con el mismo `reg`) · `sep` = se instalan otro día · `ret` = retazos sueltos. **Nada se descuenta desde ahí:** abre la captura con `ptPre`; «ya no está» es merma pendiente
+  (`puertaCortada` con `ptAp`, `retazoTirado` con `retQuita`); «es para otra casa», «quedó como retazo» y «ya es retazo» son docs `ptx_…` (tipo `puertaX`: `dir`, `retazo`, `aRetazo`).
+  - **Hacer piezas** (de una guardada, una ya cortada o un retazo): `ptPideSalio` pregunta qué salió y qué se guardó; `ptGuardaPiezas` escribe el doc `ptx_…` `acc:'piezas'` ({piezasDe, salio, queda, mov, con}) que el motor (`pzpCalcular`, `pzpRetLista`)
+    lee solo, y la merma `puertaRetazo` de lo tirado. **No va también en la Hoja 2**: ahí solo se enseña. Si Dirección rechaza esa merma, el material cuenta como que sí está (`ptNoTiro`). «Deshacer» = `ptDeshacer` (anula el doc, su `con` y su merma; no si una auditoría ya lo contó).
+  - **Sin agendar** (Dirección, 31-dic: agendar e instalar se confunden): cada puerta tiene «🔧 Instalarla» (`ptSale` → `envReg` la que regresó; `ptCapturar` la ya cortada: su casa u otra) y «Otra cosa» (`ptQue`). No agregues una opción para programarla. En la captura, `ptEnCaptura` enseña las del apartado y las cortadas para tocarlas.
+  - **🚚 Mandar las mismas** (sección «v399 · 🚚», `_env`): `envLog` (de Te toca) y `envReg` (del apartado) abren `envPintar`; `envGuardar` firma el acta en silencio (o da de baja lo que no va) y `envCrear` hace la captura nueva: consumo = lo que miden las piezas que ya existían
+    (llevan `ap:true`; en el motor bajan de lo que regresó, nunca de lo cortado) + la receta de las nuevas (`envCosto`); `deRegreso.guardada`, `envio` = qué fue nuevo y qué sobró. Si algo más mete o copia una captura con piezas `ap`, que las conserve (`ptHereda`).
+    **Puertas de otra medida:** `envReparteMed` (las que regresaron no se usan; marcos y fijo sí, si son de esa medida). `ptCasaDe(D, l)` = lo que ya está en la casa de una puerta que regresó (acta + `envio` + lo mandado después sin puertas; `usada` si ya le mandaron otras). La captura normal
+    pregunta con `ptPrevia` y sigue en `envPrevia`: si agregas otra forma de capturar una puerta, que también pregunte, o se descuentan otra vez marcos y herrajes.
+    Herrajes: `va` = se mandan, lo demás está en la casa (`hCasa`, `ac` = ya se sabía por el acta) o en el inventario; `envHSale` = lo que descuenta la captura nueva. A la misma casa el neto siempre es 0. `envio.enCasa` / `envio.hCasa` = lo que ya estaba allá (sirve si la puerta vuelve a regresar).
+  - **Retazos** (`ptRetHtml`): salen de la lista con la Hoja 2 (por su medida; `hcRetCual` pregunta si escribieron otra), con «Hacer piezas» o con «Ya no está» (`ptRetBaja`). `retAgregar` = uno que no estaba: solo lista (`retazoLista`) si `ret` ya traía ese material sin medida;
+    si no, movimiento `piezasEncontradas` con `retEnc` por aprobar. Los viernes, `retRevHtml` en Te toca (doc `retRev`); no detiene.
+  - Al guardar una puerta, `ptAlCapturar`: misma medida que una guardada → pregunta, y si es la del apartado sigue en `envReg` (no se guarda la captura); dirección de un corte → la liga sola (`apDe`);
+    de otra dirección → pregunta solo si las hojas alcanzan para esa puerta.
+  - **Lo cortado para puertas (reglas del motor):** una hoja apartada sigue abierta hasta que cada casa tiene su puerta (`ptAbierta`, `ptFaltan`, `dirCasas`). El retazo que se guardó de ella sale de lo apartado
+    (`rg`, `info.retPuertas`). **Una hoja entera nunca se da por tirada** (`ptEnteras`: compara las hojas que se cortaron con las que ocupa cada puerta acomodada por separado): ese corte se queda con `mas:true`, `ent` (hojas enteras) y `ofx`
+    (lo que la receta ya descontó de más en sus puertas; se resta para no descontarlo otra vez). `uso`/`upz` = lo que ya usaron sus puertas o la de otra casa sin corte propio. En la lista, `h` es la medida y `hOf` lo que se descuenta si ya no está.
+    Las reglas valen por fecha: `V399_RET` (el día siguiente al que se sube) y `V399_DESDE`. Si cambias una regla del motor, ponle fecha: los días cerrados no se recalculan distinto.
+- **Mermas del corte que se aprueban solas** (v399, `hcMermaSola`): media hoja o menos (`MERMA_SOLA`; en MDF, con sus piezas completas, `hcMdfNormal`), si las piezas sin explicar de ese color suman menos de 0.25 de hoja. Dirección, 30-dic: la de más de media
+  hoja **siempre le llega**, aunque sea normal, con lo que salió, lo que se tira y si es normal (`mermaCard`, `mermaDet`; los datos salen de `hcMermaVer(…, true)`). Las que la app recomienda aprobar se juntan en «✅ Aprobar las normales» (`mermaNormAprobar`). Con ese mismo límite, una pieza sin explicar no se pregunta ni le llega a Dirección (`poco`).
+  `hcMermaAlDia` recalcula las pendientes al abrir Aprobaciones y «Antes de contar».
+- **Hojas de más** (v399, sección «v399 · Hojas de más»). **Regla: las hojas completas son las que contaron en el montón; el papel nunca las baja.** Si algo sube un corte después de un conteo, tiene que preguntar cuántas quedaron
+  (`hmContoCorte`, `hcColContar`) y, si hay más, dejar el ajuste `montonContado` pendiente. `hmCalc` junta los ajustes pendientes de `HM_MOT`; `hmCausa` propone con `hmLibre` (hojas de ese día sin nada anotado). «Se cortaron menos» = `hmBajaCorte`
+  (regresa a completas y baja el cortado); «Sí hay más» = aprueba el ajuste. El cierre guarda `conteoHojas`.
+- **🕐 Se confirma mañana** (v399): `confM:{dia,por,en,veces}` en la instalación; `verifMan(l)` = todavía no toca. Al contar pendientes por verificar, sáltalas. En la auditoría van en su grupo (no deben estar en el taller).
+- **Salió de un módulo y no llegó igual** (v399, `salModCalc`): compara «Salida → otro módulo» con la entrada del otro (de 1 día antes a 7 después). Solo avisa; «Ya lo revisé» = `config/revisadoDir`.
+- **La dirección se toca** (v399, `dirHoyCargar`, `dirCampoPintar`, `hcDirHtml`): las del reporte de salida, lo instalado ese día y lo cortado para puertas en 4 días. Al capturar salen las del reporte y, si no hay reporte (Escobedo), las demás.
+  Al guardar la hoja de corte, hojas para puertas sin casa se preguntan una vez (`hcDirRevisar`, `sinDir`); nunca detiene.
+- **Lo que quedó de un retazo** (v399, `retFilas[].queda`, `hcQuedaA`): opcional. Con medida sigue en la lista de retazos y lo demás es tirado; sin medida, como siempre (se supone que quedó todo lo que no se usó).
+- **🔁 ¿Es la misma?** (v399, sección «v399 · 🔁 ¿Es la misma?»): lo no instalado sigue descontado (`misSinInst`). Al capturar, `instAvisos` → `misPreguntar` (misma casa con `calleParecida`, mismo tipo, 10 días); en Te toca,
+  `_verifCoord.mis` / `misCoordHtml`; en Hoy, `misCalc` / `misAbrir`. «Es la misma» = `misCerrarEn(mod, vieja, nueva)`: anula los descuentos y regresos de la vieja y de los cambios de modelo de donde viene, y la marca
+  `registroDuplicado{regresa, misma}`. No agregues otro `confirm` de «ya está capturado»: los aceptaban sin leer. `colorPregunta` compara el color con la hoja de corte y `juegosPregunta` (`UNI_PAR`) pregunta juegos o piezas.
+- **🔩 Herrajes dos veces en una casa** (v399): `herAntes(n, L, MV)` busca otra captura de esa casa, de OTRO día (45), con herrajes todavía descontados. Al capturar, `herPreguntar` (solo con candado, ver abajo): `herrCasa{de, items}` = los que ya estaban allá (salen del `consumo`) · `herrOtros{de}` = Dirección dijo que sí van nuevos.
+  Dirección: `herCalc` / `herAbrir` en Hoy y `herVerifHtml` en Verificar, solo lo de después de la última auditoría aplicada; `herDirSi` anula esos descuentos. Si agregas otra forma de capturar, que llame a `herPreguntar`. **Puertas con su modelo el mismo día = otro clóset** (239 de 274 en diciembre; hasta 4 iguales en la misma casa y día): nunca lo trates como repetido. Lo sospechoso son puertas solas en una casa que ya tenía. Medido con diciembre: 1 de 946; si aflojas los filtros, mídelo otra vez.
+- **🔒 Candado de herrajes por casa** (v399). **Solo puertas** (Dirección, 1-ene: los clósets se quedan como estaban, sin pregunta ni «Se quedaron en la casa»; no se lo agregues) **y solo si el coordinador escogió «🏠 Se quedaron en la casa» en el acta** («si no se selecciona esa opción todo sigue igual»): sin eso, `herPreguntar` no pregunta nada. **Regla: lo que ya se dejó en una casa no se vuelve a descontar por lo que conteste el coordinador; solo Dirección lo descuenta.** `herDejo(v)` = el acta dijo que se quedaron. `herPreguntar` regresa `items` (no se descuentan) y
+  `marca`: `herrCasa` y, si dice que mandó nuevos o que es otro clóset, `herrPide{q, motivo:'nuevos'|'otro', dec}`; Dirección decide en Hoy (`herPCalc`, `herPDir`), y `herSuelta` hace el descuento en la misma captura (la marca primero, para que no se repita). Si Dirección captura,
+  se aplica de una vez. En el envío, `ac` = ya estaban allá: no se pueden mandar otra vez (`envHMax`), `E.pide` = los pide. `herDeCasa(l)` = los que una captura usó de la casa: si algo la cambia o la copia, que los respete (`herCambio`). Historial: `herHist`. Después de una
+  auditoría aplicada, un pedido sin decidir ya no sale: ella los contó.
+- **🎨 Cambió de color** (v399): puerta de otro color en una casa con una que no se instaló (`colOtro`). Nunca es «la misma»: `colGuarda` firma el acta de la de antes (completa al apartado) y la nueva se captura normal; `colParte` si no regresó completa.
+  `herrCasa` = los herrajes son de otra captura: si esa se regresa (`verifDestino`) o se quita (`misCerrarEn`), se respetan. Si agregas otra forma de regresar o quitar una captura, que también los respete.
 - **🎄 Vacaciones** (v392, sección «v392 · 🎄 Vacaciones»): docs `config/vac_<mod>` (`rangos` de {del, reg}; `reg` = día que ya trabajan), en memoria `vacMap`. `vacDe(mod, dia)`
   dice si ese día es de vacaciones. **Si agregas un aviso o candado de algo diario, que no salga con `vacDe(mod)`.** Pantalla `vacAbrir`; coordinador `vacCoordHtml`; Hoy `vacHoyHtml` y `vacRegresoHtml`.
 - **📣 Avisos** (v364, sección «v364 · 📣 Avisos de Dirección»): `avisoBtn` en cada ⚠️ de ¿Todo fluye? y «Módulo hoy», `avisoComponer`/`avisoEnviar`
@@ -356,6 +404,12 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `v341 · Etapa 5: «❓ ¿Cómo hago…?»` | Ayuda (`AYUDA_DIR`, `AYUDA_COORD`, `AYUDA_PALABRAS`) |
 | `v364 · Garantías: ¿regresó el material?` | Te toca del coordinador, «No regresó nada», regresos en Por decidir (`garReg*`, `garDir*`) |
 | `v364 · 📣 Avisos de Dirección` | Avisos con «Entendido» obligatorio (`aviso*`) |
+| `v399 · 🚪 Puertas` | Pestaña de puertas y retazos, preguntas al capturar una puerta (`pt*`) |
+| `v399 · 🚚 Mandar las mismas puertas` | Las mismas con piezas nuevas: qué va, qué se corta y a dónde va lo que sobra (`env*`) |
+| `v399 · 🔩 Herrajes dos veces` | Pregunta al capturar y aviso a Dirección (`her*`) |
+| `v399 · Hojas de más` | Aviso, causa y corrección de hojas completas de más (`hm*`) |
+| `v399 · Lo cortado para puertas` | Reglas por fecha, varias casas (`dirCasas`, `ptAbierta`, `ptLibre`) |
+| `v399 · Salió de un módulo` | Salidas entre módulos que no llegaron igual (`salMod*`) |
 | `v397 · ¿Por qué no cuadra?` | Material cortado sin explicar, puertas cortadas sin instalar y frases de los avisos (`pzc*`, `DIR_EXP`) |
 | `v363 · Te recomiendo` | Recomendación en mermas, piezas sin explicar y herrajes (`recMerma`, `recSx`, `recHerr`) |
 | `v360 · Cierre y hoja de corte al día` | Celular al día, «¿Hiciste el cierre…?», hoja de corte completa y las correcciones de Dirección (`dirCorr*`, `audTarde*`) |
