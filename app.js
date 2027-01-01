@@ -326,7 +326,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v400';
+const APP_VERSION = 'v401';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -19354,21 +19354,20 @@ async function renderUsuarios(){
     <button class="btn" style="margin-top:10px" onclick="crearUsuarioUI()">Crear usuario</button>
   </div>`;
 
+  // v401 (Dirección, 1-ene, al dar de alta al auditor): en el celular la tabla se salía y no se leían el rol ni el módulo. Ahora cada usuario es una tarjeta que lo dice con palabras; «Cambiar» abre lo demás.
+  const dice = u => { const z = [1,2].find(k=>String(u.modulo||'')===zonaPerfilTxt(k)), col = z ? '#6d28d9' : (MODULOS_TODOS.find(m=>m.nombre===u.modulo)||{}).color || '#64748b';
+    return `<span style="display:inline-block;background:${col};color:#fff;border-radius:999px;padding:4px 12px;font-weight:800;font-size:14.5px">${ROL_LABELS[u.rol]||u.rol||'Sin rol'}${z ? ', '+ZONAS[z].n : u.modulo ? ', '+u.modulo : u.rol==='coordinador' ? ', sin módulo' : ''}</span>${z ? `<div class="hint" style="margin:5px 0 0;font-size:14px">${ZONAS[z].mods.join(', ')}</div>` : ''}`; };
+  const bs = (t, js, c) => `<button class="btn small" style="background:transparent;${c?'color:'+c+';':'color:var(--ink);'}border:1px solid var(--line);box-shadow:none" onclick="${js}">${t}</button>`;
   html += `<div class="card"><h3>Usuarios (${usuariosCache.length})</h3>
-    <div class="wrap-x"><table><tr><th>Correo</th><th>Rol</th><th>Módulo</th><th></th></tr>
-    ${usuariosCache.map(u=>`<tr>
-      <td>${u.email||'(sin correo)'}</td>
-      <td><select id="uu-rol-${u.user_id}">${rolOpts(u.rol)}</select></td>
-      <td><select id="uu-mod-${u.user_id}">${moduloOpts(u.modulo)}</select></td>
-      <td style="white-space:nowrap">
-        <button class="btn small" onclick="guardarPerfilUsuario('${u.user_id}')">Guardar</button>
-        <button class="btn small" style="background:transparent;border:1px solid var(--line)" onclick="cambiarPasswordUsuarioUI('${u.user_id}')">Contraseña</button>
-        <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line)" onclick="eliminarUsuarioUI('${u.user_id}','${(u.email||'').replace(/'/g,"")}')">Eliminar</button>
-        ${u.rol==='auditor_zona'?`<button class="btn small" style="background:transparent;border:1px solid var(--line)" onclick="uuQuitarPin('${String(u.modulo||'').replace(/'/g,'')}')">Quitar su PIN</button>`:''}
-      </td>
-    </tr>`).join('')}
-    </table></div>
-    <p class="hint">"Guardar" aplica el rol y módulo elegidos en esa fila. "Eliminar" borra la cuenta por completo (no se puede deshacer).</p>
+    ${usuariosCache.map(u=>`<div style="padding:13px 0;border-top:1px solid var(--line)">
+      <div style="font-weight:900;font-size:17px;overflow-wrap:anywhere;margin-bottom:6px">${u.email||'(sin correo)'}</div>${dice(u)}
+      <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:var(--ink);font-size:15.5px;padding:6px 0">Cambiar</summary>
+        <label class="hint" style="display:block;margin-top:6px">Rol</label><select id="uu-rol-${u.user_id}">${rolOpts(u.rol)}</select>
+        <label class="hint" style="display:block;margin-top:8px">Módulo o zona</label><select id="uu-mod-${u.user_id}">${moduloOpts(u.modulo)}</select>
+        <button class="btn" style="width:100%;margin-top:10px" onclick="guardarPerfilUsuario('${u.user_id}')">Guardar el cambio</button>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${bs('Cambiar contraseña',`cambiarPasswordUsuarioUI('${u.user_id}')`)}${u.rol==='auditor_zona'?bs('Quitar su PIN',`uuQuitarPin('${String(u.modulo||'').replace(/'/g,'')}')`):''}${bs('Eliminar',`eliminarUsuarioUI('${u.user_id}','${(u.email||'').replace(/'/g,"")}')`,'var(--bad)')}</div>
+      </details></div>`).join('')}
+    <p class="hint">«Eliminar» borra la cuenta por completo (no se puede deshacer).</p>
   </div>`;
 
   $('#main').innerHTML = html;

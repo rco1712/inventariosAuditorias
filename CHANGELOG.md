@@ -4,6 +4,11 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v401 — ene-2027
+
+- **Usuarios en tarjetas** (`renderUsuarios`): en el celular la tabla se salía de la pantalla y no se leían el rol ni el módulo (Dirección, 1-ene, al dar de alta al auditor). Ahora cada usuario dice con palabras qué es y de dónde; «Cambiar» abre el rol, el
+  módulo, la contraseña y «Eliminar». Las funciones son las mismas.
+
 ## v400 — ene-2027
 
 Los dueños (dic): desde enero hay **6 módulos en dos zonas**. La 1 (Saltillo, Escobedo, Apodaca) la lleva Dirección; la 2 (Guadalajara, Tlaquepaque, Querétaro), un **auditor de zona**. Nada cambia en los números ni en las pantallas de los 3
