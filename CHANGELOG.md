@@ -4,6 +4,110 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v399 — 1-ene-2027
+
+Dirección, 30-dic: «quiero que los movimientos dentro de la app sean los adecuados y no cambiar lo que ya tenemos, haz un análisis». Se revisaron los 9,502 movimientos de diciembre: instalaciones, entradas,
+préstamos y cierres están bien; lo que se hacía bola es el **material cortado**. La hoja de corte (papel y pantalla) **no cambia**; se descartó una hoja nueva «hoja por hoja» porque se veía revuelta. Probado
+repitiendo las 46 hojas de corte reales del 8 al 28 de diciembre contra la v398.
+
+- **Un corte para dos casas** (`dirCasas`, `ptFaltan`): esas hojas siguen apartadas hasta que se instala la puerta de cada casa. Antes, con la primera, lo de la otra se daba por tirado (26 de 193 cortes).
+- **Retazo guardado de unas hojas para puertas** que todavía no se instalan: sale de lo apartado y entra al retazo una sola vez (`retPuertas`, `rg`). Antes subía el cortado con un «ajuste» falso y, al
+  instalar la puerta, se daba por tirado (Apodaca, Polar del 19 y 24-dic). Vale desde `V399_RET`; lo de antes se pasa ese día (`trans`).
+- **Hojas para puertas sin dirección** (desde `V399_DESDE`): siguen apartadas hasta que se instala una puerta de ese color que no tenga su propio corte. Antes se daban por tiradas.
+- **Nadie tira una hoja completa** (`ptEnteras`, `mas`): si con las puertas ya instaladas sobra una hoja entera o más de las que se cortaron para esa casa, no sale como merma: sigue apartada y en 🚪 Puertas pregunta «¿Falta otra?».
+  En las 46 hojas pasó 4 veces (8.5 hojas en total): en Saltillo una puerta se capturó dos días después («se tiró 3.52») y otra traía 2.7 cm de ancho («se tiró 2.11»). Las mermas de 2.57 y 2.27 que Dirección rechazó el 14-dic eran de esto.
+- **Lo que el inventario ya descontó de una puerta no se vuelve a descontar como merma** (`ofx`): en un corte para varias casas se perdía la diferencia entre la receta y la medida de la primera puerta (0.07 a 0.34 de hoja de más). Y si una puerta
+  sin corte propio usó el de otra casa, se le resta a ese corte (Apodaca, Durango del 21-dic: 0.17 en vez de 1.71; Cenizo del 19: +0.13 en vez de +0.71).
+- **Mermas del corte** (Dirección, 30-dic: «si la merma es de más de media hoja sí me interesa saber qué salió de ahí y qué están tirando, y si están tirando una merma normal»): la de **media hoja o menos** se
+  aprueba sola (`MERMA_SOLA`, `hcMermaSola`; en MDF, si salieron todas sus piezas, `hcMdfNormal`). La de más siempre le llega, y su tarjeta dice ahí mismo si es normal, qué salió de las hojas y qué están tirando
+  (`mermaCard`, `mermaDet`). «✅ Aprobar las normales» junta las que la app recomienda aprobar (`mermaNormAprobar`). Repitiendo las 46 hojas: 151 → 47 cosas por decidir (42 mermas, 28 de ellas normales, y 5 ajustes). El MDF
+  completo ya no pide «¿por qué se tiró?». Las pendientes se recalculan antes de que las decida (`hcMermaAlDia`) y la recomendación avisa si trae hojas de puertas sin dirección o de otros días.
+- **La recomendación nombra el pedazo más grande** que pudo quedar (`libreMax`): antes nombraba el de la primera hoja y a veces decía «es un pedazo chico» habiendo media hoja en otra.
+- **Fijo o marco sacado de un retazo** (Hoja 2): ya no se descuenta dos veces cuando lo demás se tira.
+- **Piezas sin explicar de menos de un cuarto de hoja:** no se preguntan ni le llegan a Dirección (`poco`; en diciembre fueron 47 de 83 y ninguna se cobró).
+- **Quitar un color** de una hoja de corte ya guardada ahora sí lo quita (`ids0`).
+- **🚪 Puertas**, pestaña nueva del coordinador (Dirección, 29-dic): cortadas que esperan instalarse, las que regresaron completas, las que se instalan otro día y los ♻️ retazos con su medida y de dónde salieron.
+  Las ya cortadas abren la captura de siempre con los datos puestos; al capturar, la app reconoce la puerta por su dirección o su medida (`ptAlCapturar`, `apDe`).
+  Dirección la consulta desde el módulo.
+- **Apartado de puertas** (Dirección, 30-dic: «cuando no se instalan dan por hecho que van a retazo, o las cortan, suben las piezas y no quitan los retazos»; `ptQue`, `ptHaz`): cada puerta tiene «🔧 Instalarla» (a su casa
+  o a otra, igual o con piezas nuevas; ya no pasa por la captura) y «Otra cosa» → hacerla piezas · pasarla a retazo · ya no está. No se agenda (Dirección, 31-dic: «se van a confundir con instalarla y agendarla… lo que quiero es que la puedan seleccionar para instalarla»).
+- **Hacer piezas en un paso** (`ptPideSalio`, `ptGuardaPiezas`, doc `ptx_…` `acc:'piezas'`): de una puerta del apartado, de una ya cortada o de un retazo. En el mismo guardar se quita la puerta o el retazo, entran las piezas,
+  se guarda el pedazo que quedó con su medida y lo tirado es merma (sola si es media hoja o menos). La Hoja 2 enseña lo que ya se anotó ahí y avisa si se intenta poner otra vez. «Lo último que se hizo» lo enseña y deja deshacerlo (`ptDeshacer`).
+- **Al capturar una puerta** salen arriba las del apartado y las ya cortadas (`ptEnCaptura`), y si una mide lo mismo pregunta «¿Usas la del apartado o hojas nuevas?»: con la del apartado no se descuentan hojas otra vez.
+- **Lo que quedó de un retazo se puede medir** (opcional, `retFilas[].queda`): sigue en la lista de retazos con su medida y lo demás cuenta como tirado. Antes el retazo usado desaparecía de la lista aunque quedara un pedazo.
+- **🚚 Mandar las mismas puertas con piezas nuevas** (Dirección, 31-dic: «hay veces que se usan las mismas puertas pero iban con pared falsa… se van a mandar las mismas y se agregan piezas faltantes de hojas nuevas… y que elijan lo que sí se va a
+  mandar y a dónde va el material que sobra»; sección «v399 · 🚚», `envLog`, `envReg`, `envPintar`, `envCrear`): una pantalla con lo de estas puertas, lo de hojas nuevas y los herrajes. La app propone la pared falsa y la extensión de fijo con su medida y manda a
+  retazos el marco que ya no lleva (con pared falsa son 2 y no 3); todo se cambia con un toque (se manda, piezas, retazos, se dañó, no está). Solo descuenta lo nuevo. Antes se capturaba otra vez completa: descontaba ~2 hojas de más o la puerta de antes se quedaba en el aire.
+- **Solo regresaron las puertas** (`actaParte`, destino `casa`): lo que se quedó instalado (marcos, fijo, herrajes) no regresa ni es merma, sigue descontado. Al mandarlas otra vez a esa casa no se descuenta de nuevo; a otra casa, lo que falta sale de hojas nuevas. Antes solo
+  se podía decir «No está» y le llegaba a Dirección como merma.
+- **🔩 Herrajes dos veces en una casa** (Dirección, 31-dic: «lo que me preocupa son los herrajes que se descuenten doble para una casa»; `herAntes`, `herPreguntar`, `herCalc`, `herAbrir`): si a esa casa ya se le descontaron herrajes otro día, al capturar pregunta «¿Usa los mismos herrajes?» (sí · no, es otro clóset · unos sí). Si dice que es otro clóset, a
+  Dirección le sale en Hoy y en Verificar, y con «Son los mismos» regresan solos; si dice que usa los mismos, Verificar lo enseña. Dirección: «las puertas casi siempre van con un modelo, y hay veces que se capturan hasta 3 iguales en el mismo domicilio»: si van con su modelo es otro clóset y no pregunta, ni con varias iguales el mismo día. Lo sospechoso son puertas solas en una casa que ya tenía las suyas. Con las 946 capturas
+  de diciembre habría salido 1, que ya contó una auditoría posterior.
+- **🔒 Candado de herrajes por casa** (Dirección, 1-ene: «¿no hay un candado para eso?… que se quede un historial y diga: en esta casa ya dejaste los herrajes, ya no se van a descontar»). Si el coordinador contestaba mal, sí se
+  descontaban otra vez por tres lados: «Cambiar → Se mandan otra vez» al instalar desde el apartado (y decía «no se descuentan»), «No, lleva los suyos» al capturar, y al cambiar el modelo de una que usó los de la casa. Ahora lo que el acta dijo
+  que se quedó en la casa (`herDejo`, 180 días) no se pregunta: sale «🔒 Aquí ya dejaste los herrajes» y no se descuenta. Si dice «Mandé herrajes nuevos» o «Es otro clóset», se guarda como pedido (`herrPide`) y **solo Dirección** lo descuenta
+  (`herPDir`, `herSuelta`). Historial en 🚪 Apartado (`herHistHtml`) y en la 📄 Ficha. El cambio de modelo respeta los de la casa (`herCambio`). Con los datos del
+  30-dic no cambia ningún número de los 3 módulos. **Solo si escogió «Se quedaron en la casa»** (Dirección, 1-ene: «si no se selecciona esa opción todo sigue igual»): se quitó la pregunta «¿Usa los mismos herrajes?» al capturar; lo raro le sale solo a Dirección. **Solo puertas** («con los clósets no hemos tenido problemas»): un clóset se queda como estaba, sin pregunta ni candado; lo que no aparece va a Dirección con su motivo.
+- **Puertas nuevas porque no eran las medidas** (Dirección, 31-dic: «van a mandar otras puertas nuevas porque no eran las medidas o si solo van a mandar los marcos»; `envReparteMed`, `envPideVano`, `ptPrevia`, `ptCasaDe`): se pone la medida correcta y la app corta solo lo que falta; las que no quedaron siguen en el apartado, y los
+  marcos que sirven se usan. Si las capturan en la pantalla normal, reconoce la casa y pregunta «¿Es para cambiar la que regresó?»: antes se descontaban otra vez los marcos y los herrajes que ya estaban allá (una casa de Escobedo: 0.21 de hoja, riel, sistema, bastidor y 2 jaladeras de más).
+- **Mandar solo los marcos:** «No van todas las piezas»; si no va ninguna puerta pregunta por los herrajes, y al mandar después las puertas nuevas sabe que los marcos ya están allá. Probado: 8 caminos de los dos casos dan el mismo resultado.
+- **Herrajes que ya están en la casa** (Dirección, 31-dic: «eso ya salió y ya está en la casa, solo mandaría las puertas y piezas faltantes»; `envHerrPreg`, `envHerrHtml`, `envHSale`): al mandar las mismas puertas pregunta por ellos y se descuentan una sola vez: en la casa, van otra vez o se
+  quedan en el inventario. Si el acta los había sumado y en realidad estaban allá, se quitan al mandarlas. A otra casa sí se descuentan. Probado por 8 caminos con una casa de Escobedo.
+- **«↩️ Regreso» de una puerta:** si lo anota Dirección, pregunta quién dice qué pasa con ella («El coordinador» = le sale en Te toca); si lo anota el coordinador, le salen las mismas cuatro opciones (`ptRegresoPuerta`, `PT_NOINST`).
+- **Una puerta del apartado que tampoco se instaló la segunda vez** ya no sale dos veces en la lista, y si le cambian el modelo no regresa sola al apartado (`ap`, `ptHereda`).
+- **Acta de regreso** (`ptNoInstHtml`, `actaPintar`): en Te toca, cuatro botones: «Todo completo al apartado», «Solo se ajustan y salen hoy» (no mueve nada; si es otro día, va al apartado y ese día la escogen), «Van con algo nuevo» y «Solo regresó una parte», donde cada
+  cosa dice a dónde va y se cambia con un toque (apartado, piezas, retazo, se dañó, no está), aunque sean solo algunas. Los herrajes regresan solos; «Falta alguno» abre la lista. El clóset, igual. Antes la puerta y el retazo eran la misma opción.
+- **Auditoría:** cada puerta que regresó tiene su renglón («¿Está?») y no se mide; antes, la que nadie medía se borraba (8 casas en diciembre). Lo cortado para puertas va por corte y los retazos anotados se tocan.
+  Las correderas ya no salen con «+4 hembras» por contar dos veces las de las cajoneras armadas.
+- **Salió de un módulo y no llegó igual** (`salModCalc`): aviso en Hoy cuando un módulo anota una cantidad y el otro anota otra (Apodaca 400 juegos de bridas, Escobedo 200). Solo avisa.
+- **La dirección se puede tocar** en la hoja de corte y al capturar (`dirHoyCargar`): salen las del reporte de salida; sin reporte (Escobedo no lo manda desde el 19-nov), las que ya se
+  anotaron ese día o al cortar sus puertas. Escribirla sigue igual.
+- **Hojas para puertas sin dirección:** al guardar la hoja de corte se pregunta una vez para qué casa son (`hcDirRevisar`; 10 de 185 cortes en diciembre, 36 hojas). «Todavía no sé» guarda igual: se quedan apartadas y en 🚪 Puertas se les
+  pone la casa después. No detiene a nadie.
+- **🔁 ¿Es la misma?** (Dirección, 30-dic: «guarda todos estos problemas que tenemos con los coordinadores y busca cómo arreglarlo, es mucho revolvedero»): lo que no se instaló ya está descontado, y si se volvía a
+  capturar antes de regresarlo quedaba descontado dos veces (Saltillo, dos casas: 2.43 hojas de Blanco, 2.06 de Roble Santana y sus herrajes). Al capturar, la app reconoce la casa aunque esté escrita
+  distinta y pregunta (`misPreguntar`); si ya la capturaron, sale en Te toca (`misCoordHtml`), y si de todos modos quedó doble, en Hoy de Dirección (`misCalc`, «Capturadas dos veces»). «Es la misma» anula la de
+  antes completa y se queda la nueva (`misCerrarEn`). Con las 1,022 capturas de diciembre habría preguntado 14 veces, y las 14 eran la misma. Los avisos de «Aceptar / Cancelar» que salían por instalaciones de otras
+  casas se quitaron, y dos muebles iguales en la misma casa ya no se preguntan dos veces (`instAvisos`).
+- **¿Es otro igual?** (`avisoPospuesta`): varios modelos iguales en una casa es lo normal (en diciembre, 96 veces; 94 sí eran otro). El aviso «⚠️ YA CAPTURASTE ESTO» de Aceptar / Cancelar ahora es una pregunta corta: «Sí, es otro. Con este van 3» o «No, es el mismo».
+- **🎨 Revisa el color** (`colorPregunta`): si para esa casa se cortó otro color, se pregunta antes de guardar la puerta o la garantía (Apodaca, una casa: se cortó Polar y se capturó Blanco). De 252 capturas
+  de diciembre habría preguntado 2.
+- **🔢 Bridas, ¿juegos o sueltas?** (`juegosPregunta`): Apodaca mandó 400 bridas (200 juegos) y anotó 400 juegos.
+- **El MDF ya no pide «Hojas para PUERTAS»** en la hoja de corte: no hay puertas de MDF y ahí se anotaron los 12 fondos de cajón Max de una hoja (Apodaca, MDF 5 mm del 30-dic; salía en la auditoría como «puerta para sin calle»).
+- **«Se va a quitar material cortado» compara con las piezas** (Dirección, 30-dic: «a veces no están los retazos porque ya los transformaron en piezas pero no registraron el movimiento»): antes de aplicar, la auditoría junta lo que quita de cortado con las piezas que contaste de más de ese color y solo pregunta por lo que de verdad cambia (Apodaca, 30-dic: de 6 colores quedan 2).
+- **El ajuste de herrajes de un cierre ya no se mete si una auditoría posterior los contó** (`herrAudDespues`): en Apodaca, el 30-dic, se metió con la auditoría guardada y al aplicarla se sumaron dos veces (213 juegos de bridas y 16 tubos).
+- **Aviso falso al abrir Hoy:** «Cambio de modelo sin terminar» de una captura de antes del conteo inicial (Cumbres de colina 225, 6-nov) salía al abrir y se quitaba al volver a entrar. Ahora Hoy espera la fecha del conteo inicial.
+- **Hojas de más** (Dirección, 30-dic: «en los 3 módulos han salido hojas de más y no sé por qué»; sección «v399 · Hojas de más»). Regla: **las hojas completas son las que contaron en el montón; el papel nunca las baja.** Se arregló
+  en dos lugares: «✂️ Corregir corte» subía el corte con el número del papel y bajaba un montón ya contado (Saltillo, Blanco del 21 y del 28-dic: 2 y 2), y la hoja de corte agregaba un corte que el cierre no tenía sin pedir contar
+  (Apodaca, MDF 3 mm del 30-dic: 1). Ahora los dos preguntan cuántas quedaron (`hcColContar`, `montonContado`). Si un conteo da más hojas de las que dice la app, sale en Hoy «Hojas de más» con el día, la causa posible y una
+  recomendación calculada con lo que se anotó que salió (`hmCausa`, `hmLibre`): corregir el corte (las regresa a completas y las quita del cortado), sumarlas, pedir que cuenten otra vez o quitar el aviso. Antes solo se podía
+  sumar, y el cortado se quedaba inflado (Escobedo, Polar: contaron 26 y había 28; en la auditoría faltaron 2.3 de cortado).
+- **🕐 Se confirma mañana** (Dirección, 30-dic; `confM`, `verifMananaPon`): en Verificar, por instalación o todas las del día. No mueve material, al módulo no le sale pendiente y regresa sola a la lista al siguiente día de trabajo
+  (viernes → lunes; se salta vacaciones). En la auditoría no detiene y sale en su grupo: ese material NO debe estar en el taller.
+- **Garantías: ¿ya regresó?** (Dirección, 31-dic: «sí, agrega lo de garantías»; `garPreguntar`): al terminar el cierre, ya guardado, pregunta una por una (máximo 3): Sí · Todavía no · No va a regresar. No detiene. Si ya regresó, «Todo sirve», «Nada sirve»
+  o cuántas sirven. Antes se anotaban hasta que ella lo pedía, antes de la auditoría (8 de 20 garantías de diciembre siguen sin contestar). «Todavía no» queda anotado y ella lo ve en «📦 Por regresar».
+- **Una garantía que salió antes de la auditoría y regresó después no sumaba nada** (`garAntesAud` la daba por contada): ahora pregunta cuándo regresó (`garCuandoReg`). Y lo que regresa suma lo que miden las piezas, no la receta: el cortado quedaba 0.03 de hoja de más por puerta.
+- **Apartado de retazos** (Dirección, 31-dic: «que tengan un apartado de retazos y que igual se borren cuando los anoten en la hoja de corte»): la pestaña se llama 🚪 Apartado y tiene 🚪 Puertas y ♻️ Retazos. Al anotar un retazo en la Hoja 2 se borra solo; si
+  escribieron otra medida, pregunta cuál de la lista fue (`hcRetCual`), y uno ya usado en esa hoja no sale otra vez para tocarlo (`hcRetLibres`). «➕ Agregar un retazo» (`retAgregar`): si la app ya contaba ese material solo entra a la lista (`acc:'retazoLista'`); si no,
+  suma lo que falte cuando Dirección lo aprueba (`retEnc`). «Ya no está» pregunta qué pasó: le sacaron piezas, se tiró (media hoja o menos se aprueba sola) o no aparece.
+- **Los viernes, revisar los retazos** (`retRevToca`, doc `retrev_<mod>_<día>`): tarjeta en Te toca, una vez por semana, sin detener nada. En 11 de 12 auditorías de diciembre sobraron frentes (680) mientras faltaba cortado: salían de retazos que nadie anotó.
+- **Verificar ya no tiene «Se instala otro día»** en módulos del sistema nuevo: «No se instaló» y la puerta va al apartado. Las que ya estaban agendadas siguen igual.
+- **✕ Borrar mensajes** a los módulos (`avisoBorrar`): si no lo han leído, pregunta antes. «Borrar los leídos» los quita juntos.
+- **La app no preguntaba por piezas que sí faltaban** (`pzSxD`): las capturas «No se instaló» y repetidas se quitaban de la cuenta aunque su material ya hubiera regresado con el acta o ya lo hubiera contado una
+  auditoría, y esas piezas se sumaban dos veces. En Escobedo la cuenta traía 94 piezas de cajón de más y no preguntó ni una vez en todo diciembre; hoy no vio que faltaban 25. Ahora, el día de la auditoría, da lo mismo
+  que se contó en los 3 módulos. No mueve el inventario oficial.
+- **«¿Los cajones son Max o normales?»** (`hcMaxRevisar`): al guardar la hoja de corte, solo si faltan piezas del otro cajón en ese color. Origen: Escobedo, 30-dic, 49 chicas y 35 grandes de cajón Max en Blanco que eran
+  del normal. En diciembre habría preguntado esa sola vez.
+- **Letras que no se veían en celulares con modo oscuro.** En «🧩 Antes de guardar» (piezas que se instalaron y no están en la hoja de corte) la calle salía en blanco sobre blanco. Se corrigió ahí y en otras 5 cajas claras (Alexis, Saltillo, 30-dic).
+- **Guías para imprimir** (coordinador, auditor y Dirección) y, al hacerlas, textos que ya no eran ciertos: «📄 Auditorías pasadas y su PDF» abría la lista vieja (de antes del conteo inicial) y ahora abre
+  Actas firmadas › 🔍 Auditoría; ya no se ofrece «Arrancar el sistema de piezas» desde una auditoría vieja en un módulo que ya tiene conteo inicial; y se corrigieron «¿Cómo se hace la auditoría?», el aviso al
+  guardarla, «Me salen piezas sin explicar», «Piezas encontradas» y el candado del cierre (mandaban a Sobrantes, que ya no se usa).
+- **Aviso «Dirección marcó como NO instalado…»** al capturar (`verifAvisoRecaptura`): salía con cualquier pendiente del módulo y mandaba a un botón que ya no existe. Ahora solo si es una igual (en puertas, de la misma medida) y con dos botones: «No, es otra» / «Sí, es esa».
+- **🎨 Cambió de color** (Dirección, 31-dic: «se regresan unas puertas que ya no se van a instalar porque el cliente cambió de color, pero es la misma calle»). Antes la app solo dejaba decir «es la misma» (la de antes ya no salía
+  en el apartado) o «es otra aparte» (quedaban las dos descontadas), «Puertas nuevas» las anotaba del color viejo y «Revisa el color» recomendaba regresar al de antes. Ahora: pregunta al capturar (`colPreguntar`), en Te toca
+  (`colCoordHtml`), en «Capturadas dos veces» (`misDirColor`) y «Puertas nuevas» pide medida **y color** (`envPideVano`, `colEnv`). La de antes va completa al apartado con su acta, los herrajes quedan una sola vez y la nueva se descuenta de su color.
+- **Herrajes compartidos**: si la nueva contestó «usa los que ya están allá» y luego regresa o se quita la de antes, esos herrajes ya no se suman (siguen en la casa) o se le pasan a la nueva. Antes esa casa se quedaba sin herrajes descontados.
+
 ## v398 — 29-dic-2026
 
 Dirección, 29-dic: «no quiero esos errores que no son de nada». Dos avisos salían sin que hubiera nada que resolver. No cambia ningún inventario ya guardado.
