@@ -5,13 +5,13 @@
 import { db, initSync, syncAll, onSyncStateChange, buscarRemotos, pendientesDetalle, revisarAlDia, datosBajados } from './db.js';
 import { supabaseReady } from './supabase.js';
 import { authAvailable, getSession, signIn, signUp, signOut, onAuthChange, renderLogin, getMyProfile, getCurrentUserEmail,
-  listarUsuarios, crearUsuario, actualizarPerfilUsuario, cambiarPasswordUsuario, eliminarUsuario } from './auth.js';
+  listarUsuarios, crearUsuario, actualizarPerfilUsuario, cambiarPasswordUsuario, eliminarUsuario, ponerPerfilZona, perfilesDeModulo } from './auth.js';
 
 Object.assign(window, {
   db, initSync, syncAll, onSyncStateChange, buscarRemotos, pendientesDetalle, revisarAlDia, datosBajados,
   supabaseReady,
   authAvailable, getSession, signIn, signUp, signOut, onAuthChange, renderLogin, getMyProfile, getCurrentUserEmail,
-  listarUsuarios, crearUsuario, actualizarPerfilUsuario, cambiarPasswordUsuario, eliminarUsuario
+  listarUsuarios, crearUsuario, actualizarPerfilUsuario, cambiarPasswordUsuario, eliminarUsuario, ponerPerfilZona, perfilesDeModulo
 });
 
 const s = document.createElement('script');
