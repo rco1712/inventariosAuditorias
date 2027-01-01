@@ -27,6 +27,7 @@ create index if not exists docs_modulo_idx on public.docs (modulo);
 -- rol: 'admin' (ve y edita los 5 módulos, sin restricción) |
 --      'coordinador' (solo ve/edita el módulo que tenga asignado en la columna "modulo") |
 --      'supervisor' (ve todo, en los 5 módulos, pero no puede capturar/editar nada).
+-- Después de este archivo, corre también los de la carpeta sql/ (v261 y v400: «Solo reportes» y «Auditor de zona»).
 create table if not exists public.perfiles (
   user_id   uuid primary key references auth.users(id) on delete cascade,
   email     text,

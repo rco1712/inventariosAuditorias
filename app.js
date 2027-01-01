@@ -30,7 +30,7 @@ let moduloActual = localStorage.getItem('am_modulo') || null;
 // para no decir "dueño"); el valor guardado en la base no cambia. Sin Supabase configurado,
 // miPerfil queda null y la app se comporta como antes (un solo usuario local, sin restricciones).
 let miPerfil = null;
-const ROL_LABELS = { admin:'Dirección', coordinador:'Coordinador', supervisor:'Supervisor', gerente:'Gerente', administracion:'Administración', auditor:'Auditor', reportes:'Solo reportes' };
+const ROL_LABELS = { admin:'Dirección', coordinador:'Coordinador', supervisor:'Supervisor', gerente:'Gerente', administracion:'Administración', auditor:'Auditor', auditor_zona:'Auditor de zona', reportes:'Solo reportes' };
 // 'administracion' (confirmado por el usuario): la persona que surte el material. Sube los pedidos
 // que van a llegar, aprueba lo que llegó, ve lo que falta por entregar y el inventario de los 5
 // módulos. NO aprueba instalaciones ni captura entradas/salidas/instalaciones.
@@ -39,8 +39,13 @@ function esAdministracion(){ return !!miPerfil && miPerfil.rol==='administracion
 // La protección real está en Supabase (regla que solo le deja leer 'reportesInst'); aquí solo se acomoda la pantalla.
 function esSoloReportes(){ return !!miPerfil && miPerfil.rol==='reportes'; }
 function puedePedidos(){ return esAdmin() || esAdministracion(); }
-function puedeEscribir(){ return !miPerfil || miPerfil.rol==='admin' || miPerfil.rol==='coordinador'; }
-function esAdmin(){ return !miPerfil || miPerfil.rol==='admin'; }
+function puedeEscribir(){ return !miPerfil || ['admin','auditor_zona','coordinador'].includes(miPerfil.rol); }
+// v400 (Dirección, dic: «un auditor de zona que se encargue de sus 3 módulos»): el rol 'auditor_zona' hace lo mismo que Dirección, pero solo con los
+// módulos de su zona. esAdmin() = «manda en lo que ve» (Dirección o su auditor); esDireccion() = solo Dirección (usuarios, zona peligrosa, multas, maquinaria).
+// Lo que de verdad lo limita es la nube (sql/v400-auditor-de-zona.sql): solo le llegan los documentos de sus módulos. Aquí se recorta la lista MODULOS.
+function esAdmin(){ return !miPerfil || miPerfil.rol==='admin' || miPerfil.rol==='auditor_zona'; }
+function esAudZona(){ return !!miPerfil && miPerfil.rol==='auditor_zona'; }
+function esDireccion(){ return esAdmin() && !esAudZona(); }
 // Lo que capture un coordinador queda "pendiente" hasta que Dirección lo apruebe; lo de
 // Dirección (o traspasos, que siempre son inmediatos) se guarda ya "aprobado".
 // v294 (pedido por el usuario, temporal mientras se reestructura la app): «Modo automático». Todo lo que captura
@@ -54,7 +59,7 @@ function modoAutoMod(m){ if(m && typeof sisNuevoMod==='function' && sisNuevoMod(
   if(modoAuto && modoAuto.modulos && m in modoAuto.modulos) return !!modoAuto.modulos[m]; if(m in modoAutoLocal) return !!modoAutoLocal[m]; if(modoAuto && !modoAuto.modulos) return !!modoAuto.activo; return false; }
 let _modoAutoEspejo = false;
 async function modoAutoEspejar(x){
-  if(!esAdmin() || !x || !x.modulos) return;
+  if(!esDireccion() || !x || !x.modulos) return;
   for(const m of MODULOS){ try{ await db.collection('config').doc('modoAuto_'+m.nombre).set({modulo:m.nombre, tipo:'modoAuto', on:!!x.modulos[m.nombre], por:x.por||'', en:x.en||new Date().toISOString()}); }catch(e){} }
 }
 function modoAutoOn(m){ return modoAutoMod(m || (typeof modulo==='function' ? modulo() : '')); }
@@ -62,15 +67,16 @@ function modoAutoAlguno(){ return MODULOS.some(x=>modoAutoMod(x.nombre)); }
 // v296 (pedido por el usuario): el sistema nuevo (actas firmadas, material separado, hoja del día) se prende
 // POR MÓDULO, el día de su conteo inicial. Los módulos que aún no arrancan siguen viendo la app como antes.
 let sisNuevo = {modulos:{}};
-let sisNuevoLocal = {};
+let sisNuevoLocal = {}, sisNuevoDesde = {};
 function sisNuevoMod(m){ m = m || (typeof modulo==='function' ? modulo() : ''); if(sisNuevo && sisNuevo.modulos && sisNuevo.modulos[m]) return true; return !!sisNuevoLocal[m]; }
 async function sisNuevoPrender(mod, on, sinPin){
   if(!esAdmin()) return false;
   if(!sinPin){ if(!confirm(on ? `🆕 ¿Prender el sistema nuevo en ${mod}?\n\nSu coordinador empieza a ver: Hoja de separado, Material separado, Acta de regreso firmada y las actas.` : `¿Apagar el sistema nuevo en ${mod}?\n\nVuelve a ver la app como antes. Las actas ya firmadas se quedan guardadas.`)) return false;
-    const pin = prompt('🔒 Escribe el PIN de Dirección:'); if(pin===null) return false; if(pin!==(await getPinCero())) { alert('PIN incorrecto. No se cambió nada.'); return false; } }
+    const pin = prompt('🔒 Escribe '+elPin()+':'); if(pin===null) return false; if(!(await pinOk(pin))) { alert('PIN incorrecto. No se cambió nada.'); return false; } }
   const mods = Object.assign({}, (sisNuevo&&sisNuevo.modulos)||{}); if(on) mods[mod] = mods[mod] || new Date().toISOString(); else delete mods[mod];
   const x = {modulo:'_global', modulos:mods, por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()};
-  await db.collection('config').doc('sistemaNuevo').set(x); sisNuevo = x;
+  if(esAudZona()) sisNuevo = {modulos:mods}; else { await db.collection('config').doc('sistemaNuevo').set(x); sisNuevo = x; } // v400: el auditor solo escribe la copia de su módulo
+  sisNuevoLocal[mod] = !!on; if(on) sisNuevoDesde[mod] = mods[mod];
   // copia por módulo: el coordinador solo puede leer los documentos de su módulo
   await db.collection('config').doc('sisNuevo_'+mod).set({modulo:mod, tipo:'sistemaNuevo', on:!!on, desde:mods[mod]||null, por:x.por, en:x.en});
   return true;
@@ -154,13 +160,33 @@ let dModoComp=false, dFamiliaComp=null, dMueblesComp=[];
 let iSoloExtras=false; // v208: instalación de solo extras (zapateras, cajoneras…) sin modelo
 let iModoComp=false, iFamiliaComp=null, iMueblesComp=[];
 
-const MODULOS = [
+const MODULOS_TODOS = [
   {nombre:'Saltillo', region:'Coahuila', color:'#2f6fed', code:'S'},
   {nombre:'Escobedo', region:'Monterrey', color:'#2e7d4f', code:'E'},
   {nombre:'Apodaca', region:'Monterrey', color:'#e0791a', code:'A'},
   {nombre:'Guadalajara', region:'Jalisco', color:'#b3452c', code:'G'},
   {nombre:'Tlaquepaque', region:'Jalisco', color:'#7a4fb5', code:'T'},
+  {nombre:'Querétaro', region:'Querétaro', color:'#0e7490', code:'Q'}
 ];
+// v400: dos zonas. La 1 la lleva Dirección; la 2, su auditor. MODULOS = los que ve esta cuenta (al auditor se le recorta al entrar, perfilZonaAplicar);
+// MODULOS_TODOS = los 6, para decir a qué módulo se manda o de cuál llegó algo.
+const MODULOS = MODULOS_TODOS.slice();
+const ZONAS = {1:{n:'Zona 1', mods:['Saltillo','Escobedo','Apodaca'], alm:'__almacen'}, 2:{n:'Zona 2', mods:['Guadalajara','Tlaquepaque','Querétaro'], alm:'__almacen2'}};
+const zonaDe = m => ZONAS[2].mods.includes(m) ? 2 : 1;
+const zonaPerfilTxt = z => [...ZONAS[z].mods, '_zona'+z, ZONAS[z].alm].join(','); // lo que se guarda en su perfil: con eso la nube sabe qué puede ver
+let _dirZona = 1; // la zona que Dirección está viendo en Hoy
+function miZona(){ if(esAudZona()) return zonaDe(String(miPerfil.modulo||'').split(',')[0]); if(miPerfil && miPerfil.rol==='coordinador') return zonaDe(miPerfil.modulo); return _dirZona; }
+// Dónde guarda su auditor lo que Dirección guarda «para todos» (avisos que ya vio, lo que ya revisó…): en su zona, porque la nube no le deja escribir lo de todos.
+const modGlobal = k => esAudZona() ? '_zona'+miZona() : (k||'_global');
+const docZona = id => esAudZona() ? id+'_z'+miZona() : id;
+function perfilZonaAplicar(){
+  const mios = esAudZona() ? String(miPerfil.modulo||'').split(',').map(x=>x.trim()) : null;
+  const L = mios ? MODULOS_TODOS.filter(m=>mios.includes(m.nombre)) : MODULOS_TODOS.slice();
+  MODULOS.splice(0, MODULOS.length, ...L);
+  ALM = ZONAS[miZona()].alm;
+}
+const almDe = m => ZONAS[m===ZONAS[2].alm ? 2 : zonaDe(m)].alm; // el almacén de la zona de ese módulo
+const nMods = () => esAudZona() ? 'Tus '+MODULOS.length+' módulos' : 'Los '+MODULOS.length+' módulos', nModsM = () => esAudZona() ? 'tus '+MODULOS.length+' módulos' : 'los '+MODULOS.length+' módulos';
 // Fecha de hoy en hora local (AAAA-MM-DD).
 function fechaHoyLocal(){ return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10); }
 // ¿Dirección abrió el conteo del almacén HOY para este módulo? (se cierra solo al cambiar el día)
@@ -236,7 +262,7 @@ function renderModBar(){
   const m = MODULOS.find(x=>x.nombre===moduloActual);
   if(esAdmin()){ // Dirección (v178): "Dirección · los 5 módulos" o "📍 Módulo · ‹ Volver a Dirección"
     $('#modbar').innerHTML = (dirModo || !m)
-      ? `<button class="modpill" style="background:#5b21b6" onclick="irElegirModulo('home')">🏢 Dirección · los 5 módulos</button>`
+      ? `<button class="modpill" style="background:#5b21b6" onclick="irElegirModulo('home')">🏢 ${esAudZona() ? ZONAS[miZona()].n+' · '+nModsM() : 'Dirección · '+nModsM()}</button>`
       : `<button class="modpill" style="background:${m.color}" onclick="setView('home')">📍 ${m.nombre}</button><button class="modpill" style="background:#fff;color:#4c1d95;margin-left:6px" onclick="volverDireccion()">‹ Volver a Hoy</button>`;
     return;
   }
@@ -300,7 +326,7 @@ try{ if(window.ResizeObserver){ const ro = new ResizeObserver(ajustarNavSticky);
 // Se ve en Inicio; si en el servidor ya hay una versión más nueva, sale un aviso para actualizar con
 // un toque (borra lo guardado de la versión vieja y recarga). Cada usuario deja registrada su versión
 // para que Dirección vea quién trae una versión vieja.
-const APP_VERSION = 'v399';
+const APP_VERSION = 'v400';
 const numVersion = v => Number(String(v||'').replace(/\D/g,''))||0;
 let versionServidor = null;
 async function revisarVersion(){
@@ -327,7 +353,7 @@ async function actualizarApp(){
 async function registrarVersionUsuario(){
   try{
     const email = getCurrentUserEmail ? getCurrentUserEmail() : ''; if(!email || esSoloLectura() || esSoloReportes()) return; // v262: 'Solo reportes' no escribe nada
-    await db.collection('versiones').doc(email).set({email, modulo: (miPerfil&&miPerfil.modulo) || modulo() || '', rol:(miPerfil&&miPerfil.rol)||'', version:APP_VERSION, fecha:new Date().toISOString()});
+    await db.collection('versiones').doc(email).set({email, modulo: esAudZona() ? modGlobal() : (miPerfil&&miPerfil.modulo) || modulo() || '', rol:(miPerfil&&miPerfil.rol)||'', version:APP_VERSION, fecha:new Date().toISOString()});
   }catch(e){}
 }
 setInterval(revisarVersion, 10*60*1000);
@@ -349,7 +375,7 @@ async function init(){
     moduloActual = miPerfil.modulo;
     localStorage.setItem('am_modulo', moduloActual);
   }
-  if(!moduloActual && esAdmin() && MODULOS.length){ moduloActual = MODULOS[0].nombre; localStorage.setItem('am_modulo', moduloActual); }
+  if((!moduloActual || (esAudZona() && !MODULOS.some(m=>m.nombre===moduloActual))) && esAdmin() && MODULOS.length){ moduloActual = MODULOS[0].nombre; localStorage.setItem('am_modulo', moduloActual); }
   renderModBar();
   if(!moduloActual){ showPicker(); return; }
   // Al iniciar sesión por primera vez el menú quedaba oculto (lo esconde la pantalla de login) y
@@ -484,7 +510,7 @@ async function loadStock(){
     }));
   }catch(e){}
   try{ // v392: vacaciones de cada módulo (al coordinador solo le llega la del suyo)
-    sub(db.collection('config').onSnapshot(snap=>{ const n = {}; snap.docs.forEach(d=>{ const x = d.data()||{}; if(x.tipo==='vacaciones' && x.modulo) n[x.modulo] = x.rangos||[]; });
+    sub(db.collection('config').onSnapshot(snap=>{ const n = {}; zonaConfig(snap); snap.docs.forEach(d=>{ const x = d.data()||{}; if(x.tipo==='vacaciones' && x.modulo) n[x.modulo] = x.rangos||[]; });
       if(JSON.stringify(n)!==JSON.stringify(vacMap)){ vacMap = n; if(current==='home') renderHomeLuego(); } }));
   }catch(e){}
   try{
@@ -513,7 +539,7 @@ async function loadStock(){
   }catch(e){}
   try{
     // Avance de auditoría en internet (v180): Dirección ve los suyos; el coordinador, el de su módulo.
-    if(esAdmin() || esCoordinador()) sub(db.collection('borradores').where('modulo','==', esCoordinador() ? modulo() : '_direccion').onSnapshot(snap=>{
+    if(esAdmin() || esCoordinador()) sub(db.collection('borradores').where('modulo','==', esCoordinador() ? modulo() : modGlobal('_direccion')).onSnapshot(snap=>{
       borradoresNube = {}; snap.docs.forEach(d=>{ borradoresNube[d.id] = {id:d.id, ...d.data()}; });
       if(current==='aud' && audRevisarNube()) renderAud();
       if(current==='home') renderHomeLuego();
@@ -705,12 +731,13 @@ async function getPinCero(){
   }catch(e){ return PIN_CERO_DEFECTO; }
 }
 async function cambiarPinCero(){
+  if(esAudZona()) return pinMiAbrir();
   if(!esAdmin()) return alert('Solo el administrador puede cambiar el PIN.');
   const actual = await getPinCero();
   const nuevo = prompt('Nuevo PIN para "poner en cero" (numérico, 4 dígitos o más):', actual);
   if(nuevo===null) return;
   if(!/^\d{4,}$/.test(nuevo)) return alert('El PIN debe ser numérico, de al menos 4 dígitos.');
-  try{ await db.collection('config').doc('pin_cero').set({pin:nuevo}); alert('PIN actualizado.'); }
+  try{ await db.collection('config').doc('pin_cero').set({pin:nuevo}); await pinPoner(nuevo, ZONAS[1].mods); alert('PIN actualizado. También sirve en los celulares de tus coordinadores.'); } // v400: antes, en su celular seguía valiendo el de fábrica
   catch(e){ alert('Error: '+e.message); }
 }
 
@@ -731,10 +758,9 @@ function ceroModulo(){
   document.body.appendChild(ov);
 }
 async function ceroSoloInventario(){
-  const pin = prompt('Ingresa el PIN de administrador para confirmar:');
+  const pin = prompt('Escribe '+elPin()+' para confirmar:');
   if(pin===null) return;
-  const pinGuardado = await getPinCero();
-  if(pin!==pinGuardado) return alert('PIN incorrecto. No se puso en cero el inventario.');
+  if(!(await pinOk(pin))) return alert('PIN incorrecto. No se puso en cero el inventario.');
   if(!confirm('¿Poner en CERO el inventario de '+modulo()+'? Esto no borra el historial, pero el stock actual de este módulo partirá de 0. Los demás módulos no se afectan.')) return;
   try{ await db.collection('resets').doc(modulo()).set({modulo:modulo(), fecha:new Date().toISOString()}); alert('Inventario de '+modulo()+' reiniciado a cero.'); }
   catch(e){ alert('Error: '+e.message); }
@@ -750,9 +776,9 @@ async function registrarCambioInicial(it, docNuevo, origen){
   }catch(e){}
 }
 async function pedirPinAdmin(que){
-  const pin = prompt('🔒 El stock inicial está bloqueado.\n\nEscribe el PIN de Dirección para '+que+':');
+  const pin = prompt('🔒 El stock inicial está bloqueado.\n\nEscribe '+elPin()+' para '+que+':');
   if(pin===null) return false;
-  if(pin!==(await getPinCero())){ alert('PIN incorrecto. No se cambió nada.'); return false; }
+  if(!(await pinOk(pin))){ alert('PIN incorrecto. No se cambió nada.'); return false; }
   return true;
 }
 async function editInicial(itemId){
@@ -788,6 +814,7 @@ function setView(v){
   // v335 (pedido por el usuario): Dirección como auditor también puede hacer el CONTEO INICIAL (y el simulador) en un módulo del sistema nuevo.
   if(v!=='aud') _audConteoDir = false;
   if(v==='aud' && esAdmin() && !_audConteoDir && audTipo!=='simulacion' && typeof sisNuevoMod==='function' && sisNuevoMod(modulo()) && typeof audVAbrir==='function'){ v = 'home'; setTimeout(()=>audVAbrir(), 60); }
+  if(esAudZona() && ZONA_NO.includes(v)) return alert('Eso lo maneja Dirección. Si lo ocupas, mándale un mensaje con «Preguntar a Dirección» en tu 🏠 Hoy.'); // v400
   current=v; if(v!=='inst') ptPre = null; // v399
   if(esSoloLectura() && ['mov','inst','trasp','pend','mas','pzenc','gas'].includes(v)){
     document.querySelectorAll('#nav button[data-v]').forEach(b=>b.classList.toggle('active',b.dataset.v===v));
@@ -805,6 +832,7 @@ function setView(v){
   if(v==='sal'){ salCache=null; renderSalidas(); }
   if(v==='herr'){ herrCache=null; renderHerr(); }
   if(v==='alm'){ herrCache=null; renderAlmacen(); }
+  if(v==='arr') renderArr(); // v400
   if(v==='herrapr'){ herrCache=null; renderHerrApr(); }
   if(v==='veh'){ vehCache=null; renderVeh(); }
   if(v==='ferrec') renderFerRec();
@@ -1486,7 +1514,7 @@ function renderHome(){
   t('cajas','Ver inventario','Cuánto hay de cada cosa',"irA('inv')",'mat');
   if(esAdministracion()){
     const enCaminoT = pedidos.filter(pedidoEnCamino).length;
-    t('camion','Pedidos en camino', enCaminoT?enCaminoT+' pedido(s) de los 5 módulos':'No hay nada en camino',"pedSub='camino';irA('ped')",'ped', enCaminoT?{k:'num',t:String(enCaminoT)}:null);
+    t('camion','Pedidos en camino', enCaminoT?enCaminoT+' pedido(s) de '+nModsM():'No hay nada en camino',"pedSub='camino';irA('ped')",'ped', enCaminoT?{k:'num',t:String(enCaminoT)}:null);
     t('mas','Nuevo pedido','Subir material que va a llegar',"pedSub='nuevo';irA('ped')",'ped');
     t('lista','Falta por entregar','Reporte por módulo',"pedSub='faltan';irA('ped')",'ped');
     t('barras','Entradas y hojas','Por módulo: diario o por fechas',"irA('admrep')",'ped');
@@ -1497,9 +1525,9 @@ function renderHome(){
     // y Usuarios en ⚙️ Configuración.
     t('capas','Sobrantes','Material que regresó sin instalar',"irA('sob')",'mat');
     t('aprobar','Aprobaciones','Revisar lo que capturaron',"irA('apr')",'dir');
-    t('mapa','Los 5 módulos','Cuánto hay en cada uno',"irA('todos')",'dir');
+    t('mapa',nMods(),'Cuánto hay en cada uno',"irA('todos')",'dir');
   }
-  if(esSoloLectura()) t('mapa','Los 5 módulos','Cuánto hay en cada uno',"irA('todos')",'dir');
+  if(esSoloLectura()) t('mapa',nMods(),'Cuánto hay en cada uno',"irA('todos')",'dir');
   if(esSoloLectura() && !esAdministracion()) t('reloj','Historial','Auditorías y faltantes',"irA('hist')",'dir');
   if(esSoloLectura() && !esAdministracion()) t('lista','Reportes de instalaciones','Salida y cierre de cada módulo, aquí mismo',"repRiDia=fechaHoyLocal();repRiCache=null;repAbrir('rinstDir')",'dir');
   t('barras','Reportes', esAdmin() ? 'Del día, material, módulos…' : 'Reporte del día en PDF',"irA('rep')", (esAdmin()||esSoloLectura()) ? 'dir' : 'dia');
@@ -1646,7 +1674,7 @@ const PROVEEDORES = [
   {n:'Home Depot', s:'Bastidores'}, {n:'Ferretería Vadel', s:'Herrajes'}, {n:'Ferretería Legos', s:'Herrajes'}
 ];
 function origenEntradaHtml(){
-  const otros = MODULOS.map(m=>m.nombre).filter(n=>n!==modulo());
+  const otros = MODULOS_TODOS.map(m=>m.nombre).filter(n=>n!==modulo());
     const b = (k, ic, t, sub) => `<button class="tipobtn ${movOrigen===k?'on':''}" onclick="movOrigen='${k}';renderMov()"><span class="tipo-ic">${ic}</span><span><strong>${t}</strong><br><small>${sub}</small></span></button>`;
   return `<div style="margin-top:14px;padding:12px;border-radius:14px;border:2px solid ${movOrigen?'var(--line)':'#e0791a'}">
     <strong>📍 ¿De dónde viene? <span style="color:var(--bad)">*</span></strong>
@@ -1680,7 +1708,7 @@ function entradasDe(lista){ return lista.filter(m=>m.tipo==='entrada' && m.estad
 // regresar, se usa Traspaso (ese sí deja deuda). También: regreso a proveedor u otro destino.
 let movDestino = '', movDestMod = '', movDestProv = '', movDestProvOtra = false, movDestOtro = '';
 function destinoSalidaHtml(){
-  const otros = MODULOS.map(m=>m.nombre).filter(n=>n!==modulo());
+  const otros = MODULOS_TODOS.map(m=>m.nombre).filter(n=>n!==modulo());
   const b = (k, ic, t, sub, js) => `<button class="tipobtn ${movDestino===k?'on':''}" onclick="${js||`movDestino='${k}';renderMov()`}"><span class="tipo-ic">${ic}</span><span><strong>${t}</strong><br><small>${sub}</small></span></button>`;
   return `<div style="margin-top:14px;padding:12px;border-radius:14px;border:2px solid ${movDestino?'var(--line)':'#e0791a'}">
     <strong>📍 ¿A dónde va? <span style="color:var(--bad)">*</span></strong>
@@ -1794,7 +1822,7 @@ async function renderSalidas(){
       <p class="hint">Lo que se fue a otros módulos o se regresó a proveedores.</p>
       <div class="chips" style="margin-top:8px">${chip('hoy','Hoy')}${chip('semana','Esta semana')}${chip('pasada','Semana pasada')}${chip('rango','🗓️ De tal fecha a tal fecha')}</div>
       ${salRango==='rango'?`<div class="grid2" style="margin-top:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div><label class="hint">Desde</label><input type="date" value="${d1}" style="min-width:0;width:100%" onchange="salDesde=this.value;renderSalidas()"></div><div><label class="hint">Hasta</label><input type="date" value="${d2}" style="min-width:0;width:100%" onchange="salHasta=this.value;renderSalidas()"></div></div>`:`<p class="hint" style="margin:6px 0 0">Del ${fCorta(d1)} al ${fCorta(d2)}</p>`}
-      ${mods.length>1?`<select style="margin-top:8px" onchange="salMod=this.value;renderSalidas()">${mods.map(m=>`<option value="${m}" ${salMod===m?'selected':''}>${m==='__todos'?'Los 5 módulos':m}</option>`).join('')}</select>`:''}
+      ${mods.length>1?`<select style="margin-top:8px" onchange="salMod=this.value;renderSalidas()">${mods.map(m=>`<option value="${m}" ${salMod===m?'selected':''}>${m==='__todos'?nMods():m}</option>`).join('')}</select>`:''}
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="flex:1" onclick="generarSalidasPDF()">📄 Descargar PDF</button><button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="salCache=null;renderSalidas()">🔄 Actualizar</button></div>
     </div>
     <div class="card"><strong>${base.length} salida(s)</strong>
@@ -1808,7 +1836,7 @@ async function generarSalidasPDF(){
   const sals = salCache.filter(m=>(salMod==='__todos' || m.modulo===salMod) && diaLocal(m.fecha)>=d1 && diaLocal(m.fecha)<=d2).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
   const { jsPDF } = window.jspdf; const doc = new jsPDF();
   const L = 14, W = 182, pageH = doc.internal.pageSize.getHeight();
-  const modTxt = salMod==='__todos' ? 'Los 5 módulos' : 'Módulo '+salMod;
+  const modTxt = salMod==='__todos' ? nMods() : 'Módulo '+salMod;
   const rango = d1===d2 ? fCorta(d1) : `del ${fCorta(d1)} al ${fCorta(d2)}`;
   doc.setFillColor(176,58,46); doc.rect(0,0,210,24,'F'); doc.setFillColor(255,211,77); doc.rect(0,24,210,1.6,'F');
   doc.setTextColor(255,255,255); doc.setFont(undefined,'bold'); doc.setFontSize(15); doc.text('Salidas de material', L, 11);
@@ -1856,7 +1884,7 @@ async function renderEntradas(){
       <p class="hint">Lo que llegó de proveedores, separado de lo que mandaron otros módulos.</p>
       <div class="chips" style="margin-top:8px">${chip('hoy','Hoy')}${chip('semana','Esta semana')}${chip('mes','Este mes')}${chip('rango','Otras fechas')}</div>
       ${entrRango==='rango'?`<div class="grid2" style="margin-top:8px"><div><label class="hint">Desde</label><input type="date" value="${d1}" onchange="entrDesde=this.value;renderEntradas()"></div><div><label class="hint">Hasta</label><input type="date" value="${d2}" onchange="entrHasta=this.value;renderEntradas()"></div></div>`:`<p class="hint" style="margin:6px 0 0">Del ${fCorta(d1)} al ${fCorta(d2)}</p>`}
-      ${mods.length>1?`<select style="margin-top:8px" onchange="entrMod=this.value;renderEntradas()">${mods.map(m=>`<option value="${m}" ${entrMod===m?'selected':''}>${m==='__todos'?'Los 5 módulos':m}</option>`).join('')}</select>`:''}
+      ${mods.length>1?`<select style="margin-top:8px" onchange="entrMod=this.value;renderEntradas()">${mods.map(m=>`<option value="${m}" ${entrMod===m?'selected':''}>${m==='__todos'?nMods():m}</option>`).join('')}</select>`:''}
     </div>
     <div class="subtabs">${tab('proveedor')}${tab('modulo')}${tab('otro')}</div>
     ${porCat.length ? porCat.map(({c, ms})=>{ const col = colorCat(c);
@@ -1920,10 +1948,10 @@ async function renderAdmRep(){
   const chipM = (k, t) => `<button class="chip ${admMod===k?'on':''}" onclick="admMod='${k}';renderAdmRep()">${t}</button>`;
   $('#main').innerHTML = `<div class="card"><div style="font-size:17px;font-weight:800">📊 Entradas y hojas por módulo</div>
       <p class="hint">Lo que entró (de proveedores y de otros módulos) y las hojas completas que tiene cada módulo ahorita.</p>
-      <div class="chips" style="margin-top:8px">${MODULOS.map(m=>chipM(m.nombre, m.nombre)).join('')}${chipM('__todos','Los 5')}</div>
+      <div class="chips" style="margin-top:8px">${MODULOS.map(m=>chipM(m.nombre, m.nombre)).join('')}${chipM('__todos','Los '+MODULOS.length)}</div>
       <div class="subtabs" style="margin-top:10px"><button class="${esHoy?'active':''}" onclick="admRango='hoy';renderAdmRep()">📅 Hoy</button><button class="${!esHoy?'active':''}" onclick="admRango='rango';renderAdmRep()">🗓️ De tal fecha a tal fecha</button></div>
       ${!esHoy?`<div class="grid2"><div><label class="hint">Desde</label><input type="date" value="${d1}" onchange="admDesde=this.value;renderAdmRep()"></div><div><label class="hint">Hasta</label><input type="date" value="${d2}" onchange="admHasta=this.value;renderAdmRep()"></div></div>`:''}
-      <p class="hint" style="margin:8px 0 0"><strong>${periodoTxt}</strong>${mods.length>1?' · los 5 módulos':''}</p>
+      <p class="hint" style="margin:8px 0 0"><strong>${periodoTxt}</strong>${mods.length>1?' · '+nModsM():''}</p>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="flex:1" onclick="generarReporteModuloPDF()">📄 Descargar PDF</button><button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="admCache=null;renderAdmRep()">🔄 Actualizar</button></div></div>
     <div class="card"><strong>📥 Entradas ${d1===d2?(esHoy?'de hoy':'del '+fCorta(d1)):'del periodo'}</strong>
       <div class="movlist">${bloqueOrigen('proveedor','🏭 De proveedores','#16804a')}${bloqueOrigen('modulo','🔄 De otros módulos','#b46e0a')}${ents.some(m=>m._o.tipo==='otro')?bloqueOrigen('otro','📦 Otras entradas','#6e7484'):''}</div></div>
@@ -1991,7 +2019,7 @@ async function generarReporteModuloPDF(){
   const filename = `entradas-hojas-${admMod==='__todos'?'5-modulos':admMod}-${d1}${d1!==d2?'_'+d2:''}.pdf`;
   const blob = doc.output('blob');
   if(navigator.canShare && navigator.canShare({ files:[new File([blob], filename, {type:'application/pdf'})] })){
-    try{ await navigator.share({ files:[new File([blob], filename, {type:'application/pdf'})], title:'Entradas y hojas', text:`Entradas y hojas · ${admMod==='__todos'?'5 módulos':admMod} · ${rango}` }); return; }catch(e){}
+    try{ await navigator.share({ files:[new File([blob], filename, {type:'application/pdf'})], title:'Entradas y hojas', text:`Entradas y hojas · ${admMod==='__todos'?nModsM():admMod} · ${rango}` }); return; }catch(e){}
   }
   doc.save(filename);
 }
@@ -2291,7 +2319,7 @@ const HERR_COMPRA_MOT = {nohabia:'🏢 No había en almacén', urgente:'⏱️ U
 const HERR_REG_MOT = {danada:'🔴 Dañada / ya no sirve', renovacion:'🟢 Sirve, se renovó', noocupa:'⚪ Ya no se ocupa', otro:'✏️ Otro'};
 const HERR_MERMA_MOT = {sinarreglo:'Ya no tiene arreglo', caro:'Sale más caro repararla', otro:'✏️ Otro'};
 const herrMotTxt = (M, k, txt) => { const s = String(M[k]||k||'').replace(/^[^A-Za-zÁÉÍÓÚáéíóúÑñ0-9]+\s*/,''); return k==='otro' ? (txt||'Otro') : s+(txt?' · "'+txt+'"':''); };
-const HERR_COLOR = '#c2410c', HERR_RGB = [194,65,12], ALM = '__almacen';
+const HERR_COLOR = '#c2410c', HERR_RGB = [194,65,12]; let ALM = '__almacen'; // v400: cada zona tiene su almacén (perfilZonaAplicar)
 function esAuditor(){ return !!miPerfil && miPerfil.rol==='auditor'; }
 function puedeAprobarHerr(){ return esAdmin() || esAuditor(); }
 function puedeCapturarHerr(){ return esAdmin() || esAuditor() || esCoordinador(); }
@@ -2299,7 +2327,7 @@ let herrTab = 'inst', herrCache = null, herrForm = null, herrEnt = null, herrEdi
 async function herrCargar(force){
   if(herrCache && !force) return herrCache;
   const [t, m, i] = await Promise.all(['herramientas','herrMovs','herrInstaladores'].map(c=>db.collection(c).get()));
-  const rows = s => s.docs.map(d=>({id:d.id, ...d.data()}));
+  const otroAlm = ALM===ZONAS[2].alm ? ZONAS[1].alm : ZONAS[2].alm, rows = s => s.docs.map(d=>({id:d.id, ...d.data()})).filter(x=>x.modulo!==otroAlm); // v400: el almacén de la otra zona no se mezcla
   const todas = rows(t);
   const fixes = [];
   todas.forEach(x=>{ const c = herrMarcaCanon(x.marca||''); if(x.marca && c!==x.marca){ fixes.push(x); x.hist = (x.hist||[]).concat([{f:new Date().toISOString(), t:`Marca "${x.marca}" se reconoció como ${c}`}]); x.marca = c; } });
@@ -2939,7 +2967,7 @@ async function herrCancelarEnvio(toolId){
   if(!confirm(`¿Cancelar el envío de ${herrDesc(t)} a ${t.modulo}? Regresa a tu almacén.`)) return;
   const now = new Date().toISOString(), mod = t.modulo;
   const m = D.movs.find(x=>x.tipo==='entrega' && (x.id===t.envioMov || (x.datos||{}).nuevoToolId===t.id));
-  Object.assign(t, {modulo:ALM, lugar:'almacen', origen:'', origenMotivo:'', origenFecha:'', envioMov:'', envioLote:'', desde:now});
+  Object.assign(t, {modulo:almDe(t.modulo), lugar:'almacen', origen:'', origenMotivo:'', origenFecha:'', envioMov:'', envioLote:'', desde:now});
   t.hist = (t.hist||[]).concat([{f:now, t:`↩️ Se canceló el envío a ${mod}; regresó al almacén · ${herrQuien()}`}]); await herrPut(t);
   if(m){ m.estado = 'cancelado'; m.fechaAprob = now; await db.collection('herrMovs').doc(m.id).set(m); }
   herrCache = null; toast('Envío cancelado'); renderAlmacen();
@@ -2993,7 +3021,7 @@ async function herrRecibir(movId){
   const D = await herrCargar(true); const m = D.movs.find(x=>x.id===movId); if(!m || m.estado!=='pendiente') return;
   const d = m.datos, now = new Date().toISOString(); const t = D.tools.find(x=>x.id===d.toolId);
   if(!confirm(`¿Ya recibiste ${d.cantidad>1?d.cantidad+' ':''}${d.desc} de ${m.modulo}?`)) return;
-  if(t){ Object.assign(t, {modulo:ALM, lugar:'almacen', instId:'', instNombre:'', area:'', estado:d.estadoVuelta, nota:d.estadoVuelta==='descompuesta'?(d.nota||'Dañada'):'', enCamino:'', desde:now, origen:'', origenMotivo:''});
+  if(t){ Object.assign(t, {modulo:almDe(m.modulo), lugar:'almacen', instId:'', instNombre:'', area:'', estado:d.estadoVuelta, nota:d.estadoVuelta==='descompuesta'?(d.nota||'Dañada'):'', enCamino:'', desde:now, origen:'', origenMotivo:''});
     t.hist = (t.hist||[]).concat([{f:now, t:`📥 Regresó al almacén de ${m.modulo} (${d.quien||''}) · ${d.estadoVuelta==='descompuesta'?'dañada':'sirve'} · recibió ${herrQuien()}${esAuditor()?' (Auditor)':''}`}]); await herrPut(t); }
   Object.assign(m, {estado:'aprobado', recibidoPor:getCurrentUserEmail?getCurrentUserEmail():'', recibidoRol:esAuditor()?'auditor':'direccion', fechaRecibido:now, aprobadoPor:getCurrentUserEmail?getCurrentUserEmail():'', fechaAprob:now});
   await db.collection('herrMovs').doc(m.id).set(m); herrCache = null; toast('✅ Recibida en el almacén'); renderAlmacen();
@@ -3520,9 +3548,9 @@ function ferQtyHtml(k, i, o, N){
 async function ferGuardarCaja(id){
   { const it0 = CATALOGO.find(i=>i.id===id); if(it0 && /^(cajas|bolsitas)/.test(it0.unidad||'')) return alert(it0.nombre+' ya se cuenta por bolsitas en los módulos (1 bolsita = 100). Captúralo en bolsitas, no en piezas.'); }
   const el = document.getElementById('fercfg-'+id), N = Math.max(0, Math.round(Number(el && el.value)||0));
-  const D = await herrCargar(true), doc = (D.fer||[]).find(x=>x.tipo==='ferConfig') || {id:'ferConfig', tipo:'ferConfig', modulo:ALM, estado:'aprobado', siempre:true, datos:{cajas:{}}};
+  const D = await herrCargar(true), doc = (D.fer||[]).find(x=>x.tipo==='ferConfig') || {id:ferCfgId(), tipo:'ferConfig', modulo:ALM, estado:'aprobado', siempre:true, datos:{cajas:{}}};
   doc.datos = doc.datos||{}; doc.datos.cajas = Object.assign({}, doc.datos.cajas||{}); if(N>0) doc.datos.cajas[id] = N; else delete doc.datos.cajas[id]; doc.fecha = new Date().toISOString();
-  try{ await db.collection('herrMovs').doc('ferConfig').set(doc); }catch(e){ return alert('Error: '+e.message); }
+  try{ await db.collection('herrMovs').doc(doc.id||ferCfgId()).set(doc); }catch(e){ return alert('Error: '+e.message); }
   if(ferForm){ ferForm.cfgId = ''; delete (ferForm.cajas||{})[id]; } herrCache = null; toast(N>0?`📦 Ahora se cuenta por caja de ${N}`:'Se cuenta por pieza'); renderAlmacen();
 }
 // Artículos nuevos de ferretería (confirmado por el usuario): colores o herrajes que no vienen en la
@@ -3564,14 +3592,15 @@ async function ferGuardarNuevo(){
   const n = ferForm && ferForm.nuevo; if(!n) return; const nombre = ferNomNuevo(n).replace(/\s+/g,' ').trim();
   if(!String(n.txt||'').trim()) return alert(n.cat==='Herrajes'?'Escribe el nombre del herraje.':'Escribe el color o nombre.');
   const igual = ferItems().find(i=>i.id!==n.editId && slug(i.nombre)===slug(nombre)); if(igual) return alert(`"${igual.nombre}" ya está en la lista de ${igual.cat}.`);
-  const D = await herrCargar(true), doc = (D.fer||[]).find(x=>x.tipo==='ferConfig') || {id:'ferConfig', tipo:'ferConfig', modulo:ALM, estado:'aprobado', siempre:true, datos:{cajas:{}}};
+  const D = await herrCargar(true), doc = (D.fer||[]).find(x=>x.tipo==='ferConfig') || {id:ferCfgId(), tipo:'ferConfig', modulo:ALM, estado:'aprobado', siempre:true, datos:{cajas:{}}};
   doc.datos = doc.datos||{}; doc.datos.nuevos = (doc.datos.nuevos||[]).slice(); doc.datos.cajas = Object.assign({}, doc.datos.cajas||{}); doc.fecha = new Date().toISOString();
   let id = n.editId;
   if(id){ const x = doc.datos.nuevos.find(y=>y.id===id); if(x){ x.nombre = nombre; x.unidad = n.uni; } }
   else { id = 'fx_'+slug(nombre)+'_'+Math.random().toString(36).slice(2,6); doc.datos.nuevos.push({id, cat:n.cat, nombre, unidad:n.uni, fecha:doc.fecha, creadoPor:herrQuien()}); const N = Math.round(Number(n.caja)||0); if(N>0) doc.datos.cajas[id] = N; }
-  try{ await db.collection('herrMovs').doc('ferConfig').set(doc); }catch(e){ return alert('Error: '+e.message); }
+  try{ await db.collection('herrMovs').doc(doc.id||ferCfgId()).set(doc); }catch(e){ return alert('Error: '+e.message); }
   ferForm.cat = n.cat; ferForm.nuevo = null; herrCache = null; toast(n.editId?'✅ Nombre cambiado':`✅ "${nombre}" agregado a ${n.cat}`); await herrCargar(true); renderAlmacen();
 }
+const ferCfgId = () => ALM===ZONAS[2].alm ? 'ferConfig_z2' : 'ferConfig'; // v400
 const ferEsTipo = t => t==='ferEntrada' || t==='ferEnvio' || t==='ferConfig' || t==='ferAjuste';
 // v282: ferAjuste = corrección de Dirección (q con signo: + si había más, − si había menos).
 function ferStock(D){ const s = {}; (D.fer||[]).forEach(m=>{ if(m.estado==='cancelado' || m.tipo==='ferConfig') return; const sg = (m.tipo==='ferEntrada' || m.tipo==='ferAjuste') ? 1 : -1; ((m.datos||{}).items||[]).forEach(x=>{ s[x.itemId] = (s[x.itemId]||0) + sg*(Number(x.q)||0); }); }); return s; }
@@ -4785,7 +4814,7 @@ function audDatosBorrador(){ return {auditCapturas, auditDesglose, auditMelFuera
 function subirBorradorNube(mod, datos){
   if(datos.audTipo==='simulacion' || esSoloLectura()) return;
   const id = idBorradorNube(mod);
-  _nubePend[id] = {modulo: esCoordinador() ? mod : '_direccion', mod, datos: JSON.stringify(datos), cambio: datos.cambio, device: AUD_DEV, quien: (getCurrentUserEmail?getCurrentUserEmail():'')};
+  _nubePend[id] = {modulo: esCoordinador() ? mod : modGlobal('_direccion'), mod, datos: JSON.stringify(datos), cambio: datos.cambio, device: AUD_DEV, quien: (getCurrentUserEmail?getCurrentUserEmail():'')};
   if(_nubeTimer[id]) return;
   _nubeTimer[id] = setTimeout(()=>subirBorradorNubeYa(id), Math.max(0, 20000 - (Date.now()-(_nubeUlt[id]||0))));
 }
@@ -5766,7 +5795,7 @@ function conteoAdminCardHtml(){
   return `<details class="card" id="conteo-admin" ${Object.keys(conteoMap).some(k=>conteoAbiertoHoy(k)&&!conteoCierreHoy(k))?'open':''}>
     <summary><strong>📋 Conteo del almacén para coordinadores</strong></summary>
     <p class="hint">Abre el conteo y el coordinador verá <strong>"Conteo del almacén"</strong> en su Inicio <strong>solo hoy</strong>. Cuenta a ciegas y, al enviarlo, se cierra. Te llega al Historial para que lo uses como stock inicial.</p>
-    <button class="btn" style="width:100%;margin-bottom:8px" onclick="abrirConteo(MODULOS.map(m=>m.nombre),true)">Abrir hoy en los 5 módulos</button>
+    <button class="btn" style="width:100%;margin-bottom:8px" onclick="abrirConteo(MODULOS.map(m=>m.nombre),true)">Abrir hoy en ${nModsM()}</button>
     <div class="movlist">${filas}</div>
   </details>`;
 }
@@ -6564,7 +6593,7 @@ async function audPzArrancar(id){
   if(a.aplicada) return alert(`Esta auditoría ya se aplicó al inventario.\n\nEl orden es: 1) guardar la auditoría, 2) arrancar el sistema de piezas, 3) aplicarla.\n\nVuelve a abrirla para corregir (🔓) y sigue ese orden, o haz el arranque desde la próxima auditoría.`);
   if(!confirm(`✂️ Arrancar el sistema de piezas de ${a.modulo} desde la auditoría del ${new Date(a.fecha).toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'})}.\n\n• Lo contado (piezas, armados y retazo) queda como punto de partida.\n• Empieza en REAL: lo que se tire al cortar se descuenta del cortado (media hoja o menos se aprueba solo; más, te llega a ti).\n• Desde el siguiente día, el coordinador captura la hoja de corte después de su cierre.\n• Hazlo DESPUÉS del cierre del turno de ese día y ANTES de aplicar la auditoría.${c.activo?'\n\n⚠️ '+a.modulo+' ya tenía un arranque anterior: se reemplaza por esta auditoría (no se borra nada).':''}\n\n¿Continuar?`)) return;
   const pin = prompt('Escribe tu PIN de administrador:'); if(pin===null) return;
-  if(String(pin).trim()!==String(await getPinCero())) return alert('PIN incorrecto. No se cambió nada.');
+  if(!(await pinOk(pin))) return alert('PIN incorrecto. No se cambió nada.');
   await pzpArrancarDesde(a.modulo, id, 'auditoria');
   _hcCfg = {};
   try{ await audRevaluarMedida(a); }catch(e){ alert('Ojo: no se pudo revaluar la auditoría con medida + sierra: '+e.message); }
@@ -6574,7 +6603,7 @@ async function audPzModo(mod, modo){
   if(!esAdmin()) return;
   if(!confirm(modo==='real' ? `✂️ Pasar ${mod} a REAL.\n\nDesde ahora, lo que se tire al cortar (según la hoja de corte) se descuenta del cortado.\n¿Continuar?` : `🎓 Pasar ${mod} a PRÁCTICA.\n\nLas hojas de corte siguen, pero ya no descuentan nada del inventario oficial. Lo ya descontado se queda.\n¿Continuar?`)) return;
   const pin = prompt('Escribe tu PIN de administrador:'); if(pin===null) return;
-  if(String(pin).trim()!==String(await getPinCero())) return alert('PIN incorrecto. No se cambió nada.');
+  if(!(await pinOk(pin))) return alert('PIN incorrecto. No se cambió nada.');
   try{ const d = await db.collection('piezasPrueba').doc('cfg_'+mod).get(); const c = d && d.data ? d.data() : null; if(!c || !c.activo) return alert('Ese módulo no tiene arrancado el sistema de piezas.');
     const ahora = new Date().toISOString(), quien = getCurrentUserEmail?getCurrentUserEmail():'';
     await db.collection('piezasPrueba').doc('cfg_'+mod).set(Object.assign({}, c, {modo, historial:(c.historial||[]).concat([{accion:'modo_'+modo, en:ahora, por:quien}])}));
@@ -6770,9 +6799,9 @@ async function borrarAuditoria(id){
     ? `\n\n⚠️ Esta auditoría YA SE APLICÓ al inventario. Al borrarla también se deshacen sus ${ajustes.length} ajuste(s) y se quitan sus ${deudasDe.length} faltante(s) de la deuda.`
     : '';
   if(!confirm(`¿Borrar la auditoría del ${fechaTxt} (${a.auditor||'sin nombre'})?${extra}\n\nNo se puede deshacer.`)) return;
-  const pin = prompt('Escribe el PIN de administrador para confirmar:');
+  const pin = prompt('Escribe '+elPin()+' para confirmar:');
   if(pin===null) return;
-  if(pin !== await getPinCero()) return alert('PIN incorrecto. No se borró nada.');
+  if(!(await pinOk(pin))) return alert('PIN incorrecto. No se borró nada.');
   try{
     for(const m of ajustes) await db.collection('movimientos').doc(m.id).delete();
     for(const d of deudasDe) await db.collection('deudasAuditoria').doc(d.id).delete();
@@ -9692,7 +9721,7 @@ async function paso0Guardar(){
     if(!sisNuevoMod(P.mod)) await sisNuevoPrender(P.mod, true, true);
     // v298 (pedido por el usuario): con el sistema nuevo se acaba el modo automático en ese módulo.
     if(modoAutoMod(P.mod)){ try{ const mods = {}; MODULOS.forEach(m=>{ mods[m.nombre] = modoAutoMod(m.nombre); }); mods[P.mod] = false;
-      const x = {modulo:'_global', modulos:mods, activo:Object.values(mods).some(Boolean), por:quien, en:ahora}; await db.collection('config').doc('modoAuto').set(x); modoAuto = x; await modoAutoEspejar(x); }catch(e){} }
+      const x = {modulo:'_global', modulos:mods, activo:Object.values(mods).some(Boolean), por:quien, en:ahora}; if(esDireccion()){ await db.collection('config').doc('modoAuto').set(x); modoAuto = x; await modoAutoEspejar(x); } }catch(e){} }
     if(lista.length) await db.collection('piezasPrueba').doc('sep_'+P.mod+'_'+fechaHoyLocal()).set({tipo:'hojaSeparado', modulo:P.mod, fecha:ahora, por:quien, lista, firma:null});
     paso0 = null; toast('✅ Paso 0 guardado.'+(lista.length?'<br><small>📤 Hoja de separado enviada al coordinador.</small>':''));
     setView('home');
@@ -9730,7 +9759,7 @@ async function hojaSepObjetar(id){
 }
 // v298 (pedido por el usuario): quién firma las actas en cada módulo.
 const FIRMANTES = {Apodaca:'Roberto', Escobedo:'Alexis', Saltillo:'Alexis'};
-function firmanteDe(mod){ return FIRMANTES[mod] || String((getCurrentUserEmail?getCurrentUserEmail():'')||'').split('@')[0]; }
+function firmanteDe(mod){ return coordNom[mod] || FIRMANTES[mod] || String((getCurrentUserEmail?getCurrentUserEmail():'')||'').split('@')[0]; }
 function firmaNom(f){ return (f && (f.nombre || String(f.por||'').split('@')[0])) || ''; }
 // ===== v296 · Registro de actas firmadas, por día (pedido por el usuario) =====
 // Todo lo que firma el coordinador queda aquí: Hoja de material separado, Acta de entrega (conteo inicial),
@@ -10453,8 +10482,8 @@ async function audCAGuardar(){
   if(cambios.some(x=>!(x.n>=0))) return alert('Escribe números (0 o más).');
   const motivo = String(A.motivo||'').trim(); if(motivo.length < 5) return alert('Escribe qué pasó (por qué se corrige).');
   if(!confirm(`✏️ Corregir la auditoría ya aplicada:\n\n${cambios.map(x=>`• ${String(x.d.grupo||'').replace('Piezas · ','')} · ${x.d.n}: ${fmtNum(x.d.fis)} → ${fmtNum(x.n)}`).concat(camArm.map(x=>`• Armado: ${x.a.descripcion}\n   → ${x.nueva}`)).join('\n')}\n\nMotivo: ${motivo}\n\n¿Seguir?`)) return;
-  const pin = prompt('🔒 Escribe el PIN de Dirección para corregir la auditoría:'); if(pin===null) return;
-  if(pin!==(await getPinCero())) return alert('PIN incorrecto. No se cambió nada.');
+  const pin = prompt('🔒 Escribe '+elPin()+' para corregir la auditoría:'); if(pin===null) return;
+  if(!(await pinOk(pin))) return alert('PIN incorrecto. No se cambió nada.');
   const quien = getCurrentUserEmail?getCurrentUserEmail():'', ahora = new Date().toISOString(), hid = A.hid;
   let h, movs = [];
   try{ const g = await db.collection('piezasPrueba').doc(hid).get(); h = Object.assign({id:hid}, g.data());
@@ -10862,6 +10891,8 @@ function renderMasCoordNuevo(){
 // Una lista para Dirección y otra para el coordinador. Al final, «📖 Qué quiere decir cada palabra», con las palabras
 // que usa la app en todos lados. Para agregar una duda: un renglón [ícono, pregunta, [pasos], js de «Llévame ahí»].
 const AYUDA_DIR = [
+  ['🚀','Arrancar un módulo nuevo', ['☰ Más → «Arrancar un módulo» y escoge cuál.','Son 7 pasos: su usuario y su nombre, que abra la app, el Paso 0, contar todo, usar ese conteo, que el coordinador firme y su primer día.','Hazlos en orden. La app pone la palomita sola y siempre te dice en cuál vas.','Cuenta con el taller parado y junto con el coordinador.'], "arrAbrir('')"],
+  ['🗺️','Cómo funcionan las dos zonas', ['Zona 1: Saltillo, Escobedo y Apodaca, la lleva Dirección. Zona 2: Guadalajara, Tlaquepaque y Querétaro, la lleva el auditor de zona.','El auditor verifica, aprueba y hace las auditorías de sus 3 módulos. No ve los de la otra zona ni los usuarios.','Si el auditor tiene una duda, la manda con «Preguntar a Dirección» y la respuesta le llega a su Hoy.','En los celulares de la zona 2, donde la app dice «Dirección», es el auditor de zona.'], "setView('home');window.scrollTo(0,0)"],
   ['🕐','Una instalación salió y todavía no reportan', ['En 🔍 Verificar toca «🕐 Se confirma mañana» en esa instalación, o el botón de abajo para pasar todas las del día.','El material sigue descontado y al módulo ya no le sale como pendiente.','Regresa sola a tu lista al día siguiente (si es viernes, el lunes).','En la auditoría sale aparte: ese material NO debe estar en el taller.'], "verifDia='';verifMod='';irA('verif')"],
   ['📚','Me avisa «Hojas de más»', ['Quiere decir que contaron en el montón más hojas completas de las que dice la app.','Toca el aviso: te dice desde qué día, qué lo pudo causar y qué recomienda.','El botón verde es lo que te recomienda: «Se cortaron menos» regresa esas hojas a completas; «Sí hay más» las suma.','Si no estás segura, «Pedir que las cuente otra vez»: le llega el mensaje al coordinador.'], "setView('home');window.scrollTo(0,0)"],
   ['🔍','Verificar las instalaciones', ['🏠 Hoy → «Instalaciones por verificar» (si no hay, el botón «Verificar» de abajo).','Compara cada una con el reporte de instalaciones y el grupo.','Elige: ✅ Se instaló · ❌ No se instaló · ❓ No coincide o faltó algo · 🗂️ Se capturó de más.'], "verifDia='';verifMod='';verifPanel=null;irA('verif')"],
@@ -12000,7 +12031,7 @@ function misAbrir(mod){ const L = misVer(mod); if(!L.length){ const e = document
         <div style="display:grid;gap:9px;margin-top:11px"><button class="b3 b3f b3v" style="min-height:60px" onclick="misDirOk('${x.v.id}','${x.n.id}')"><span>✅ Es la misma${colOtro(x.v, x.n)?', el color se capturó mal':''}<small>Se quita la de antes y su material regresa</small></span></button>${colOtro(x.v, x.n)?`<button class="b3 b3f b3a" style="min-height:60px" onclick="misDirColor('${x.v.id}','${x.n.id}')"><span>🎨 El cliente cambió de color<small>Le sale al coordinador para que diga qué regresó de la ${colNom(colDe(x.v))}</small></span></button>`:''}<button class="b3 b3f b3s" style="min-height:52px" onclick="misDirNo('${x.v.id}','${x.n.id}')"><span>No, son dos distintas</span></button></div></div>`; }).join('')}</div>`, '#dc2626'); }
 async function misDirOk(v, n){ if(!esAdmin()) return; const x = _dirMis.find(z=>z.v.id===v && z.n.id===n); if(!x) return; try{ const ok = await misCerrarEn(x.mod, v, n); if(!ok) return alert('Esa ya se resolvió.'); _dirMis = _dirMis.filter(z=>z!==x); toast('✅ El material regresó. Se descuenta una sola vez'); misAbrir(); if(current==='home' && enDirModo()) renderHomeDir(); cargarPendDir(true); }catch(e){ alert('Error: '+e.message); } }
 async function misDirColor(v, n){ if(!esAdmin()) return; const x = _dirMis.find(z=>z.v.id===v && z.n.id===n); if(!x) return; try{ await verifGuardar(v, {estado:'no', puertas:'pendiente', visto:false, nota:'El cliente cambió de color'}); _dirMis = _dirMis.filter(z=>z!==x); instLog = null; toast('📨 Le sale al coordinador en «Te toca»'); misAbrir(); if(current==='home' && enDirModo()) renderHomeDir(); cargarPendDir(true); }catch(e){ alert('Error: '+e.message); } }
-async function misDirNo(v, n){ if(!esAdmin()) return; const x = _dirMis.find(z=>z.v.id===v && z.n.id===n); if(!x) return; const c = Object.assign({}, await dirVistoCargar(), {[misKey(x)]:new Date().toISOString()}); try{ await db.collection('config').doc('revisadoDir').set({claves:c}); }catch(e){ return alert('Error: '+e.message); } _dirVisto = c; toast('✅ Listo, ya no te avisa'); misAbrir(); if(current==='home' && enDirModo()) renderHomeDir(); }
+async function misDirNo(v, n){ if(!esAdmin()) return; const x = _dirMis.find(z=>z.v.id===v && z.n.id===n); if(!x) return; const c = Object.assign({}, await dirVistoCargar(), {[misKey(x)]:new Date().toISOString()}); try{ await db.collection('config').doc(docZona('revisadoDir')).set(revDoc(c)); }catch(e){ return alert('Error: '+e.message); } _dirVisto = c; toast('✅ Listo, ya no te avisa'); misAbrir(); if(current==='home' && enDirModo()) renderHomeDir(); }
 // ===== v399 · 🔩 Herrajes dos veces en una casa (Dirección, 31-dic: «lo que me preocupa son los herrajes que se descuenten doble para una casa») =====
 // Regla: si a esa casa ya se le descontaron herrajes OTRO día y siguen descontados, al capturar se pregunta si usa los mismos. Si dice que es otro clóset, Dirección lo ve en Hoy y en Verificar hasta que decide; si dice que usa los mismos, lo ve en Verificar.
 // Dirección, 31-dic: «las puertas casi siempre van con un modelo… hay veces que se capturan hasta 3 modelos o más iguales en el mismo domicilio». Entonces: puertas CON su modelo ese día = otro clóset, no se pregunta (en diciembre,
@@ -12065,7 +12096,7 @@ function herPHtml(x, fila){ const otro = x.P.motivo==='otro', dijo = otro ? 'que
       <div style="display:grid;gap:9px;margin-top:11px"><button class="b3 b3f b3v" style="min-height:58px" onclick="herPDir('${x.n.id}',false)"><span>🔒 Son los mismos, no descontar<small>No mueve nada</small></span></button><button class="b3 b3f b3n" style="min-height:58px" onclick="herPDir('${x.n.id}',true)"><span>🔩 Sí van nuevos, descontarlos<small>Salen del inventario de ${x.mod}</small></span></button></div></div>`; }
 async function herPDir(id, si){ if(!esAdmin()) return; const x = (_dirHerP||[]).find(z=>z.n.id===id); if(!x) return; if(si && !confirm(`Se descuentan de ${x.mod}:\n\n${x.P.q.map(i=>fmtNum(i.q)+' '+((CATALOGO.find(z=>z.id===i.itemId)||{}).nombre||i.itemId)).join('\n')}\n\n¿Sí mandaron nuevos?`)) return;
   try{ if(si){ if(!(await herSuelta(id, 'dir'))) return alert('Esa ya se resolvió.'); } else await db.collection('instalacionesLog').doc(id).update({herrPide:Object.assign({}, x.P, {dec:'no', decPor:ptQuien(), decEn:new Date().toISOString()})}); _dirHerP = _dirHerP.filter(z=>z!==x); instLog = null; toast(si?'✅ Descontados':'🔒 Listo, no se descuentan otra vez'); herAbrir(); if(current==='home' && enDirModo()) renderHomeDir(); cargarPendDir(true); }catch(e){ alert('Error: '+e.message); } }
-async function herDirNo(v, n){ if(!esAdmin()) return; const x = _dirHer.find(z=>z.v.id===v && z.n.id===n); if(!x) return; const c = Object.assign({}, await dirVistoCargar(), {[herKey(x)]:new Date().toISOString()}); try{ await db.collection('config').doc('revisadoDir').set({claves:c}); }catch(e){ return alert('Error: '+e.message); } _dirVisto = c; toast('✅ Listo, ya no te avisa'); herAbrir(); if(current==='home' && enDirModo()) renderHomeDir(); }
+async function herDirNo(v, n){ if(!esAdmin()) return; const x = _dirHer.find(z=>z.v.id===v && z.n.id===n); if(!x) return; const c = Object.assign({}, await dirVistoCargar(), {[herKey(x)]:new Date().toISOString()}); try{ await db.collection('config').doc(docZona('revisadoDir')).set(revDoc(c)); }catch(e){ return alert('Error: '+e.message); } _dirVisto = c; toast('✅ Listo, ya no te avisa'); herAbrir(); if(current==='home' && enDirModo()) renderHomeDir(); }
 async function herDirSi(v, n){ if(!esAdmin()) return; const x = _dirHer.find(z=>z.v.id===v && z.n.id===n); if(!x) return; if(!confirm(`Regresan al inventario de ${x.mod}:\n\n${x.items.map(i=>fmtNum(i.q)+' '+((CATALOGO.find(z=>z.id===i.itemId)||{}).nombre||i.itemId)).join('\n')}\n\nLa puerta nueva se queda, sin esos herrajes. ¿Está bien?`)) return;
   try{ const ahora = new Date().toISOString(), quien = getCurrentUserEmail?getCurrentUserEmail():'', d = await db.collection('instalacionesLog').doc(n).get(), l = d && d.data && d.data(); if(!l || l.herrCasa || !misViva(l)) return alert('Esa ya se resolvió.');
     const M = (await db.collection('movimientos').where('modulo','==',x.mod).get()).docs.map(z=>({id:z.id,...z.data()})).filter(m=>m.loteId===n && m.tipo==='instalacion' && !m.anulado && m.estado!=='rechazado');
@@ -13920,7 +13951,7 @@ async function prestPorEntradas(lista){
 async function prestEvento(p, datos){
   // v229: el evento lleva el módulo de quien lo escribe (coordinador), para que la nube lo acepte; sin módulo la
   // nube rechazaba el evento del coordinador y el traspaso seguía "en camino" en los demás teléfonos.
-  const extra = (!esAdmin() && modulo()) ? {modulo:modulo()} : {};
+  const extra = esAudZona() ? {modulo:MODULOS.some(m=>m.nombre===p.origen) ? p.origen : p.destino} : (!esAdmin() && modulo()) ? {modulo:modulo()} : {};
   await db.collection('prestamos').doc(cryptoId()).set(Object.assign({evento:true, prestamoId:p.id, origen:p.origen, destino:p.destino,
     fecha:new Date().toISOString(), creadoPor:getCurrentUserEmail?getCurrentUserEmail():''}, extra, datos));
 }
@@ -13940,7 +13971,7 @@ async function cargarPrestamos(){
 let _prestRepT = 0;
 async function prestRepararLocal(bases){
   if(Date.now()-_prestRepT < 20000 || esSoloLectura()) return; _prestRepT = Date.now();
-  const mod = modulo(), adm = esAdmin(); let hubo = false;
+  const mod = modulo(), adm = esDireccion(); let hubo = false;
   const evDe = (pid, tipo, envId) => prestEventos.some(ev=>ev.prestamoId===pid && ev.tipo===tipo && (!envId || ev.envId===envId));
   for(const b of bases){
     for(const e of (b.envios||[])){
@@ -14005,7 +14036,7 @@ function renderTrasp(){
 function renderTraspNuevo(){
   const cats = [...new Set(CATALOGO.map(i=>i.cat))];
   if(!traspCat) traspCat = cats[0];
-  if(!traspDestino || traspDestino===traspOrigen) traspDestino = MODULOS.find(m=>m.nombre!==traspOrigen).nombre;
+  if(!traspDestino || traspDestino===traspOrigen) traspDestino = MODULOS_TODOS.find(m=>m.nombre!==traspOrigen).nombre;
   const catsHtml = cats.map(c=>
     `<button class="btn small" style="background:${c===traspCat?'var(--brand)':'transparent'};color:${c===traspCat?'var(--brand-ink)':'var(--ink)'};border:1px solid var(--line);margin:2px" onclick="traspCat='${c}';renderTraspNuevo()">${c}</button>`
   ).join('');
@@ -14018,7 +14049,7 @@ function renderTraspNuevo(){
       <div><label class="hint">Módulo origen</label>${(miPerfil && miPerfil.rol==='coordinador')
         ? `<input value="${traspOrigen}" disabled>`
         : `<select id="t-origen" onchange="traspOrigen=this.value;renderTraspNuevo()">${MODULOS.map(m=>`<option ${m.nombre===traspOrigen?'selected':''}>${m.nombre}</option>`).join('')}</select>`}</div>
-      <div><label class="hint">Módulo destino</label><select id="t-destino" onchange="traspDestino=this.value">${MODULOS.filter(m=>m.nombre!==traspOrigen).map(m=>`<option ${m.nombre===traspDestino?'selected':''}>${m.nombre}</option>`).join('')}</select></div>
+      <div><label class="hint">Módulo destino</label><select id="t-destino" onchange="traspDestino=this.value">${MODULOS_TODOS.filter(m=>m.nombre!==traspOrigen).map(m=>`<option ${m.nombre===traspDestino?'selected':''}>${m.nombre}</option>`).join('')}</select></div>
     </div>
     <div style="margin-top:8px">${catsHtml}</div>
     <div class="wrap-x" style="margin-top:6px"><table><tr><th>Artículo</th><th>Stock en ${traspOrigen}</th><th>Cantidad a traspasar</th></tr>
@@ -14311,7 +14342,7 @@ async function viajeRedirigir(key){
   await cargarPrestamos(); const v = prestViajes(()=>true).find(x=>x.key===key);
   if(!v) return alert('Ese envío ya se recibió; ya no se puede cancelar.');
   if(!esAdmin() && modulo()!==v.de) return alert('Solo '+v.de+' o Dirección pueden cancelarlo.');
-  const otros = MODULOS.map(m=>m.nombre).filter(n=>n!==v.de && n!==v.a);
+  const otros = MODULOS_TODOS.map(m=>m.nombre).filter(n=>n!==v.de && n!==v.a);
   const r = prompt(`🔁 Se mandó a ${v.a} por error:\n${viajeLineasTxt(v)}\n\nEl envío se cancela y el material regresa a ${v.de}.\n¿A qué módulo se debía mandar? Escribe el número (o deja vacío para solo cancelar):\n${otros.map((n,i)=>(i+1)+'. '+n).join('\n')}`, '');
   if(r===null) return; const dest = String(r).trim() ? (otros[Number(r)-1] || otros.find(n=>n.toLowerCase()===String(r).trim().toLowerCase())) : '';
   if(String(r).trim() && !dest) return alert('No reconocí el módulo. Vuelve a intentarlo.');
@@ -14612,7 +14643,7 @@ function repGrupos(){
     {t:'Reporte de cualquier día', s:'elige fecha', k:'dia fecha ayer pasado inicio cierre pdf', js:"repDiaSel=repAyer();repDiaModo='completo';repAbrir('dia')"},
     ...(ADM ? [] : [{t:'Reporte de instalaciones', s: C ? 'salida y cierre (calles)' : 'qué salió y qué no, por módulo', k:'reporte instalaciones calles salida cierre agenda whatsapp no salio reagendo', js: C ? "riDia=fechaHoyLocal();riCargadoDe='';irA('rinst')" : "repRiDia=fechaHoyLocal();repRiCache=null;repAbrir('rinstDir')"}]),
     ...(ADM ? [] : [{t:'Instalaciones del día (PDF)', s:'modelo, calle y estado', k:'instalaciones dia pdf calle reporte instalado closet puertas verificar', js:"repInstDia=fechaHoyLocal();repInstCache=null;repAbrir('instDia')"}]),
-    ...(ADM ? [] : [{t: C ? 'Mis cierres del turno' : 'Cierres del turno', s: C ? 'lo que capturé' : (repEsDir() ? 'los 5 módulos' : modulo()), k:'cierre turno corte hojas cortadas pvc cintilla pegamento pijas coordinador', js:"repCierresDia=fechaHoyLocal();repCierreAbierto='';repCierresCache=null;repAbrir('cierres')"}])
+    ...(ADM ? [] : [{t: C ? 'Mis cierres del turno' : 'Cierres del turno', s: C ? 'lo que capturé' : (repEsDir() ? nModsM() : modulo()), k:'cierre turno corte hojas cortadas pvc cintilla pegamento pijas coordinador', js:"repCierresDia=fechaHoyLocal();repCierreAbierto='';repCierresCache=null;repAbrir('cierres')"}])
   ]});
   G.push({ic:'📦', t:'Material', c:'#2563eb', items:[
     {t:'Entradas', s:'proveedor / módulo', k:'entradas llego proveedor', js:"irA('entr')"},
@@ -14633,7 +14664,7 @@ function repGrupos(){
     {t:'Material en garantía', s:'acumulado', k:'garantia garantias acumulado', js:"repAbrir('garAcum')"}
   ]});
   G.push({ic:'🌎', t: repEsDir() ? 'Módulos e inventario' : 'Mi inventario', c:'#7c3aed', items:[
-    ...(A || SL ? [{t:'Los 5 módulos', s:'cuánto hay', k:'todos modulos cuanto hay', js:"irA('todos')"}] : []),
+    ...(A || SL ? [{t:nMods(), s:'cuánto hay', k:'todos modulos cuanto hay', js:"irA('todos')"}] : []),
     ...(A ? [{t:'Resumen semanal', s:'cómo va cada uno', k:'resumen semanal semana', js:"irA('resumen')"}] : []),
     {t:'Hojas completas y cortado', s:modulo(), k:'hojas completas cortado melamina mdf sin corte', js:"repAbrir('hojas')"},
     {t:'Correderas', s:'juegos y sueltas', k:'correderas juegos hembras machos', js:"repAbrir('corr')"},
@@ -14644,7 +14675,7 @@ function repGrupos(){
     {t:'Última auditoría vs. teórico', s:modulo(), k:'auditoria ultima teorico fisico diferencias', js:"repAbrir('ultAud')"},
     {t:'Registro de faltantes', s:'por auditoría', k:'faltantes deuda auditoria registro', js:"irA('hist',{tab:'deuda'})"},
     ...(A ? [{t:'Material apartado sin definir', s:'rechazadas', k:'rechazadas apartado no se instalo coordinador pendiente definir material', js:"apMod='';irA('apart')"}] : []),
-    ...(A ? [{t:'Revisar duplicados', s:'los 5 módulos', k:'duplicados doble toque repetido duplicado revisar', js:"dupMod='';irA('dup')"}] : [])
+    ...(A ? [{t:'Revisar duplicados', s:nModsM(), k:'duplicados doble toque repetido duplicado revisar', js:"dupMod='';irA('dup')"}] : [])
   ]});
   const herr = [];
   if(!ADM) herr.push({t:'Gasolina', s:'presupuesto', k:'gasolina cargas presupuesto semana', js:"repAbrir('gas')"});
@@ -14680,7 +14711,7 @@ function renderRep(){
 // No se quitó ninguno y el buscador busca en todos. Un reporte que salía dos veces ya sale una.
 const REP_PRINCIPALES = [
   {ic:'📅', t:'Del día', c:'#d97706', ts:['Cierre del día (PDF)','Reporte de cualquier día','Reporte de instalaciones']},
-  {ic:'📦', t:'Inventario', c:'#2563eb', ts:['Los 5 módulos','Hojas completas y cortado','Inventario con movimiento','Historial de movimientos']},
+  {ic:'📦', t:'Inventario', c:'#2563eb', ts:[nMods(),'Hojas completas y cortado','Inventario con movimiento','Historial de movimientos']},
   {ic:'🏠', t:'Instalaciones', c:'#0d7468', ts:['Instalaciones del día (PDF)','🚪🗄️ Instalaciones y sus herrajes','📑 Reporte completo del módulo']},
   {ic:'🧰', t:'Otros', c:'#7c3aed', ts:['Traspasos y deudas','Resumen semanal']}
 ];
@@ -15003,7 +15034,7 @@ function renderRepInstDia(){
       ${paso(3, `${mod}: ${xs.length} instalaci${xs.length===1?'ón':'ones'}`)}
       <div class="movlist" style="margin-top:6px">${xs.length ? xs.map(l=>{ const e = instEstadoTxt(l); return `<div class="movitem" style="padding:8px 10px;align-items:flex-start"><span style="min-width:0;flex:1"><span class="invname">${l.categoria==='Puerta'?'🚪':'🗄️'} ${l.descripcion}</span>${calleHtml(l)}<span class="hint" style="display:block;margin:2px 0 0">${[l.nota, verifQuien(l)].filter(Boolean).join(' · ')}</span></span><span class="tag" style="white-space:nowrap;color:rgb(${e.c});border-color:rgb(${e.c})">${e.t}</span></div>`; }).join('') : '<p class="hint" style="margin:4px 0">No hay instalaciones capturadas con esa fecha.</p>'}</div>
       <button class="btn" style="width:100%;margin-top:14px;min-height:52px;font-size:16px;background:linear-gradient(135deg,#0d7468,#0a5c53)" ${xs.length?'':'disabled'} onclick="repInstPDF(false)">📄 Descargar PDF de ${mod}</button>
-      ${repEsDir() ? `<button class="btn" style="width:100%;margin-top:8px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" ${total5.some(x=>x.n)?'':'disabled'} onclick="repInstPDF(true)">📄 Los 5 módulos en un PDF (${total5.map(x=>x.m+' '+x.n).join(' · ')})</button>` : ''}
+      ${repEsDir() ? `<button class="btn" style="width:100%;margin-top:8px;background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" ${total5.some(x=>x.n)?'':'disabled'} onclick="repInstPDF(true)">📄 ${nMods()} en un PDF (${total5.map(x=>x.m+' '+x.n).join(' · ')})</button>` : ''}
     </div>`;
 }
 async function repInstPDF(todos){
@@ -15014,7 +15045,7 @@ async function repInstPDF(todos){
 async function generarInstDiaPDF(mods, dia, logs){
   const VERDE = [13,116,104], fLarga = new Date(dia+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long', year:'numeric'});
   const ahora = new Date().toLocaleString('es-MX',{day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
-  const S = herrPdfBase('Closets Vera · Instalaciones del día · '+(mods.length===1?mods[0]:'5 módulos'), `${fLarga}  ·  generado ${ahora}`, VERDE);
+  const S = herrPdfBase('Closets Vera · Instalaciones del día · '+(mods.length===1?mods[0]:MODULOS.length+' módulos'), `${fLarga}  ·  generado ${ahora}`, VERDE);
   const todas = mods.flatMap(m=>instDiaDe(logs, m, dia));
   const cuenta = f => todas.filter(f).length;
   S.kpis([[todas.length,'instalaciones',VERDE],[cuenta(l=>l.categoria!=='Puerta'),'clósets',[71,85,105]],[cuenta(l=>l.categoria==='Puerta'),'puertas',[71,85,105]],[cuenta(l=>(l.verif||{}).estado==='ok'),'verificadas',[22,128,74]],[cuenta(l=>!l.verif && l.estado!=='rechazado'),'por verificar',[100,116,139]],[cuenta(l=>['no','parte','modelo'].includes((l.verif||{}).estado)),'con observación',[185,28,28]]]);
@@ -15259,7 +15290,7 @@ async function riPdf(tipo, docs){
   const d0 = docs[0], fLarga = new Date(d0.dia+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long', year:'numeric'});
   const hora = iso => iso ? new Date(iso).toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'}) : '';
   const env = sal ? d0.enviadoSalida : d0.enviadoCierre;
-  const titulo = (sal?'Reporte de salida':'Reporte de cierre')+' · '+(docs.length===1?d0.modulo:'5 módulos');
+  const titulo = (sal?'Reporte de salida':'Reporte de cierre')+' · '+(docs.length===1?d0.modulo:MODULOS.length+' módulos');
   const S = herrPdfBase(titulo, `${fLarga}${docs.length===1&&env?'  ·  enviado '+hora(env):''}`, COL);
   const todas = docs.flatMap(x=>x.direcciones||[]);
   const ori = d => d.origen==='tarde' ? ' (llegó en la tarde)' : d.origen==='reagendada' ? ' (reagendada)' : '';
@@ -15379,7 +15410,7 @@ function repRiListaHtml(conDocs, D){
   }).join('');
   return `<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><strong style="font-size:17px">👀 Ver el reporte aquí</strong><button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="repRiCache=null;renderRepRInst()">🔄 Actualizar</button></div>
     <div class="chips" style="margin-top:8px">${chip(sal,'🌅 Salida (mañana)',"repRiVista='salida';renderRepRInst()")}${chip(!sal,'🌇 Cierre (tarde)',"repRiVista='cierre';renderRepRInst()")}</div>
-    <div class="chips" style="margin-top:6px">${chip(!repRiTodos,'📍 '+modulo(),"repRiTodos=false;renderRepRInst()")}${chip(repRiTodos,'🌎 Los 5 módulos',"repRiTodos=true;renderRepRInst()")}</div>
+    <div class="chips" style="margin-top:6px">${chip(!repRiTodos,'📍 '+modulo(),"repRiTodos=false;renderRepRInst()")}${chip(repRiTodos,'🌎 '+nMods(),"repRiTodos=true;renderRepRInst()")}</div>
     ${cuerpo || `<p class="hint" style="margin:10px 0 0">${repRiTodos?'Ningún módulo tiene reporte ese día.':modulo()+' no tiene reporte ese día.'}</p>`}
     <p class="hint" style="margin:12px 0 0">Es lo mismo que el PDF que mandan al grupo. Solo es un reporte: no mueve inventario.</p></div>`;
 }
@@ -15407,7 +15438,7 @@ async function riBorrarTodo(mods){
   const snap = await db.collection('reportesInst').get();
   const xs = snap.docs.filter(d=>mods.includes((d.data()||{}).modulo));
   if(!xs.length) return alert('No hay reportes de instalaciones que borrar en '+mods.join(', ')+'.');
-  if(!confirm(`🗑️ Borrar ${xs.length} reporte(s) de instalaciones de ${mods.length===1?mods[0]:'los 5 módulos'}?\n\nSolo se borran los reportes de instalaciones (agenda, salida y cierre). No se toca el inventario, las instalaciones ni nada más.`)) return;
+  if(!confirm(`🗑️ Borrar ${xs.length} reporte(s) de instalaciones de ${mods.length===1?mods[0]:nModsM()}?\n\nSolo se borran los reportes de instalaciones (agenda, salida y cierre). No se toca el inventario, las instalaciones ni nada más.`)) return;
   if(!(await pedirPinAdmin('borrar los reportes de instalaciones'))) return;
   try{ for(const d of xs) await db.collection('reportesInst').doc(d.id).delete(); riDoc = null; riCargadoDe = ''; _riHome = null; repRiCache = null;
     alert(`✅ Listo: se borraron ${xs.length} reporte(s) de instalaciones.`); }catch(e){ alert('Error al borrar: '+e.message); }
@@ -15555,7 +15586,7 @@ function repUltAudHtml(){
 async function modoAutoCambiar(mod, on){
   if(!esAdmin()) return;
   if(!confirm(on ? `⚡ ¿Prender el modo automático en ${mod}?\n\n• Todo lo que capture su coordinador entra aprobado.\n• Él confirma sus instalaciones.\n\nSe puede apagar cuando quieras.` : `¿Apagar el modo automático en ${mod}?\n\nLo nuevo vuelve a pasar por Aprobaciones y la verificación de instalaciones vuelve a ser de Dirección.`)) return;
-  const pin = prompt('🔒 Escribe el PIN de Dirección:'); if(pin===null) return; if(pin!==(await getPinCero())) return alert('PIN incorrecto. No se cambió nada.');
+  const pin = prompt('🔒 Escribe '+elPin()+':'); if(pin===null) return; if(!(await pinOk(pin))) return alert('PIN incorrecto. No se cambió nada.');
   try{ const mods = {}; MODULOS.forEach(m=>{ mods[m.nombre] = modoAutoMod(m.nombre); }); mods[mod] = !!on;
     const x = {modulo:'_global', modulos:mods, activo:Object.values(mods).some(Boolean), por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()};
     await db.collection('config').doc('modoAuto').set(x); modoAuto = x; await modoAutoEspejar(x); toast(on?`⚡ Modo automático prendido en ${mod}.`:`Modo automático apagado en ${mod}.`); renderConf(); }
@@ -15563,6 +15594,7 @@ async function modoAutoCambiar(mod, on){
 }
 function renderConf(){
   if(!esAdmin()){ $('#main').innerHTML = '<div class="card">Esta sección es solo para Dirección.</div>'; return; }
+  if(esAudZona()) return renderConfZona(); // v400
   const fila = (t, s, js) => repFilaHtml({t, s, js});
   const grp = (ic, t, c, filas) => `<div class="card" style="padding:10px 14px 4px;border:2px solid ${c};background:linear-gradient(0deg,${c}14,${c}14),var(--card)"><div style="font-weight:900;font-size:16px;color:${c};padding-bottom:6px">${ic} ${t}</div>${filas}</div>`;
   $('#main').innerHTML = `<div class="card" style="padding:12px"><div style="font-size:18px;font-weight:900">⚙️ Configuración</div><p class="hint" style="margin:2px 0 0">Lo que casi no se usa o es delicado. Solo Dirección.</p></div>
@@ -15571,7 +15603,7 @@ function renderConf(){
     <div class="card" style="border:2px solid #7c3aed">
       <div style="font-size:16px;font-weight:900">🆕 Sistema nuevo (actas y material separado)</div>
       <p class="hint" style="margin:4px 0 0;line-height:1.45">Se prende <strong>solo</strong> en cada módulo cuando guardas su <strong>Paso 0</strong> (el día de su conteo). Los demás siguen viendo la app como antes.</p>
-      <div style="display:grid;gap:6px;margin-top:10px">${MODULOS.map(m=>{ const on = sisNuevoMod(m.nombre), f = on && sisNuevo.modulos[m.nombre]; return `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--line)"><span style="width:12px;height:12px;border-radius:50%;background:${m.color}"></span><strong style="flex:1">${m.nombre}${on?`<span class="hint" style="display:block;margin:0;font-weight:400">desde ${new Date(f).toLocaleDateString('es-MX',{day:'numeric',month:'short'})}</span>`:''}</strong><span class="tag" style="color:${on?'#7c3aed':'#64748b'};border-color:currentColor">${on?'NUEVO':'como antes'}</span><button class="btn small" style="margin:0;min-width:90px;background:${on?'#64748b':'#7c3aed'}" onclick="sisNuevoPrender('${m.nombre}',${!on}).then(ok=>{ if(ok){ toast('Listo'); renderConf(); } })">${on?'Apagar':'Prender'}</button></div>`; }).join('')}</div></div>
+      <div style="display:grid;gap:6px;margin-top:10px">${MODULOS.map(m=>{ const on = sisNuevoMod(m.nombre), f = on && ((sisNuevo.modulos||{})[m.nombre] || sisNuevoDesde[m.nombre]); return `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--line)"><span style="width:12px;height:12px;border-radius:50%;background:${m.color}"></span><strong style="flex:1">${m.nombre}${on?`<span class="hint" style="display:block;margin:0;font-weight:400">desde ${new Date(f).toLocaleDateString('es-MX',{day:'numeric',month:'short'})}</span>`:''}</strong><span class="tag" style="color:${on?'#7c3aed':'#64748b'};border-color:currentColor">${on?'NUEVO':'como antes'}</span><button class="btn small" style="margin:0;min-width:90px;background:${on?'#64748b':'#7c3aed'}" onclick="sisNuevoPrender('${m.nombre}',${!on}).then(ok=>{ if(ok){ toast('Listo'); renderConf(); } })">${on?'Apagar':'Prender'}</button></div>`; }).join('')}</div></div>
     ${grp('🔒','Con PIN','#b91c1c', fila('Stock inicial · '+modulo(),'línea base',"irA('ini')") + fila('PIN de administrador','cambiar','cambiarPinCero()'))}
     <details class="card" style="border:2px solid var(--bad);padding:12px"><summary style="cursor:pointer;font-weight:900;font-size:16px;color:var(--bad)"><span style="flex:1">⚠️ Zona peligrosa<span class="hint" style="display:block;font-weight:600;margin:2px 0 0">Borrar o poner en cero. Todo pide el PIN. Módulo: <strong>${modulo()}</strong></span></span></summary>
       <p class="hint" style="margin:8px 0 0">Aquí quedan cerrados para que nadie los toque por error. Para otro módulo, entra a ese módulo y vuelve aquí.</p>
@@ -15582,10 +15614,10 @@ function renderConf(){
       </div>
       <div style="margin-top:10px;padding:10px;border-radius:12px;border:1px solid var(--line)">
         <strong style="color:var(--bad)">🗑️ Borrar datos de prueba</strong>
-        <p class="hint" style="margin:2px 0 8px">Deja un módulo (o los 5) <strong>completamente en blanco</strong>: borra movimientos, instalaciones, garantías, traspasos, auditorías, faltantes, stock inicial e historial. Los usuarios y el PIN no se tocan. No se puede deshacer; descarga un respaldo antes.</p>
+        <p class="hint" style="margin:2px 0 8px">Deja un módulo (o todos) <strong>completamente en blanco</strong>: borra movimientos, instalaciones, garantías, traspasos, auditorías, faltantes, stock inicial e historial. Los usuarios y el PIN no se tocan. No se puede deshacer; descarga un respaldo antes.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <button class="btn small" style="background:var(--bad)" onclick="borrarDatosModulo([modulo()])">Borrar todo de ${modulo()}</button>
-          <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none" onclick="borrarDatosModulo(MODULOS.map(m=>m.nombre))">Borrar todo de los 5 módulos</button>
+          <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none" onclick="borrarDatosModulo(MODULOS.map(m=>m.nombre))">Borrar todo de ${nModsM()}</button>
         </div>
       </div>
       <div style="margin-top:10px;padding:10px;border-radius:12px;border:1px solid var(--line)">
@@ -15593,7 +15625,7 @@ function renderConf(){
         <p class="hint" style="margin:2px 0 8px">Para quitar las pruebas. Borra <strong>solo</strong> los reportes de instalaciones (agenda, salida y cierre). No toca el inventario, las instalaciones ni nada más. Pide el PIN.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <button class="btn small" style="background:#d97706" onclick="riBorrarTodo([modulo()])">Borrar los de ${modulo()}</button>
-          <button class="btn small" style="background:transparent;color:#d97706;border:1px solid #d97706;box-shadow:none" onclick="riBorrarTodo(MODULOS.map(m=>m.nombre))">Borrar los de los 5 módulos</button>
+          <button class="btn small" style="background:transparent;color:#d97706;border:1px solid #d97706;box-shadow:none" onclick="riBorrarTodo(MODULOS.map(m=>m.nombre))">Borrar los de ${nModsM()}</button>
         </div>
       </div>
     </details>
@@ -15608,7 +15640,7 @@ function renderConf(){
       ${modoAuto && modoAuto.por ? `<p class="hint" style="margin:6px 0 0">Último cambio: ${String(modoAuto.por).split('@')[0]} · ${new Date(modoAuto.en).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</p>` : ''}
       ${modoAutoAlguno()?`<button class="btn small" style="margin-top:10px;background:transparent;color:#16a34a;border:1px solid #16a34a;box-shadow:none" onclick="aprobarTodo()">✅ Aprobar también lo que ya estaba pendiente</button>`:''}
     </div>
-    ${grp('🔍','Revisar','#7c3aed', fila('Revisar duplicados','capturas guardadas dos veces · los 5 módulos',"dupMod='';irA('dup')")+fila('Material apartado sin definir','instalaciones rechazadas que el coordinador no ha decidido',"apMod='';irA('apart')"))}
+    ${grp('🔍','Revisar','#7c3aed', fila('Revisar duplicados','capturas guardadas dos veces · '+nModsM(),"dupMod='';irA('dup')")+fila('Material apartado sin definir','instalaciones rechazadas que el coordinador no ha decidido',"apMod='';irA('apart')"))}
     ${grp('🧪','Pruebas','#7c3aed', fila('Simulador de auditoría','no guarda nada',"setAudTipo('simulacion');irA('aud')"))}
     </details>`;
 }
@@ -15734,9 +15766,10 @@ function pzcPuertas(mod, R, D, hoy){ const out = [], C = pzcCierre(D, R).RL || R
       out.push({mod, id, n:pzpColor(id), h, hc:a.h, rg:a.rg||0, dir, casas:con ? (a.mas ? (dirCasas(dir).length>1 ? dirCasas(dir) : null) : ptFaltan(a, PU, true)) : null, mas:!!a.mas, hOf:Math.max(0.01, Math.round((h-Math.max(0, a.ofx||0)/PZP_A)*100)/100), pide:a.pide||null, dia:a.dia, dias, ya:ya||null, rest:!!a.rest && R.partida ? R.partida.dia : '', key:['ap',mod,id,a.dia,dir].join('|')}); }); });
   return out.sort((a,b)=>b.dias-a.dias); }
 let _dirPap = {}, _dirVisto = {};
-async function dirVistoCargar(){ try{ const d = await db.collection('config').doc('revisadoDir').get(); _dirVisto = ((d && d.data && d.data())||{}).claves || {}; }catch(e){} return _dirVisto; }
+const revDoc = c => esAudZona() ? {claves:c, modulo:modGlobal()} : {claves:c}; // v400
+async function dirVistoCargar(){ try{ const d = await db.collection('config').doc(docZona('revisadoDir')).get(); _dirVisto = ((d && d.data && d.data())||{}).claves || {}; }catch(e){} return _dirVisto; }
 async function dirVistoPon(key, mod){ if(!esAdmin()) return; const c = Object.assign({}, await dirVistoCargar(), {[key]:new Date().toISOString()}), lim = new Date(Date.now()-90*864e5).toISOString(); Object.keys(c).forEach(k=>{ if(c[k]<lim) delete c[k]; });
-  try{ await db.collection('config').doc('revisadoDir').set({claves:c}); }catch(e){ return alert('Error: '+e.message); }
+  try{ await db.collection('config').doc(docZona('revisadoDir')).set(revDoc(c)); }catch(e){ return alert('Error: '+e.message); }
   _dirVisto = c; if(_dirPap[mod]) _dirPap[mod] = _dirPap[mod].filter(x=>x.key!==key); if(Array.isArray(_dirPzc[mod])) _dirPzc[mod] = _dirPzc[mod].filter(x=>x.key!==key); toast('✅ Listo, ya no te avisa'); await pzcAbrir(mod); if(current==='home' && enDirModo()) renderHomeDir(); }
 const pzcHojas = q => { const v = Math.abs(Number(q)||0); return v < 10 ? (Math.round(v*10)/10)+(Math.round(v*10)/10===1?' hoja':' hojas') : Math.round(v)+' hojas'; };
 const pzcDiaTxt = d => pzpFmtDia(d).replace(/\./g,'').replace(',','');
@@ -15863,7 +15896,7 @@ function renderElegirModulo(v){
       <button class="btn small" style="background:transparent;color:var(--brand);border:1px solid var(--line);box-shadow:none" onclick="volverDireccion()">‹ Dirección</button>
       <div style="font-size:18px;font-weight:900;margin-top:10px">${t}</div><p class="hint" style="margin:2px 0 0">${s}</p></div>
     <div style="display:grid;gap:8px;margin-top:10px">${MODULOS.map(m=>`<button onclick="entrarModulo('${m.nombre}','${v}')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-radius:14px;padding:14px 16px;background:${m.color};color:#fff;font:inherit;cursor:pointer;text-align:left;box-shadow:0 2px 8px rgba(0,0,0,.18)"><strong style="font-size:17px">📍 ${m.nombre}</strong><span style="font-size:12.5px;opacity:.92">${est[m.nombre]} ›</span></button>`).join('')}</div>
-    ${v==='inv'?`<div class="card" style="padding:12px"><strong>🌎 ¿Los 5 juntos?</strong><p class="hint" style="margin:2px 0 8px">Cuánto hay de cada cosa en cada módulo.</p><button class="btn small" onclick="irA('todos')">Ver los 5 módulos</button></div>`:''}
+    ${v==='inv'?`<div class="card" style="padding:12px"><strong>🌎 ¿Todos juntos?</strong><p class="hint" style="margin:2px 0 8px">Cuánto hay de cada cosa en cada módulo.</p><button class="btn small" onclick="irA('todos')">Ver ${nModsM()}</button></div>`:''}
     ${v==='aud'?`<div class="card" style="padding:12px"><strong>🔓 ¿Abrir conteo para los coordinadores?</strong><p class="hint" style="margin:2px 0 8px">Para que ellos cuenten su almacén hoy.</p><button class="btn small" onclick="irA('conteo')">Abrir conteo</button></div>`:''}`;
 }
 // Abrir el conteo de los coordinadores sin entrar a un módulo.
@@ -15978,7 +16011,7 @@ async function hmDecide(i, acc){ if(!esAdmin()) return; const x = _hm && _hm[i];
   try{ if(acc==='suma'){ if(x.aj) await db.collection('movimientos').doc(x.aj).update({estado:'aprobado', revisadoEn:ahora, revisadoPor:quien});
         else await db.collection('movimientos').doc(cryptoId()).set({modulo:x.mod, itemId:x.id, itemNombre:x.n, tipo:'ajuste', motivo:'montonContado', cantidad:x.q, completasDelta:x.q, cortadoDelta:0, hm:x.t, nota:`Se queda con las ${fmtNum(x.conto)} que contaron el ${pzcDiaTxt(x.dia)} (la app decía ${fmtNum(x.app)})`, fecha:ahora, estado:'aprobado', loteId:cryptoId(), creadoPor:quien}); }
     else if(acc==='corte'){ if(!c) return; await hmBajaCorte(x.mod, c, x.dc, q1, `En el montón había ${fmtNum(x.q)} más: contaron ${fmtNum(x.conto)} el ${pzcDiaTxt(x.dia)}`); if(x.aj) await baja(x.aj, 'corte'); }
-    else if(x.aj) await baja(x.aj, 'no'); else { const k = Object.assign({}, await dirVistoCargar(), {[hmKey(x)]:ahora}); await db.collection('config').doc('revisadoDir').set({claves:k}); _dirVisto = k; }
+    else if(x.aj) await baja(x.aj, 'no'); else { const k = Object.assign({}, await dirVistoCargar(), {[hmKey(x)]:ahora}); await db.collection('config').doc(docZona('revisadoDir')).set(revDoc(k)); _dirVisto = k; }
   }catch(e){ return alert('Error: '+e.message); }
   _dirHm = _dirHm.filter(y=>hmKey(y)!==hmKey(x)); toast('✅ Listo'); _dirCargadoT = 0; await hmAbrir(_hm.every(y=>y.mod===x.mod) ? x.mod : ''); if(current==='apr') renderAprobaciones(); else if(current==='home' && enDirModo()) renderHomeDir(); }
 // Baja el corte de un día (esas hojas regresan a completas) y deja igual la hoja de corte de ese día, para que no salga que el papel y el cierre no dan lo mismo.
@@ -16006,7 +16039,7 @@ function salModAbrir(){ const L = salModVer(), q = t => herrEsc(JSON.stringify(t
         <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#fde047;color:#1a1a1a;font-size:15.5px;line-height:1.35"><b>¿Qué puede faltar?</b> ${g.llego<g.q?`${fmtNum(g.q-g.llego)} en ${g.a}, si de verdad salieron. Si no salieron, a ${g.de} le sobran.`:`${fmtNum(g.llego-g.q)} en ${g.de}: mandó más de lo que anotó.`}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px">${bot('Preguntar a '+herrEsc(modCoordNombre(g.de)), `avisoComponer('${g.de}','',${q(msj)})`, 'b3a', 'envio')}${bot('Preguntar a '+herrEsc(modCoordNombre(g.a)), `avisoComponer('${g.a}','',${q(msj)})`, 'b3a', 'envio')}</div>
         <div style="margin-top:9px">${bot('Ya lo revisé', `salModVisto(${q(salModKey(g))})`, 'b3s', 'ok')}</div></div>`; }).join('')}</div>`, '#d85400'); }
-async function salModVisto(key){ if(!esAdmin()) return; const c = Object.assign({}, await dirVistoCargar(), {[key]:new Date().toISOString()}); try{ await db.collection('config').doc('revisadoDir').set({claves:c}); }catch(e){ return alert('Error: '+e.message); }
+async function salModVisto(key){ if(!esAdmin()) return; const c = Object.assign({}, await dirVistoCargar(), {[key]:new Date().toISOString()}); try{ await db.collection('config').doc(docZona('revisadoDir')).set(revDoc(c)); }catch(e){ return alert('Error: '+e.message); }
   _dirVisto = c; toast('✅ Listo, ya no te avisa'); salModAbrir(); if(current==='home' && enDirModo()) renderHomeDir(); }
 async function cargarPendDir(forzar){
   if(_dirCargando || (!forzar && Date.now()-_dirCargadoT < 3000)){ if(nBajados()!==_dirBaj) dirOtraVez(); return; }
@@ -16046,7 +16079,7 @@ async function cargarPendDir(forzar){
       try{ _dirHm = await hmTodos(MV, sp.docs.map(x=>x.data())); }catch(e){ console.warn('hojas de mas', e); _dirHm = []; } // v399
       sp.docs.map(x=>x.data()).filter(x=>(x.tipo==='hojaDia' || x.tipo==='audVerif') && x.modulo).forEach(x=>{ const n = (x.difs||[]).filter(k=>!(x.resol||{})[k.k]).length; if(n) dd[x.modulo] = (dd[x.modulo]||0) + n; });
       _dirDifs = dd;
-      const hoyL = fechaHoyLocal(), hh = {}, c5 = {}; sp.docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia' && x.modulo && x.dia===hoyL && x.firma).forEach(x=>{
+      pregTomar(sp.docs); const hoyL = fechaHoyLocal(), hh = {}, c5 = {}; sp.docs.map(x=>x.data()).filter(x=>x.tipo==='hojaDia' && x.modulo && x.dia===hoyL && x.firma).forEach(x=>{
         // v344 (pedido por Dirección, 2-dic): firmar con objeción también es firmar. Si quedan diferencias que Dirección no ha
         // decidido, se avisa; ya decididas, cuenta como firmada (antes salía «Falta firmar» aunque el coordinador sí firmó).
         const pend = x.firma.ok ? [] : (x.difs||[]).filter(d=>!(x.resol||{})[d.k]);
@@ -16142,9 +16175,9 @@ function pendDirHtml(){
   if(dR>=7) A.push(filaA('ama','nube', '💾', dR===Infinity ? 'No has descargado un respaldo en este aparato' : `Hace ${dR} días que no descargas un respaldo`, 'Un archivo con toda la información, por si acaso', '#16a34a', 'Descargar', 'respaldoDesdeInicio()'));
   // ---- 3 · ¿Todo fluye? (cada módulo del sistema nuevo) ----
   const hoy = fechaHoyLocal(), tarde = esHoraDeCierre(), vv = versionesViejas(); if(tarde) cargarCierresMovHoy();
-  const mods = MODULOS.filter(m=>sisNuevoMod(m.nombre)), chk = {};
+  const modsT = MODULOS.filter(m=>sisNuevoMod(m.nombre)), chk = {}, mods = esDireccion() ? modsT.filter(m=>zonaDe(m.nombre)===_dirZona) : modsT; // v400: Dirección ve una zona a la vez; todas se revisan
   const ahora = new Date(), hora = ahora.getHours(), domingo = ahora.getDay()===0, jsRI = "repRiDia=fechaHoyLocal();repRiCache=null;repAbrir('rinstDir')";
-  mods.forEach(m=>{ const k = m.nombre, L = [], ok = (b, t, js) => L.push({ok:!!b, t, js}), espera = (t, js) => L.push({ok:true, esp:true, t, js}), vac = vacDe(k);
+  modsT.forEach(m=>{ const k = m.nombre, L = [], ok = (b, t, js) => L.push({ok:!!b, t, js}), espera = (t, js) => L.push({ok:true, esp:true, t, js}), vac = vacDe(k);
     if(vac){ ok(true, '🎄 De vacaciones · regresan el '+vacFecha(vac.reg), 'vacAbrir()'); // v392: hoy no se pide nada del día; si alguien movió material, sí se avisa
       const vm = (_dirVacMov||{})[k]; if(vm) ok(false, `Se movió material en vacaciones: ${vm.n} captura${vm.n===1?'':'s'}`, `entrarModulo('${k}','movhist')`); }
     if(!domingo && !vac){ // antes de su hora sale ⏳ (no cuenta en el semáforo); horas sacadas de lo real (DIR_HORA)
@@ -16171,9 +16204,10 @@ function pendDirHtml(){
   { const hace1 = new Date(Date.now()-864e5).toISOString(), xs = (prestamos||[]).filter(p=>p.estado==='encamino' && (p.fecha||'')<hace1);
     const ys = (prestamos||[]).flatMap(p=>(p.envios||[]).filter(e=>e.estado==='encamino' && (e.fecha||'')<hace1).map(e=>({p,e})));
     if(xs.length || ys.length) A.unshift(filaA('nar','carro', '🚚', `Material en camino sin confirmar: ${xs.length+ys.length}`, [...xs.map(p=>`${p.origen} → ${p.destino}`), ...ys.map(({p})=>`${p.destino} → ${p.origen}`)].join(' · ')+' · más de 1 día', '#0891b2', 'Ver', "traspSub='historial';irA('trasp')")); }
-  { const otros = vv.filter(v=>!(v.rol==='coordinador' && mods.some(m=>m.nombre===v.modulo)));
-    { const L = salModVer(); if(L.length) A.unshift(filaA('nar','carro', '🚚', `Salió de un módulo y no llegó igual: ${L.length}`, L.slice(0,2).map(g=>`${g.n}: ${g.de} ${fmtNum(g.q)}, ${g.a} ${fmtNum(g.llego)}`).join(' · '), '#0891b2', 'Ver', 'salModAbrir()')); } // v399
+  { const otros = vv.filter(v=>!(v.rol==='coordinador' && modsT.some(m=>m.nombre===v.modulo)));
+    { const L = salModVer().filter(g=>!esDireccion() || zonaDe(g.de)===_dirZona || zonaDe(g.a)===_dirZona); if(L.length) A.unshift(filaA('nar','carro', '🚚', `Salió de un módulo y no llegó igual: ${L.length}`, L.slice(0,2).map(g=>`${g.n}: ${g.de} ${fmtNum(g.q)}, ${g.a} ${fmtNum(g.llego)}`).join(' · '), '#0891b2', 'Ver', 'salModAbrir()')); } // v399
     if(otros.length) A.push(filaA('ama','cel', '📱', `Otros aparatos sin actualizar: ${otros.length}`, otros.map(v=>String(v.email||v.id).split('@')[0]+' '+v.version).join(' · ')+' · la nueva es '+APP_VERSION, '#64748b', 'Ver', 'verVersiones()')); }
+  pregSuelto(suelto); // v400
   const nMal = Object.values(chk).reduce((s,L)=>s+L.filter(x=>!x.ok).length, 0) + A.length;
   _dirChk = chk; _dirMS = MS; // v358: para «📍 Módulo hoy» dentro de cada módulo
   // ---- dibujo ----
@@ -16211,17 +16245,18 @@ function pendDirHtml(){
     if(!cargando){ (_cloAnt[k]||[]).filter(a=>!ks.some(b=>b.key===a.key)).forEach(a=>{ (_cloCie[k] = _cloCie[k] || []).push({k:a.k, t:ya}); }); _cloAnt[k] = ks; }
     const ce = (_cloCie[k] = (_cloCie[k]||[]).filter(x=>ya-x.t < 900));
     const ab = y => `<span class="cj on" style="--c:${PRI[y.k].bg};--t:${PRI[y.k].tx};--h:${[8,6,3][PRI[y.k].o]}px"><i></i><u></u></span>`, cer = x => `<span class="cj${x?' ce':''}"${x?` style="--c:${PRI[x.k].bg};animation-delay:-${ya-x.t}ms"`:''}></span>`;
-    return `<button class="cb${_dirSel===k?' si':''}" aria-pressed="${_dirSel===k}" onclick="dirSel('${k}')"><span class="cbn">${k}<small>${n ? n+(n===1?' pendiente':' pendientes') : 'Al día'}</small></span><span class="cbh${im%3===1?' e':''}">${CLO_DIB[im%3]}</span>${Array.from({length:caj},(_,i)=>w[i] ? ab(w[i]) : cer(ce[i-n])).join('')}</button>`; }).join('');
+    return `<button class="cb${_dirSel===k?' si':''}" aria-pressed="${_dirSel===k}" onclick="dirSel('${k}')"><span class="cbn">${k}<small>${n ? n+(n===1?' pendiente':' pendientes') : arrSinConteo(k) ? 'Arrancando' : 'Al día'}</small></span><span class="cbh${im%3===1?' e':''}">${CLO_DIB[im%3]}</span>${Array.from({length:caj},(_,i)=>w[i] ? ab(w[i]) : cer(ce[i-n])).join('')}</button>`; }).join('');
   const cuerpo3 = mods.map(m=>{ const L = chk[m.nombre]||[], mal = L.filter(x=>!x.ok).length;
       return `<div id="fluye-${m.nombre}" style="margin-top:12px"><div style="font-weight:900;font-size:15px">${m.nombre} ${mal?`<span style="color:#ea580c;font-size:13px">· ${mal} por revisar</span>`:'<span style="color:#16a34a;font-size:13px">· todo bien</span>'}</div>
         ${L.map(x=>`<div ${x.js?`onclick="${x.js}"`:''} style="display:flex;gap:7px;align-items:flex-start;padding:5px 0;${x.js?'cursor:pointer;':''}font-size:14px;${x.ok?'color:var(--sub)':'font-weight:800'}"><span>${x.esp?'⏳':x.ok?'✅':'⚠️'}</span><span style="flex:1">${x.t}</span>${x.ok?'':avisoBtn(m.nombre, x.t)}</div>`).join('')}</div>`; }).join('')
     + `<p class="hint" style="margin:10px 0 0">La app revisa esto sola cada 10 minutos. El material cortado sale solo si no cuadra por 1 hoja o más con el día ya cerrado.</p>`;
   const acc = (ico, t, js) => `<button class="ha" onclick="${js}"><span class="hi">${ico3(ico,24,2.2)}</span>${t}</button>`;
   const quien = String((getCurrentUserEmail?getCurrentUserEmail():'')||'').split('@')[0];
-  return `<div id="pend-dir"><div class="hh"><small>Hola${quien?', '+herrEsc(quien):''}. ${fecha.charAt(0).toUpperCase()+fecha.slice(1)}</small><b>${cargando ? 'Revisando tus módulos…' : _dirSel ? `${_dirSel}: ${nP('rojo') ? nP('rojo')+' por decidir' : tot ? 'nada por decidir' : 'todo en su lugar'}` : nP('rojo') ? `Tienes ${nP('rojo')} cosa${nP('rojo')===1?'':'s'} por decidir` : tot ? 'Nada por decidir' : 'Todo está en su lugar'}</b><div class="clo${_dirSel?' sel':''}">${mod3}</div></div>
+  return `<div id="pend-dir"><div class="hh"><small>Hola${quien?', '+herrEsc(quien):''}. ${fecha.charAt(0).toUpperCase()+fecha.slice(1)}</small><b${mods.length?'':' style="margin-bottom:16px"'}>${!modsT.length ? 'Empieza por arrancar un módulo' : cargando ? 'Revisando tus módulos…' : _dirSel ? `${_dirSel}: ${nP('rojo') ? nP('rojo')+' por decidir' : tot ? 'nada por decidir' : 'todo en su lugar'}` : nP('rojo') ? `Tienes ${nP('rojo')} cosa${nP('rojo')===1?'':'s'} por decidir` : tot ? 'Nada por decidir' : 'Todo está en su lugar'}</b>${mods.length?`<div class="clo${_dirSel?' sel':''}">${mod3}</div>`:''}</div>${zonaArribaHtml()}
     ${_dirSel ? `<div class="cla"><button class="b3 b3a" onclick="entrarModulo('${_dirSel}','home')">Entrar a ${_dirSel}</button><button class="b3 b3s" onclick="dirSel('')">Ver todos</button></div>` : ''}
     ${vacHoyHtml(mods)}${bloque('rojo','Por decidir','Solo tú lo puedes resolver')}${bloque('nar','No va fluyendo','Falta algo del módulo')}${vacRegresoHtml(mods)}${bloque('ama','Sin prisa','')}
-    <div class="has">${GR.ver||_dirSel?'':acc('lupa','Verificar',"verifDia='';verifMod='';verifPanel=null;irA('verif')")}${GR.apr||_dirSel?'':acc('lista','Aprobar',"irA('apr')")}${acc('mover','Hacer un movimiento','dirMovAbrir()')}${acc('duda','¿Cómo hago…?','ayudaAbrir()')}</div>
+    ${pregMiasHtml()}${_dirSel ? '' : zonaAbajoHtml(modsT, MS)}
+    <div class="has">${GR.ver||_dirSel?'':acc('lupa','Verificar',"verifDia='';verifMod='';verifPanel=null;irA('verif')")}${GR.apr||_dirSel?'':acc('lista','Aprobar',"irA('apr')")}${acc('mover','Hacer un movimiento','dirMovAbrir()')}${acc('duda','¿Cómo hago…?','ayudaAbrir()')}${esAudZona()?acc('envio','Preguntar a Dirección','pregNueva()'):''}</div>
     <details class="hg hs" style="margin-bottom:10px" ${_dirPasoAbierto[3]?'open':''} ontoggle="_dirPasoAbierto[3]=this.open"><summary><div class="hr1"><span class="hi">${ico3('ok',24,2.3)}</span><div class="ht">Revisión completa<span>También lo que sí está bien</span></div><span class="hv">${ico3('abajo',20,3)}</span></div></summary>${cuerpo3}</details></div>`;
 }
 // v389: «Avisar» de un pendiente que tienen varios módulos: escoges a quién y se abre su mensaje ya escrito.
@@ -16402,7 +16437,7 @@ function audDirAbrir(mod){
       ${card('💰 Diferencias por decidir', 'De la hoja del día y de la auditoría: aplicar con o sin cobrar', `irDifs('${k}')`, '#ca8a04', bdg(nDif))}
       ${card('📄 Auditorías pasadas y su PDF', 'Ver, bajar el PDF o corregir lo que contaste', `actasTab='audVerif';actasCache=null;entrarModulo('${k}','actas')`)}
       ${card('📒 Registro de faltantes', 'Lo que faltó en cada auditoría. Solo para consultar', `histTab='deuda';entrarModulo('${k}','hist')`)}
-      ${card('🧩 Conteos de piezas', 'Los 3 módulos y su PDF', "setView('cpz')", '', bdg(_dirCpz))}
+      ${card('🧩 Conteos de piezas', 'De todos los módulos y su PDF', "setView('cpz')", '', bdg(_dirCpz))}
       <details ${_audDirCero?'open':''} ontoggle="_audDirCero=this.open" style="border:2px dashed #94a3b8;border-radius:14px;padding:12px;margin-top:9px;background:var(--card)"><summary style="cursor:pointer;font-weight:900;font-size:16px">🧮 Arrancar desde cero (Conteo inicial)<div class="hint" style="font-weight:600;margin:2px 0 0">Solo para un módulo nuevo o para volver a empezar</div></summary>
         <p class="hint" style="margin:8px 0 0">Primero el <b>📌 Paso 0</b> (qué queda separado) y luego el <b>conteo inicial</b>. Al aplicarlo, ${k} queda exactamente con lo contado. <i>El Paso 0 no es para la auditoría.</i></p>
         <button class="btn" style="margin-top:8px;width:100%;background:#7c3aed" onclick="entrarModulo('${k}','home').then(()=>abrirPaso0())">📌 1 · Paso 0 (Hoja de separado)</button>
@@ -16415,7 +16450,7 @@ function audDirAbrir(mod){
 }
 // ===== v358 · Pestaña ☰ Más de Dirección =====
 // Lo que no es del día: Revisar, Taller y Configuración. Lo que casi no se usa, cerrado (no se quitó nada).
-const DIR_DESDE_MAS = ['conf','apr','todos','resumen','alm','usr','cat','desp','min','valinst','mul','maq','conteo'];
+const DIR_DESDE_MAS = ['arr','conf','apr','todos','resumen','alm','usr','cat','desp','min','valinst','mul','maq','conteo'];
 function renderMasDir(){
   current = 'mas';
   document.querySelectorAll('#nav button[data-v]').forEach(b=>b.classList.toggle('active', b.dataset.v==='mas'));
@@ -16426,24 +16461,25 @@ function renderMasDir(){
   const V = vehCache, nVeh = V ? vehAvisos(V,'').length + vehPendientes(V,'').length : 0;
   const otros = MODULOS.filter(m=>!sisNuevoMod(m.nombre));
   const raro = [
-    ['⛽','Gasolina',"irA('gas')"], ['🚚','Pedidos de material',"irA('ped')"], ['🚗','Multas de carros',"irA('mul')"],
-    ['⚙️','Maquinaria',"maqCache=null;maqAbierta='';maqForm=null;maqServ=null;irA('maq')"], ['🔓','Abrir conteo al coordinador',"irA('conteo')"],
+    ...(esAudZona() ? [] : [['⛽','Gasolina',"irA('gas')"]]), ['🚚','Pedidos de material',"irA('ped')"], ...(esAudZona() ? [] : [['🚗','Multas de carros',"irA('mul')"],
+    ['⚙️','Maquinaria',"maqCache=null;maqAbierta='';maqForm=null;maqServ=null;irA('maq')"]]), ['🔓','Abrir conteo al coordinador',"irA('conteo')"],
     ['🔔','Todas las notificaciones',"_avisosAbierto=true;renderMasDirAvisos()"],
     ...otros.map(m=>['📍','Entrar a '+m.nombre, `entrarModulo('${m.nombre}','home')`])];
   const permiso = (typeof Notification!=='undefined') ? Notification.permission : 'unsupported';
   $('#main').innerHTML = `<div class="card" style="padding:12px"><div style="font-size:18px;font-weight:900">☰ Más</div><p class="hint" style="margin:2px 0 0">Todo lo que no es del día. Lo diario está en 🏠 Hoy.</p></div>
     ${sec('Revisar','#16a34a', [
       tile('aprobar','Aprobaciones','Todas juntas',"irA('apr')",'#16a34a', nApr||''),
-      tile('mapa','Los 5 módulos','Cuánto hay en cada uno',"irA('todos')",'#4b5563'),
+      tile('mapa',nMods(),'Cuánto hay en cada uno',"irA('todos')",'#4b5563'),
       tile('traspaso','Traspasos y deudas','Nos deben / debemos',"traspSub='resumen';irA('trasp')",'#7a4fb5'),
       tile('tendencia','Resumen semanal','Cómo va cada módulo',"irA('resumen')",'#0d7468'),
-      tile('calendario','Vacaciones', vacProximaTxt() || 'Días sin trabajar',"vacAbrir()",'#0f766e')])}
+      tile('calendario','Vacaciones', vacProximaTxt() || 'Días sin trabajar',"vacAbrir()",'#0f766e'),
+      tile('mas','Arrancar un módulo','Paso a paso, con palomitas',"arrAbrir('')",'#7c3aed')])}
     ${sec('Taller','#c2410c', [
       tile('llave','Herramienta','Por módulo',"irA('herr')",'#c2410c'),
       tile('almacen','Almacén general', nRec ? nRec+' por recibir' : 'Entregas, regresos y ferretería',"irA('alm')",'#9a3412', nRec||''),
-      tile('camion','Vehículos','Los 5 módulos',"vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')",'#0369a1', nVeh||'')])}
+      tile('camion','Vehículos',nMods(),"vehMod='__todos';vehAbierto='';vehForm=null;irA('veh')",'#0369a1', nVeh||'')])}
     ${sec('Configuración','#4b5563', [
-      tile('engrane','Configuración','Usuarios, artículos, despiece, PIN…',"irA('conf')",'#4b5563'),
+      tile('engrane','Configuración', esAudZona() ? 'Tu PIN, stock mínimo, despiece' : 'Usuarios, artículos, despiece, PIN…',"irA('conf')",'#4b5563'),
       tile('cajas','Respaldo','Descargar todo en un archivo','respaldoDesdeInicio()','#16a34a'),
       tile('lista','¿Cómo hago…?','Las 10 dudas más comunes',"ayudaAbrir()",'#3E5CDE')])}
     ${permiso==='default'?`<div class="card" style="padding:12px"><button class="btn small" onclick="activarNotificaciones()">🔔 Avisarme en el celular</button></div>`:''}
@@ -17405,14 +17441,14 @@ function renderMin(){
     <div class="card"><div class="movlist">${items.map(it=>`<label class="movitem"><span style="min-width:0"><span class="invname">${it.nombre}</span><span class="hint" style="display:block;margin:2px 0 0">Hay ${fmtNum(calcFormula(it.id).final)} ${it.unidad} en ${modulo()}</span></span>
       <input type="number" min="0" inputmode="decimal" placeholder="—" value="${minVals[it.id]||''}" oninput="minVals['${it.id}']=Number(this.value)||0"></label>`).join('')}</div></div>
     <div class="card">
-      <label class="row" style="gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" style="width:22px;min-height:22px;flex:0 0 22px" ${minSoloModulo?'checked':''} onchange="minSoloModulo=this.checked"> Solo para ${modulo()} (si no, aplica a los 5 módulos)</label>
+      <label class="row" style="gap:10px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" style="width:22px;min-height:22px;flex:0 0 22px" ${minSoloModulo?'checked':''} onchange="minSoloModulo=this.checked"> Solo para ${modulo()} (si no, aplica a ${nModsM()})</label>
       <button class="btn" style="width:100%;margin-top:10px" onclick="guardarMinimos()">Guardar mínimos</button>
     </div>`;
 }
 async function guardarMinimos(){
   const valores = {}; Object.keys(minVals||{}).forEach(k=>{ if(Number(minVals[k])>0) valores[k]=Number(minVals[k]); });
   const mods = minSoloModulo ? [modulo()] : MODULOS.map(m=>m.nombre);
-  try{ for(const m of mods) await db.collection('config').doc('minimos_'+m).set({modulo:m, valores, fecha:new Date().toISOString()}); toast('✅ Mínimos guardados para '+(mods.length>1?'los 5 módulos':mods[0])+'.'); minVals=null; setView('home'); }catch(e){ alert('Error: '+e.message); }
+  try{ for(const m of mods) await db.collection('config').doc('minimos_'+m).set({modulo:m, valores, fecha:new Date().toISOString()}); toast('✅ Mínimos guardados para '+(mods.length>1?nModsM():mods[0])+'.'); minVals=null; setView('home'); }catch(e){ alert('Error: '+e.message); }
 }
 
 // ===== Los 5 módulos en una sola vista (Dirección / supervisores) =====
@@ -17433,7 +17469,7 @@ async function inventarioTodos(){
 }
 async function renderTodos(){
   if(!esAdmin() && !esSoloLectura()){ $('#main').innerHTML='<div class="card">Esta vista es para Dirección.</div>'; return; }
-  if(!todosCache){ $('#main').innerHTML='<div class="card hint">Calculando los 5 módulos…</div>'; try{ todosCache = await inventarioTodos(); }catch(e){ $('#main').innerHTML='<div class="card">No se pudo calcular: '+e.message+'</div>'; return; } }
+  if(!todosCache){ $('#main').innerHTML='<div class="card hint">Calculando '+nModsM()+'…</div>'; try{ todosCache = await inventarioTodos(); }catch(e){ $('#main').innerHTML='<div class="card">No se pudo calcular: '+e.message+'</div>'; return; } }
   const {res, mins} = todosCache;
   const cats = [...new Set(CATALOGO.map(i=>i.cat))]; if(!todosCat) todosCat = cats[0];
   let items = CATALOGO.filter(i=>i.cat===todosCat);
@@ -17441,7 +17477,7 @@ async function renderTodos(){
   const celda = (m,it) => { const f=res[m][it.id]; const min=Number((mins[m]||{})[it.id])||0; const bajo = min>0 && f.final<min-1e-9;
     return `<td style="text-align:right;${bajo?'color:var(--bad);font-weight:800':(Math.abs(f.final)<0.005?'color:var(--sub)':'')}">${fmtNum(f.final)}${bajo?' ⚠️':''}</td>`; };
   $('#main').innerHTML = `<div class="card">
-      <div style="font-size:17px;font-weight:800">🗺️ Los 5 módulos</div>
+      <div style="font-size:17px;font-weight:800">🗺️ ${nMods()}</div>
       <p class="hint">Cuánto hay de cada artículo en cada módulo (solo lo aprobado). En rojo ⚠️: debajo del mínimo. Antes de comprar, revisa si otro módulo tiene de sobra y haz un traspaso.</p>
       <div class="chips" style="margin-top:8px">${cats.map(c=>`<button class="chip ${c===todosCat?'on':''}" onclick="todosCat='${c}';renderTodos()">${ICONO_CAT[c]||''} ${c}</button>`).join('')}</div>
       <label class="row" style="gap:8px;margin-top:8px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" style="width:20px;min-height:20px;flex:0 0 20px" ${todosSoloConAlgo?'checked':''} onchange="todosSoloConAlgo=this.checked;renderTodos()"> Ocultar lo que está en cero en todos</label>
@@ -18688,7 +18724,7 @@ function rankingInstHtml(D, rg){
   const color = p => p>=100 ? '#1f9d55' : (p>=75 ? '#e3b341' : '#e0453f');
   return `<div class="card">
     <div class="row" style="justify-content:space-between"><strong>🏆 Instalaciones por módulo</strong><span class="hint" style="margin:0">${rg.txt}</span></div>
-    <p class="hint" style="margin:4px 0 0">Meta por semana: 96 · Saltillo y Guadalajara: 72.${semanaCompleta?'':' <strong>La semana va en curso.</strong>'}</p>
+    <p class="hint" style="margin:4px 0 0">Meta por semana: ${esAudZona() ? MODULOS.map(m=>m.nombre+" "+metaModulo(m.nombre)).join(" · ") : "96 · Saltillo y Guadalajara: 72"}.${semanaCompleta?'':' <strong>La semana va en curso.</strong>'}</p>
     <div class="movlist" style="margin-top:8px">
     ${filas.map((x,i)=>`<div class="movitem" style="padding:10px 12px;gap:8px;border-left:5px solid ${color(x.pct)}">
       <span style="flex:1;min-width:0;font-weight:800;font-size:16px">${medalla(i)} ${x.m}</span>
@@ -18699,7 +18735,7 @@ function rankingInstHtml(D, rg){
 }
 async function renderResumen(){
   if(!esAdmin()){ $('#main').innerHTML='<div class="card">Esta vista es para Dirección.</div>'; return; }
-  if(!resumenCache){ $('#main').innerHTML='<div class="card hint">Calculando el resumen de los 5 módulos…</div>';
+  if(!resumenCache){ $('#main').innerHTML='<div class="card hint">Calculando el resumen de '+nModsM()+'…</div>';
     try{ resumenCache = await cargarResumen(); }catch(e){ $('#main').innerHTML='<div class="card">No se pudo calcular: '+e.message+'</div>'; return; } }
   const R = resumenCache, rg = rangoResumen();
   const D = {}; MODULOS.forEach(m=>{ D[m.nombre] = datosModuloResumen(R, m.nombre, rg); });
@@ -18732,7 +18768,7 @@ async function renderResumen(){
         ${fila('📋','Última auditoría', d.ultAud ? new Date(d.ultAud).toLocaleDateString('es-MX',{day:'numeric',month:'short'}) : 'Ninguna')}
       </div></div>`; };
   $('#main').innerHTML = `<div class="card">
-      <div style="font-size:17px;font-weight:800">📈 Resumen · 5 módulos</div>
+      <div style="font-size:17px;font-weight:800">📈 Resumen · ${MODULOS.length} módulos</div>
       <div class="chips" style="margin-top:8px">${[['semana','Esta semana'],['pasada','Semana pasada'],['7d','Últimos 7 días']].map(([k,t])=>`<button class="chip ${k===resumenPeriodo?'on':''}" onclick="resumenPeriodo='${k}';renderResumen()">${t}</button>`).join('')}</div>
       <p class="hint" style="margin:6px 0 0">${rg.txt}: ${new Date(rg.desde+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'short'})} al ${new Date(rg.hasta+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'short'})}. Lo marcado "hoy" es como está en este momento.</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
@@ -19030,7 +19066,7 @@ function avisoSonar(importante){
   }catch(e){}
 }
 function marcarAvisosVistos(){ const ahora = new Date().toISOString(); try{ localStorage.setItem(claveAvisos(), ahora); }catch(e){}
-  if(esAdmin()){ db.collection('config').doc(avisosDocId()).set({modulo:'_global', visto:ahora}).catch(()=>{}); }
+  if(esAdmin()){ db.collection('config').doc(avisosDocId()).set({modulo:modGlobal(), visto:ahora}).catch(()=>{}); }
   (esAdmin() && enDirModo()) ? renderHomeDir() : renderHome(); }
 async function activarNotificaciones(){
   if(typeof Notification==='undefined') return alert('Este celular no permite avisos desde el navegador. En iPhone, primero instala la app en la pantalla de inicio.');
@@ -19129,7 +19165,7 @@ function renderPed(){
   }
   if(ferHtml && pedSub==='camino' && !pedRecibiendo && !enCamino.length) cuerpo = ''; // no decir "no hay nada en camino" si viene ferretería
   $('#main').innerHTML = `<div class="card">
-      <div style="font-size:17px;font-weight:800">🚚 Material por llegar · ${esSoloLectura()?'los 5 módulos':modulo()}</div>
+      <div style="font-size:17px;font-weight:800">🚚 Material por llegar · ${esSoloLectura()?nModsM():modulo()}</div>
       <p class="hint">${esAdministracion()?'Aquí subes lo que va a llegar a cada módulo. Cuando llega, el coordinador marca lo que recibió y tú lo apruebas para sumarlo a su inventario. Si llega incompleto, lo que falta sigue en camino.':esAdmin()?'Sube lo que pediste para este módulo. Cuando llegue, el coordinador marca lo que recibió y tú lo apruebas para sumarlo al inventario. Si llega incompleto, lo que falta sigue en camino.':'Aquí ves lo que Dirección pidió para tu módulo. Cuando llegue, marca lo que recibiste. Si llega incompleto, lo que falta sigue aquí hasta que llegue.'}</p>
       <div class="subtabs" style="margin:8px 0 0">${tabs.map(([k,l])=>`<button class="${pedSub===k?'active':''}" onclick="pedSub='${k}';pedRecibiendo=null;renderPed()">${l}</button>`).join('')}</div>
     </div>${ferHtml}${cuerpo}`;
@@ -19301,8 +19337,8 @@ async function renderUsuarios(){
   try{ usuariosCache = (await listarUsuarios()).perfiles || []; }
   catch(e){ $('#main').innerHTML = `<div class="card">No se pudo cargar la lista de usuarios: ${e.message}<p class="hint">Si el error dice "Failed to fetch" o "404", probablemente la función 'admin-usuarios' todavía no está pegada en tu proyecto de Supabase — dile a Claude que te pase esa parte del README.</p></div>`; return; }
 
-  const rolOpts = (sel)=>['admin','administracion','coordinador','supervisor','gerente','auditor','reportes'].map(r=>`<option value="${r}" ${r===sel?'selected':''}>${ROL_LABELS[r]}</option>`).join('');
-  const moduloOpts = (sel)=>`<option value="">(sin módulo)</option>`+MODULOS.map(m=>`<option value="${m.nombre}" ${m.nombre===sel?'selected':''}>${m.nombre}</option>`).join('');
+  const rolOpts = (sel)=>['admin','auditor_zona','administracion','coordinador','supervisor','gerente','auditor','reportes'].map(r=>`<option value="${r}" ${r===sel?'selected':''}>${ROL_LABELS[r]}</option>`).join('');
+  const moduloOpts = (sel)=>`<option value="">(sin módulo)</option>`+MODULOS.map(m=>`<option value="${m.nombre}" ${m.nombre===sel?'selected':''}>${m.nombre}</option>`).join('')+[1,2].map(z=>`<option value="${zonaPerfilTxt(z)}" ${sel===zonaPerfilTxt(z)?'selected':''}>🗺️ ${ZONAS[z].n} (${ZONAS[z].mods.join(', ')})</option>`).join(''); // v400
 
   let html = `<div class="card">
     <strong>Crear usuario</strong>
@@ -19328,6 +19364,7 @@ async function renderUsuarios(){
         <button class="btn small" onclick="guardarPerfilUsuario('${u.user_id}')">Guardar</button>
         <button class="btn small" style="background:transparent;border:1px solid var(--line)" onclick="cambiarPasswordUsuarioUI('${u.user_id}')">Contraseña</button>
         <button class="btn small" style="background:transparent;color:var(--bad);border:1px solid var(--line)" onclick="eliminarUsuarioUI('${u.user_id}','${(u.email||'').replace(/'/g,"")}')">Eliminar</button>
+        ${u.rol==='auditor_zona'?`<button class="btn small" style="background:transparent;border:1px solid var(--line)" onclick="uuQuitarPin('${String(u.modulo||'').replace(/'/g,'')}')">Quitar su PIN</button>`:''}
       </td>
     </tr>`).join('')}
     </table></div>
@@ -19345,8 +19382,9 @@ async function crearUsuarioUI(){
   const modulo = $('#uu-modulo').value || null;
   if(!email || !pass) return alert('Captura correo y contraseña.');
   if(pass.length<6) return alert('La contraseña debe tener al menos 6 caracteres.');
+  { const m = uuRevisa(rol, modulo); if(m) return alert(m); }
   try{
-    await crearUsuario(email, pass, rol, modulo);
+    if(uuPorZona(rol, modulo)) await uuCrearZona(email, pass, rol, modulo); else await crearUsuario(email, pass, rol, modulo);
     alert('Usuario creado. Ya puede iniciar sesión con ese correo y contraseña.');
     renderUsuarios();
   }catch(e){ alert('Error: '+e.message); }
@@ -19354,7 +19392,8 @@ async function crearUsuarioUI(){
 async function guardarPerfilUsuario(userId){
   const rol = document.getElementById('uu-rol-'+userId).value;
   const modulo = document.getElementById('uu-mod-'+userId).value || null;
-  try{ await actualizarPerfilUsuario(userId, rol, modulo); alert('Perfil actualizado.'); renderUsuarios(); }
+  { const m = uuRevisa(rol, modulo); if(m) return alert(m); } const antes = (usuariosCache.find(u=>u.user_id===userId)||{}).rol;
+  try{ if(uuPorZona(rol, modulo) || (antes==='auditor_zona' && rol==='coordinador')) await uuPonerZona(userId, rol, modulo); else await actualizarPerfilUsuario(userId, rol, modulo); alert('Perfil actualizado.'); renderUsuarios(); }
   catch(e){ alert('Error: '+e.message); }
 }
 async function cambiarPasswordUsuarioUI(userId){
@@ -19377,10 +19416,10 @@ async function eliminarUsuarioUI(userId, email){
 const COLECCIONES_MODULO = ['movimientos','inicial','inicialHist','resets','auditorias','deudasAuditoria','garantiasLog','instalacionesLog','instalacionesPuertas','conteoAbierto','pedidos','fotos','sobrantes','reportesInst'];
 async function borrarDatosModulo(mods){
   if(!esAdmin()) return alert('Solo Dirección puede borrar datos.');
-  const nombre = mods.length>1 ? 'LOS 5 MÓDULOS' : mods[0];
-  const pin = prompt(`🗑️ Vas a BORRAR TODO de ${nombre}.\n\nEscribe el PIN de Dirección:`);
+  const nombre = mods.length>1 ? nModsM().toUpperCase() : mods[0];
+  const pin = prompt(`🗑️ Vas a BORRAR TODO de ${nombre}.\n\nEscribe ${elPin()}:`);
   if(pin===null) return;
-  if(pin!==(await getPinCero())) return alert('PIN incorrecto. No se borró nada.');
+  if(!(await pinOk(pin))) return alert('PIN incorrecto. No se borró nada.');
   // Contar primero lo que se va a borrar
   const aBorrar = [];
   for(const col of COLECCIONES_MODULO){
@@ -19772,7 +19811,7 @@ window.exportarRespaldo = exportarRespaldo;
       document.getElementById('nav').style.display='none';
       return;
     }
-    miPerfil = await getMyProfile();
+    miPerfil = await getMyProfile(); perfilZonaAplicar();
     const rolLabel = miPerfil ? (ROL_LABELS[miPerfil.rol] || miPerfil.rol) : '';
     document.getElementById('whoami').textContent = user.email + (rolLabel? ' · '+rolLabel : '');
   } else {
@@ -20267,7 +20306,7 @@ function dupCerca(a, b){ return Math.abs(Date.parse(a||0) - Date.parse(b||0)) <=
 async function dupCargar(){
   const [sm, sl, sp, sc] = await Promise.all(['movimientos','instalacionesLog','prestamos','config'].map(c=>db.collection(c).get()));
   const movsT = sm.docs.map(d=>({id:d.id,...d.data()})), logs = sl.docs.map(d=>({id:d.id,...d.data()})), pres = sp.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.evento);
-  const cfg = sc.docs.find(d=>d.id==='duplicadosRevisados'); const ignorados = new Set(cfg ? ((cfg.data()||{}).claves||[]) : []);
+  const cfg = sc.docs.find(d=>d.id===docZona('duplicadosRevisados')); const ignorados = new Set(cfg ? ((cfg.data()||{}).claves||[]) : []);
   const grupos = [];
   const agrupar = (xs, firma, fecha) => { const por = {}; xs.forEach(x=>{ const k = firma(x); (por[k]=por[k]||[]).push(x); });
     const out = []; Object.values(por).forEach(arr=>{ if(arr.length<2) return; arr.sort((a,b)=>(fecha(a)||'').localeCompare(fecha(b)||''));
@@ -20307,7 +20346,7 @@ function dupNum(mod){ return dupCache ? dupCache.grupos.filter(g=>!mod || g.modu
 async function renderDup(){
   current = 'dup';
   if(!esAdmin()){ $('#main').innerHTML = '<div class="card">Solo Dirección.</div>'; return; }
-  $('#main').innerHTML = '<div class="card">Buscando duplicados en los 5 módulos…</div>';
+  $('#main').innerHTML = '<div class="card">Buscando duplicados en '+nModsM()+'…</div>';
   try{ await dupCargar(); }catch(e){ $('#main').innerHTML = `<div class="card">No se pudo revisar: ${e.message}</div>`; return; }
   dupPintar();
 }
@@ -20334,14 +20373,14 @@ function dupPintar(){
   $('#main').innerHTML = `
     <div class="card" style="padding:12px;border:2px solid #7c3aed">
       <div style="font-size:18px;font-weight:900">🔍 Revisar duplicados</div>
-      <p class="hint" style="margin:2px 0 0">Capturas iguales guardadas con menos de 3 minutos de diferencia (doble toque), en los 5 módulos. Revisa cada caso: si sobra, tócale <strong>Quitar esta copia</strong> y deja de contar en el inventario.</p>
+      <p class="hint" style="margin:2px 0 0">Capturas iguales guardadas con menos de 3 minutos de diferencia (doble toque), en ${nModsM()}. Revisa cada caso: si sobra, tócale <strong>Quitar esta copia</strong> y deja de contar en el inventario.</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${mods.map(m=>`<button onclick="dupMod='${m.n}';dupPintar()" style="border-radius:12px;padding:8px 12px;border:2px solid ${m.c};background:${m.n===dupMod?m.c:'transparent'};color:${m.n===dupMod?'#fff':'var(--ink)'};font:inherit;font-weight:800;font-size:14px;cursor:pointer">${m.n}${m.k?' · '+m.k:' ✓'}</button>`).join('')}</div></div>
     ${!G.length ? `<div class="card" style="border:2px solid var(--ok)"><strong>✅ No se encontraron duplicados en ningún módulo.</strong></div>` : !xs.length ? `<div class="card" style="border:2px solid var(--ok)"><strong>✅ ${dupMod} no tiene duplicados.</strong></div>` : ''}
     ${xs.map(g=>`<div class="card" style="padding:12px;border-left:6px solid #dc2626">
       <strong style="font-size:15px">${titulo(g)}</strong>
       ${g.items.map((x,i)=>copia(g,x,i)).join('')}${ayuda(g)}
       <button class="btn small" style="margin-top:10px;background:transparent;color:var(--sub);border:1px solid var(--line);box-shadow:none" onclick="dupIgnorar('${g.clave}')">✔ No es duplicado (son dos distintas)</button></div>`).join('')}
-    <p class="hint" style="text-align:center;margin:10px 0">Lo que quites queda en el historial como "anulado por duplicado" (no se borra). Pide el PIN de Dirección.</p>`;
+    <p class="hint" style="text-align:center;margin:10px 0">Lo que quites queda en el historial como "anulado por duplicado" (no se borra). Pide ${elPin()}.</p>`;
 }
 async function dupQuitar(clave, idx){
   const g = (dupCache.grupos||[]).find(x=>x.clave===clave); if(!g) return;
@@ -20392,8 +20431,8 @@ async function dupCambiarRecap(clave){
   }catch(e){ alert('Error: '+e.message); }
 }
 async function dupIgnorar(clave){
-  try{ const d = await db.collection('config').doc('duplicadosRevisados').get(); const claves = ((d && d.data && d.data()) || {}).claves || [];
-    await db.collection('config').doc('duplicadosRevisados').set({claves:[...new Set(claves.concat([clave]))]});
+  try{ const d = await db.collection('config').doc(docZona('duplicadosRevisados')).get(); const claves = ((d && d.data && d.data()) || {}).claves || [];
+    await db.collection('config').doc(docZona('duplicadosRevisados')).set(revDoc([...new Set(claves.concat([clave]))]));
     dupCache.grupos = dupCache.grupos.filter(g=>g.clave!==clave); toast('✔ Marcado: no es duplicado.'); dupPintar(); }catch(e){ alert('Error: '+e.message); }
 }
 
@@ -20943,14 +20982,15 @@ function hcFaltantes(mod){
   mod = mod || modulo(); const cfg = hcCfgDe(mod); if(!cfg || !cfg.activo || !cfg.hojaCoord) return [];
   const base = (auditorias||[]).find(a=>a.id===cfg.auditoriaId); if(!base) return [];
   const desde = diaLocal(base.fecha), hay = hcDiasCon(mod); if(!hay) return [];
-  const C = hcCortesPorDia(mod, desde);
+  const C = hcCortesPorDia(mod, desde); if(hcCorteTrasConteo(base, movs, mod)) Object.assign(C, hcCortesPorDia(mod, sumarDiasISO(desde, -1), base.fecha)); // v400
   // v360 (pedido por Dirección: «ocupo que anoten la hoja de corte diario»): desde V360_DESDE, una hoja guardada a la que le falta
   // un color que cortó el cierre (sin piezas ni «No se cortó») cuenta como hoja que falta.
   const docs = (_hcDias[mod]||{}).docs || {}, abs = audAbsorbe((_hcDias[mod]||{}).partida, movs, mod); // v383: lo que ya contó la última auditoría aplicada no falta
   return Object.keys(C).filter(d=>!abs(d) && (!hay.has(d) || (d >= V360_DESDE && hcColoresFaltan(docs[d], C[d]).length))).sort();
 }
-function hcCortesPorDia(mod, desde){ const C = {};
-  (movs||[]).filter(m=>m.tipo==='corte' && m.modulo===mod && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && m.fecha && diaLocal(m.fecha) > desde)
+const hcCorteTrasConteo = (base, M, mod) => !!base && !base.cierreConteo && (M||[]).some(m=>m.tipo==='corte' && m.modulo===mod && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && (m.fecha||'') > base.fecha && diaLocal(m.fecha)===diaLocal(base.fecha));
+function hcCortesPorDia(mod, desde, t0){ const C = {};
+  (movs||[]).filter(m=>(!t0 || (m.fecha||'') > t0) && m.tipo==='corte' && m.modulo===mod && m.estado!=='rechazado' && !m.anulado && esHojaId(m.itemId) && m.fecha && diaLocal(m.fecha) > desde)
     .forEach(m=>{ const d = diaLocal(m.fecha); C[d] = C[d] || {}; C[d][m.itemId] = (C[d][m.itemId]||0) + (Number(m.cantidad)||0); });
   return C; }
 // v360: qué colores le faltan a la hoja de corte de ese día (vacío si no hay hoja: falta toda)
@@ -20975,7 +21015,7 @@ function hcBloqueaCierre(){
 }
 async function hcDesbloquear(){
   const pin = prompt('🔓 Desbloquear el cierre de hoy sin la hoja de corte.\n\nSolo Dirección: escribe tu PIN.'); if(pin===null) return;
-  if(String(pin).trim()!==String(await getPinCero())) return alert('PIN incorrecto.');
+  if(!(await pinOk(pin))) return alert('PIN incorrecto.');
   try{ localStorage.setItem(hcDesbKey(modulo()), '1'); }catch(e){}
   const ov = document.getElementById('v360-dia'); // v360: también se pide antes de la hoja del día
   if(ov){ ov.remove(); toast('🔓 Desbloqueado por hoy.'); return hojaDiaAbrir(); }
@@ -21896,7 +21936,8 @@ function hcRender(){
   if(!cfg || !cfg.activo){ $('#main').innerHTML = `<div class="card"><div style="font-size:17px;font-weight:800">✂️ Hoja de corte · ${modulo()}</div><p class="hint">La hoja de corte empieza cuando Dirección revise el conteo de tu cierre.</p></div>`; return; }
   // El conteo se hace al final del día (en el cierre): lo cortado ese día ya va dentro del conteo; la hoja empieza al día siguiente.
   const base = pzpD.auds.find(a=>a.id===cfg.auditoriaId), dBase = base ? diaLocal(base.fecha) : fechaHoyLocal();
-  const dMin = (()=>{ const x = new Date(dBase+'T12:00:00'); x.setDate(x.getDate()+1); return x.toISOString().slice(0,10); })();
+  // v400: si el conteo inicial se hizo temprano y ese mismo día se cortó después de contar, ese corte sí lleva su hoja (antes Dirección veía «Falta la hoja de corte» y no había cómo pasarla).
+  const dMin = hcCorteTrasConteo(base, pzpD.movs, modulo()) ? dBase : (()=>{ const x = new Date(dBase+'T12:00:00'); x.setDate(x.getDate()+1); return x.toISOString().slice(0,10); })();
   if(dMin > fechaHoyLocal()){ $('#main').innerHTML = `<div class="card"><div style="font-size:17px;font-weight:800">✂️ Hoja de corte · ${modulo()}</div><p class="hint">Tu conteo es del ${pzpFmtDia(dBase)}: lo que se cortó ese día ya va dentro. La hoja de corte empieza el ${pzpFmtDia(dMin)}.</p></div>`; return; }
   if(hcFecha < dMin) hcFecha = dMin;
   hcCargarCap();
@@ -22598,7 +22639,7 @@ async function pzpCambiar(encender){
   if(encender && !aud) return alert('Primero haz una auditoría con piezas y armados en '+mod+'.');
   const pin = prompt(`${encender?'✂️ ENCENDER':'⏸ APAGAR'} el inventario de piezas en ${mod}\n\nEscribe tu PIN de administrador:`);
   if(pin===null) return;
-  if(String(pin).trim()!==String(await getPinCero())) return alert('PIN incorrecto. No se cambió nada.');
+  if(!(await pinOk(pin))) return alert('PIN incorrecto. No se cambió nada.');
   const conf = prompt(`Para confirmar, escribe el nombre del módulo: ${mod.toUpperCase()}`);
   if(conf===null) return;
   if(String(conf).trim().toUpperCase()!==mod.toUpperCase()) return alert('El nombre no coincide. No se cambió nada.');
@@ -23418,7 +23459,7 @@ async function renderBridasPend(){
     </div>`;
   });
   $('#main').innerHTML = `${repVolverHtml('🔩 Bridas sin descontar', 'Tubos agregados como extra antes de la v237: el tubo sí se descontó, su juego de bridas no. Solo se cuentan las instalaciones capturadas después de la última auditoría de cada módulo.', false)}
-    <div class="card" style="text-align:center"><div class="hint" style="margin:0">Total en los 5 módulos</div><div style="font-size:30px;font-weight:900;color:${total?'var(--bad)':'var(--ok)'}">${total} juego(s) de bridas</div>
+    <div class="card" style="text-align:center"><div class="hint" style="margin:0">Total en ${nModsM()}</div><div style="font-size:30px;font-weight:900;color:${total?'var(--bad)':'var(--ok)'}">${total} juego(s) de bridas</div>
     <p class="hint" style="margin:4px 0 0">Esta lista no cambia el inventario. Si decides ajustarlo, anota una salida de "Juegos de bridas" en cada módulo.</p></div>
     ${bloques.join('')}`;
 }
@@ -24227,7 +24268,7 @@ prestCompensar = unaSolaVez('prestCompensar', prestCompensar);
 //     (quitar el corte o pedir las piezas) y auditoría con datos que llegaron después de contar (en hojas no cambia nada).
 const V360_DESDE = '2026-12-07'; // desde el lun 7 (pedido por Dirección: ver qué salió de las 10 hojas de MDF de Saltillo de ese día)
 async function v360Pin(que){ const pin = prompt('🔒 Solo Dirección: escribe tu PIN para '+que+'.'); if(pin===null) return false;
-  if(String(pin).trim()!==String(await getPinCero())){ alert('PIN incorrecto. No se cambió nada.'); return false; } return true; }
+  if(!(await pinOk(pin))){ alert('PIN incorrecto. No se cambió nada.'); return false; } return true; }
 function v360Ov(id, html, borde){ let ov = document.getElementById(id);
   if(!ov){ ov = document.createElement('div'); ov.id = id; ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto'; document.body.appendChild(ov); }
   ov.innerHTML = `<div style="width:100%;max-width:520px;background:var(--bg);color:var(--ink);border-radius:18px;padding:4px 10px 10px;margin-top:12px;${borde?'border:3px solid '+borde:''}"><div style="text-align:right"><button onclick="document.getElementById('${id}').remove()" style="all:unset;cursor:pointer;font-size:22px;color:var(--sub);padding:4px 6px">✕</button></div><div class="v360-body">${html}</div></div>`;
@@ -24814,7 +24855,7 @@ let _recCoord = {};
 async function recCoordCargar(){ try{ const sn = await db.collection('cierres').get(); const u = {};
   sn.docs.map(x=>x.data()).filter(c=>c.creadoPor && c.modulo).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')).forEach(c=>{ u[c.modulo] = c.creadoPor; });
   Object.keys(u).forEach(k=>{ const n = String(u[k]).split('@')[0]; _recCoord[k] = n.charAt(0).toUpperCase()+n.slice(1); }); }catch(e){} }
-function modCoordNombre(mod){ if(!_recCoord[mod]) try{ const c = (cierresCache||[]).filter(x=>x.modulo===mod && x.creadoPor).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0]; if(c){ const n = String(c.creadoPor).split('@')[0]; _recCoord[mod] = n.charAt(0).toUpperCase()+n.slice(1); } }catch(e){}
+function modCoordNombre(mod){ if(coordNom[mod]) return coordNom[mod]; if(!_recCoord[mod]) try{ const c = (cierresCache||[]).filter(x=>x.modulo===mod && x.creadoPor).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0]; if(c){ const n = String(c.creadoPor).split('@')[0]; _recCoord[mod] = n.charAt(0).toUpperCase()+n.slice(1); } }catch(e){}
   return _recCoord[mod] || ('el coordinador de '+mod); }
 async function recMermasLlenar(ms){
   if(!Object.keys(_recCoord).length) await recCoordCargar();
@@ -25162,3 +25203,133 @@ async function vacQuitar(){
   try{ for(const m of MODULOS.map(x=>x.nombre)){ const v = vacMap[m]||[]; if(!v.some(r=>r.del===O.del && r.reg===O.reg)) continue; const n = v.filter(r=>!(r.del===O.del && r.reg===O.reg)).concat(ya ? [{del:O.del, reg:h}] : []); await vacEscribir(m, n); vacMap[m] = n; }
     toast('Listo'); irA('home'); }catch(e){ alert('Error: '+e.message); } }
 misResolver = unaSolaVez('misResolver', misResolver); misDirOk = unaSolaVez('misDirOk', misDirOk); misDirNo = unaSolaVez('misDirNo', misDirNo); herDirSi = unaSolaVez('herDirSi', herDirSi); herDirNo = unaSolaVez('herDirNo', herDirNo); herPDir = unaSolaVez('herPDir', herPDir); vacGuardar = unaSolaVez('vacGuardar', vacGuardar); vacQuitar = unaSolaVez('vacQuitar', vacQuitar);
+
+// ===== v400 · Auditor de zona y módulos nuevos =====
+// Los dueños (dic): desde enero hay 6 módulos en dos zonas. La 1 (Saltillo, Escobedo y Apodaca) la lleva Dirección; la 2 (Guadalajara, Tlaquepaque y Querétaro), un auditor que hace lo mismo que ella
+// con sus 3 módulos y no ve los demás. Aquí está lo que es solo de eso: nombres de coordinadores, PIN por zona, «Preguntar a Dirección», las dos zonas en Hoy, su Configuración y el arranque paso a paso.
+const ZONA_NO = ['usr','mul','maq','valinst','gas','ini'];
+let coordNom = {}; // módulo -> cómo se llama su coordinador (config/coord_<módulo>); si no hay, como antes (FIRMANTES o su correo)
+function zonaConfig(snap){ let c = false; const nom = {};
+  snap.docs.forEach(d=>{ const x = d.data()||{}; if(x.tipo==='coordNombre' && x.nombre) nom[x.modulo] = x.nombre;
+    if(x.tipo==='sistemaNuevo' && x.modulo && esAdmin()){ if(!!sisNuevoLocal[x.modulo]!==!!x.on){ sisNuevoLocal[x.modulo] = !!x.on; c = true; } sisNuevoDesde[x.modulo] = x.desde||''; } });
+  coordNom = nom; if(c){ aplicarPermisosUI(); if(current==='home') renderHomeLuego(); } }
+// ---- PIN ----
+// El de Dirección sigue igual (config/pin_cero, que solo ella lee). El auditor tiene el suyo y se guarda revuelto (no se puede leer) en cada uno de sus módulos, para que también sirva en el celular de sus coordinadores.
+async function pinRevuelto(pin, sal){ const e = new TextEncoder(), k = await crypto.subtle.importKey('raw', e.encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const b = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:e.encode(sal), iterations:60000}, k, 256); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+async function pinDe(mod){ try{ const d = await db.collection('config').doc('pin_'+mod).get(); return d && d.exists ? d.data() : null; }catch(e){ return null; } }
+async function pinOk(pin){ pin = String(pin==null?'':pin).trim();
+  if(esDireccion()) return pin===String(await getPinCero());
+  const d = await pinDe(esAudZona() ? MODULOS[0].nombre : modulo());
+  if(d && d.h) return (await pinRevuelto(pin, d.sal))===d.h;
+  if(esAudZona()){ alert('Todavía no has puesto tu PIN.\n\nVe a ☰ Más → Configuración → «Mi PIN», ponlo y vuelve a intentar.'); return false; }
+  return pin===String(await getPinCero()); }
+const elPin = () => esAudZona() ? 'tu PIN' : esCoordinador() && miZona()===2 ? 'el PIN de tu auditor' : 'el PIN de Dirección';
+async function pinPoner(pin, mods){ for(const m of mods){ const sal = cryptoId(); await db.collection('config').doc('pin_'+m).set({modulo:m, tipo:'pin', sal, h:await pinRevuelto(pin, sal), por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()}); } }
+function pinMiAbrir(){ v360Ov('pin-ov', `<div style="font-size:20px;font-weight:900;padding:0 4px">🔒 Mi PIN</div><div style="margin:4px 4px 0;font-size:15.5px;line-height:1.4">Te lo pide la app cuando haces algo delicado en ${nModsM()}. No se lo des a los coordinadores.</div>
+    <input id="pin-a" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN nuevo (4 números o más)" style="margin-top:12px;font-size:18px"><input id="pin-b" type="password" inputmode="numeric" autocomplete="off" placeholder="Escríbelo otra vez" style="margin-top:8px;font-size:18px">
+    <button class="b3 b3f b3v" style="margin-top:12px" onclick="pinMiGuardar()">${ico3('ok',24,2.8)}<span>Guardar mi PIN</span></button>`, '#16994a'); setTimeout(()=>{ const e = document.getElementById('pin-a'); if(e) e.focus(); }, 60); }
+async function pinMiGuardar(){ const a = ((document.getElementById('pin-a')||{}).value||'').trim(), b = ((document.getElementById('pin-b')||{}).value||'').trim();
+  if(!/^\d{4,}$/.test(a)) return alert('El PIN lleva solo números, 4 o más.'); if(a!==b) return alert('Los dos no son iguales. Escríbelos otra vez.');
+  const ya = await pinDe(MODULOS[0].nombre); if(ya && ya.h){ const v = prompt('Escribe tu PIN de antes:'); if(v===null) return; if(!(await pinOk(v))) return alert('Ese no es tu PIN de antes. No se cambió nada.\n\nSi ya no te acuerdas, pídele a Dirección que lo quite en Usuarios.'); }
+  try{ await pinPoner(a, MODULOS.map(m=>m.nombre)); const o = document.getElementById('pin-ov'); if(o) o.remove(); toast('✅ Tu PIN quedó guardado'); _zonaPin = true; if(current==='conf') renderConf(); else if(current==='home') renderHome(); }catch(e){ alert('Error: '+e.message); } }
+let _zonaPin = null; // ¿el auditor ya tiene PIN?
+// ---- Usuarios ----
+const uuEsZona = m => /(^|,)_zona[12](,|$)/.test(String(m||''));
+function uuRevisa(rol, mod){ if(rol==='auditor_zona' && !uuEsZona(mod)) return 'Al auditor de zona escógele su zona (en la lista de módulos, hasta abajo).'; if(rol!=='auditor_zona' && uuEsZona(mod)) return 'La zona es solo para el auditor de zona. A los demás escógeles un módulo.'; return ''; }
+const uuPorZona = (rol, mod) => rol==='auditor_zona' || (rol==='coordinador' && mod==='Querétaro'); // la función de la nube no conoce el rol ni el módulo nuevos
+async function uuPonerZona(userId, rol, mod){ try{ await ponerPerfilZona(userId, rol, mod); }catch(e){ throw new Error(/function|schema cache|404/i.test(e.message||'') ? 'Falta pegar los permisos del auditor en Supabase (el archivo «v400-auditor-de-zona.sql»). Pégalos una vez y vuelve a intentar.' : e.message); } }
+async function uuCrearZona(email, pass, rol, mod){ await crearUsuario(email, pass, 'coordinador', null); const u = ((await listarUsuarios()).perfiles||[]).find(x=>String(x.email||'').toLowerCase()===email.toLowerCase());
+  if(!u) throw new Error('El usuario se creó, pero todavía no sale en la lista. Ábrela otra vez y ponle su rol.'); await uuPonerZona(u.user_id, rol, mod); }
+async function uuQuitarPin(lista){ if(!esDireccion()) return; const L = String(lista).split(',').filter(m=>MODULOS_TODOS.some(x=>x.nombre===m)); if(!L.length || !confirm('¿Quitar el PIN del auditor?\n\nLa app le va a pedir que ponga uno nuevo.')) return;
+  try{ for(const m of L) await db.collection('config').doc('pin_'+m).delete(); toast('✅ Listo. Que abra su Hoy y ponga uno nuevo.'); }catch(e){ alert('Error: '+e.message); } }
+// ---- Preguntar a Dirección ----
+// Docs piezasPrueba `preg_<hora>` tipo 'pregDir': modulo, texto, por, en, resp{t,por,en}, visto.
+let _preg = [];
+function pregTomar(docs){ _preg = docs.filter(d=>String(d.id).startsWith('preg_')).map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(b.en||'').localeCompare(a.en||'')); }
+async function pregCargar(){ try{ pregTomar((await db.collection('piezasPrueba').where('tipo','==','pregDir').get()).docs); }catch(e){} }
+const pregQuien = x => { const n = String(x||'').split('@')[0]; return n.charAt(0).toUpperCase()+n.slice(1); }, pregHora = f => new Date(f).toLocaleString('es-MX',{weekday:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+function pregSuelto(suelto){ if(!esDireccion()) return; const L = _preg.filter(x=>!x.resp); if(L.length) suelto('rojo', 'duda', 'Preguntas del auditor de zona: '+L.length, L.slice(0,2).map(x=>x.modulo+': '+String(x.texto).slice(0,70)).join(' · '), 'Contestar', 'pregAbrir()'); }
+let _pregMod = '';
+function pregNueva(mod, txt){ _pregMod = mod || (MODULOS.length===1 ? MODULOS[0].nombre : _pregMod);
+  const pinta = () => MODULOS.map(m=>`<button class="b3 ${_pregMod===m.nombre?'b3a':'b3s'}" style="padding:10px 14px 14px;font-weight:900;font-size:15.5px" onclick="_pregMod='${m.nombre}';document.getElementById('preg-m').innerHTML=pregMods()">${m.nombre}</button>`).join(''); window.pregMods = pinta;
+  v360Ov('preg-ov', `<div style="font-size:20px;font-weight:900;padding:0 4px">✈️ Preguntar a Dirección</div><div style="margin:4px 4px 0;font-size:15.5px;line-height:1.4">Le sale en su Hoy en rojo. Su respuesta te llega aquí, en tu Hoy.</div>
+    <div style="font-weight:900;font-size:16px;margin:14px 4px 8px">¿De qué módulo?</div><div id="preg-m" style="display:flex;flex-wrap:wrap;gap:8px">${pinta()}</div>
+    <textarea id="preg-t" rows="5" style="width:100%;margin-top:12px;font:inherit;font-size:16.5px;line-height:1.4;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)" placeholder="Ej. Faltaron 12 jaladeras en la auditoría. ¿Se cobran?">${herrEsc(txt||'')}</textarea>
+    <button class="b3 b3f b3a" style="margin-top:10px" onclick="pregEnviar()">${ico3('envio',24,2.4)}<span>Mandar a Dirección</span></button>`, '#2f63e6'); }
+async function pregEnviar(){ const t = ((document.getElementById('preg-t')||{}).value||'').trim(); if(!_pregMod) return alert('Escoge de qué módulo es.'); if(t.length<3) return alert('Escribe tu pregunta.');
+  try{ await db.collection('piezasPrueba').doc('preg_'+Date.now()).set({tipo:'pregDir', modulo:_pregMod, texto:t, por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()}); const o = document.getElementById('preg-ov'); if(o) o.remove(); await pregCargar(); toast('✈️ Se mandó a Dirección'); if(current==='home') renderHome(); }catch(e){ alert('Error: '+e.message); } }
+function pregMiasHtml(){ if(!esAudZona() || _dirSel) return ''; const hace10 = new Date(Date.now()-10*864e5).toISOString(), L = _preg.filter(x=>!x.visto && (x.en||'')>hace10).slice(0,6); if(!L.length) return '';
+  return `<section class="hg"><div class="hst">Lo que le preguntaste a Dirección</div>${L.map(x=>`<div style="background:var(--card);border:2px solid ${x.resp?'#16994a':'var(--line)'};border-radius:16px;padding:12px 14px;margin-bottom:10px;font-size:15.5px;line-height:1.4"><b>${x.modulo}:</b> ${herrEsc(x.texto)}
+    ${x.resp?`<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#dcfce7;color:#14532d;font-weight:700;white-space:pre-wrap">${herrEsc(x.resp.t)}</div><button class="b3 b3v" style="margin-top:9px;padding:9px 16px 13px;font-weight:900;font-size:15px" onclick="pregVisto('${x.id}')">Enterado</button>`:`<div class="hint" style="margin:5px 0 0;font-size:14px">Todavía no contesta. Lo mandaste el ${pregHora(x.en)}</div>`}</div>`).join('')}</section>`; }
+async function pregVisto(id){ try{ await db.collection('piezasPrueba').doc(id).update({visto:new Date().toISOString()}); await pregCargar(); renderHome(); }catch(e){ alert('Error: '+e.message); } }
+function pregAbrir(){ if(!esDireccion()) return; const L = _preg.filter(x=>!x.resp).slice().reverse(); if(!L.length){ const o = document.getElementById('preg-ov'); if(o) o.remove(); return toast('Ya contestaste todas'); }
+  v360Ov('preg-ov', `<div style="font-size:20px;font-weight:900;padding:0 4px">Preguntas del auditor de zona</div>${L.map(x=>`<div style="background:var(--card);border:2px solid var(--line);border-radius:16px;padding:13px 14px;margin-top:12px"><div style="font-weight:900;font-size:17px">${x.modulo}</div><div class="hint" style="margin:0;font-size:14px">${herrEsc(pregQuien(x.por))}, ${pregHora(x.en)}</div><div style="font-size:16.5px;line-height:1.4;margin-top:6px;white-space:pre-wrap">${herrEsc(x.texto)}</div>
+    <textarea id="pr-${x.id}" rows="2" style="width:100%;margin-top:10px;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)" placeholder="Tu respuesta"></textarea><button class="b3 b3f b3v" style="margin-top:8px" onclick="pregContestar('${x.id}')">${ico3('ok',24,2.8)}<span>Contestar</span></button></div>`).join('')}`, '#dc1f2e'); }
+async function pregContestar(id){ if(!esDireccion()) return; const t = ((document.getElementById('pr-'+id)||{}).value||'').trim(); if(!t) return alert('Escribe tu respuesta.');
+  try{ await db.collection('piezasPrueba').doc(id).update({resp:{t, por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()}}); await pregCargar(); toast('✅ Le llega en su Hoy'); pregAbrir(); if(current==='home') renderHomeDir(); }catch(e){ alert('Error: '+e.message); } }
+// ---- Las dos zonas en el Hoy de Dirección ----
+function dirZonaPon(z){ if(!esDireccion()) return; _dirZona = z; _dirSel = ''; ALM = ZONAS[z].alm; herrCache = null; renderHomeDir(); window.scrollTo(0,0); }
+const zonaQuien = z => { const v = (_dirVers||[]).filter(x=>x.rol==='auditor_zona' && x.modulo==='_zona'+z).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0]; return v ? pregQuien(v.email||v.id) : ''; };
+function zonaArribaHtml(){ if(!esDireccion() || _dirZona===1) return ''; const q = zonaQuien(_dirZona);
+  return `<div style="background:#4c1d95;color:#fff;border-radius:18px;padding:14px 16px 18px;margin:0 0 20px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)"><div style="font-size:18px;font-weight:900">Estás viendo la ${ZONAS[_dirZona].n}</div><div style="font-size:15px;margin-top:2px;line-height:1.35">${q?'La lleva '+herrEsc(q)+'. Aquí ves lo mismo que le sale en su celular.':'Todavía no tiene auditor.'}</div><button class="b3 b3s" style="margin-top:11px;padding:10px 16px 14px;font-weight:900;font-size:15.5px" onclick="dirZonaPon(1)">‹ Volver a mi zona</button></div>`; }
+function zonaAbajoHtml(modsT, MS){
+  if(esAudZona()){ if(_zonaPin===null) pinDe(MODULOS[0].nombre).then(d=>{ _zonaPin = !!(d && d.h); if(!_zonaPin && current==='home' && enDirModo()) renderHomeDir(); });
+    const L = MODULOS.filter(m=>!sisNuevoMod(m.nombre) || arrReciente(m.nombre)), fila = (t, s, js) => `<button onclick="${js}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font:inherit;padding:12px 14px;margin-top:9px;cursor:pointer"><span style="flex:1"><b style="font-size:17px">${t}</b><span style="display:block;font-size:14px;margin-top:1px">${s}</span></span>${ico3('ir',18,3)}</button>`;
+    return (_zonaPin===false ? `<div style="background:#dc1f2e;color:#fff;border-radius:18px;padding:14px 16px 18px;margin:0 0 20px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)"><div style="font-size:18px;font-weight:900">Pon tu PIN</div><div style="font-size:15px;margin-top:2px;line-height:1.35">Lo ocupas para usar un conteo, cambiar fechas o corregir. Solo tú lo sabes.</div><button class="b3 b3s" style="margin-top:11px;padding:10px 16px 14px;font-weight:900;font-size:15.5px" onclick="pinMiAbrir()">Poner mi PIN</button></div>` : '')
+      + (L.length ? `<div style="background:#6d28d9;color:#fff;border-radius:18px;padding:14px 16px 18px;margin:0 0 20px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)"><div style="font-size:18px;font-weight:900">Arrancar un módulo</div><div style="font-size:15px;margin-top:2px;line-height:1.35">Son 7 pasos. La app te lleva uno por uno.</div>${L.map(m=>fila(m.nombre, sisNuevoMod(m.nombre)?'Ya empezaste: sigue donde te quedaste':'Todavía no arranca', `arrAbrir('${m.nombre}')`)).join('')}</div>` : ''); }
+  if(!esDireccion() || _dirZona!==1) return ''; const Z = modsT.filter(m=>zonaDe(m.nombre)===2), q = zonaQuien(2); if(!Z.length && !q) return '';
+  const n = k => Z.reduce((t,m)=>t+((MS[m.nombre]||{}).w||[]).filter(y=>y.k===k).length, 0), R = n('rojo'), N = n('nar');
+  return `<button onclick="dirZonaPon(2)" style="display:block;width:100%;text-align:left;border:0;cursor:pointer;font:inherit;background:#4c1d95;color:#fff;border-radius:18px;padding:14px 16px 18px;margin:0 0 20px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)"><span style="display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:18px">Zona 2${q?': '+herrEsc(q):''}</b>${ico3('ir',20,3)}</span><span style="display:block;font-size:15px;margin-top:2px;line-height:1.35">${R||N?[R?R+' por decidir':'', N?N+(N===1?' cosa no va fluyendo':' cosas no van fluyendo'):''].filter(Boolean).join(' y '):Z.length?'Todo va al día':'Todavía no arranca ningún módulo'}</span>
+    <span style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">${ZONAS[2].mods.map(m=>{ const on = Z.some(z=>z.nombre===m), w = ((MS[m]||{}).w||[]).length; return `<span style="background:rgba(255,255,255,.18);border-radius:999px;padding:5px 12px;font-weight:800;font-size:14.5px">${m}: ${on?(w||'al día'):'sin arrancar'}</span>`; }).join('')}</span></button>`; }
+// ---- Configuración del auditor ----
+function renderConfZona(){ const fila = (t, s, js) => repFilaHtml({t, s, js}), grp = (ic, t, c, filas) => `<div class="card" style="padding:10px 14px 4px;border:2px solid ${c};background:linear-gradient(0deg,${c}14,${c}14),var(--card)"><div style="font-weight:900;font-size:16px;color:${c};padding-bottom:6px">${ic} ${t}</div>${filas}</div>`;
+  $('#main').innerHTML = `<div class="card" style="padding:12px"><div style="font-size:18px;font-weight:900">⚙️ Configuración</div><p class="hint" style="margin:2px 0 0">De tu zona: ${MODULOS.map(m=>m.nombre).join(', ')}. Usuarios, valores y lo de los 6 módulos lo maneja Dirección.</p></div>
+    ${grp('🔒','Seguridad','#b91c1c', fila('Mi PIN','ponerlo o cambiarlo','pinMiAbrir()'))}
+    ${grp('🚀','Módulos','#7c3aed', fila('Arrancar un módulo','los 7 pasos',"arrAbrir('')"))}
+    ${grp('📚','Consulta','#0891b2', fila('Artículos y colores','lista',"irA('cat')") + fila('Despiece','piezas por modelo',"irA('desp')") + fila('Stock mínimo','avisos de poco material',"minVals=null;irA('min')"))}
+    ${grp('🔍','Revisar','#7c3aed', fila('Revisar duplicados','capturas guardadas dos veces',"dupMod='';irA('dup')"))}
+    ${grp('💾','Respaldo','#16a34a', fila('Descargar respaldo','lo de tu zona en un archivo','exportarRespaldo()'))}`; }
+// ---- Arrancar un módulo, paso a paso ----
+// Junta en una pantalla lo que ya existía (usuario, Paso 0, conteo inicial, acta de entrega y el primer día). La app pone las palomitas sola, viendo lo que ya se hizo. No mueve nada.
+const ARR_DESDE = '2027-01-01'; // los que arrancaron antes ya no salen
+let arrMod = '', _arr = null, _arrCarg = 0;
+const arrReciente = m => !!sisNuevoMod(m) && String(sisNuevoDesde[m] || ((sisNuevo||{}).modulos||{})[m] || '') >= ARR_DESDE && !(_arrListo[m]);
+const arrSinConteo = m => arrReciente(m) && !((resetMap||{})[m] > sumarDiasISO(String(sisNuevoDesde[m] || ((sisNuevo||{}).modulos||{})[m] || '').slice(0,10), -1)); // ya prendió el sistema nuevo y todavía no cuenta
+let _arrListo = (()=>{ try{ return JSON.parse(localStorage.getItem('am_arrListo')||'{}'); }catch(e){ return {}; } })();
+function arrAbrir(mod){ if(!esAdmin()) return; if(mod) arrMod = mod; _arr = null; if(enDirModo()===false) dirModo = true; renderModBar(); ajustarNavSticky(); setView('arr'); window.scrollTo(0,0); }
+async function arrCargar(mod){ const q = (c, f, v) => db.collection(c).where(f,'==',v).get().then(s=>s.docs.map(d=>({id:d.id, ...d.data()}))).catch(()=>[]);
+  const [V, A, P, C, R] = await Promise.all([q('versiones','modulo',mod), q('auditorias','modulo',mod), q('piezasPrueba','modulo',mod), q('cierres','modulo',mod), db.collection('resets').doc(mod).get().catch(()=>null)]);
+  let U = []; try{ U = await perfilesDeModulo(mod); }catch(e){}
+  const on = sisNuevoMod(mod), desde = String(sisNuevoDesde[mod] || ((sisNuevo||{}).modulos||{})[mod] || ''), d0 = desde ? sumarDiasISO(desde.slice(0,10), -1) : '9999', ver = V.filter(v=>v.rol==='coordinador').sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0];
+  const rs = R && R.exists ? R.data() : null, ini = on && rs && rs.porConteo ? rs : null, cont = A.filter(a=>a.conteoInicial && (a.fecha||'')>=d0).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0], acta = ini ? P.find(x=>x.tipo==='actaEntrega' && x.auditoriaId===ini.porConteo) : null, dI = ini ? diaLocal(ini.fecha) : '9999';
+  const dia = {hoja:P.some(x=>x.tipo==='hojaDia' && x.firma && x.dia>dI), cierre:C.some(x=>!x.tipo && (x.dia||'')>dI), corte:P.some(x=>x.tipo==='dia' && x.hojaCoord && x.fecha>dI)};
+  return {mod, on, usr:U[0] || (ver && ver.email) || '', ver, cont, ini, acta, dia}; }
+function renderArr(){ current = 'arr'; document.querySelectorAll('#nav button[data-v]').forEach(b=>b.classList.toggle('active', b.dataset.v==='mas'));
+  const L = MODULOS.filter(m=>!sisNuevoMod(m.nombre) || arrReciente(m.nombre)); if(!L.some(m=>m.nombre===arrMod)) arrMod = L.length===1 ? L[0].nombre : '';
+  const cab = `<div class="card" style="padding:14px"><div style="font-size:21px;font-weight:900">Arrancar un módulo</div><div style="font-size:15.5px;line-height:1.4;margin-top:3px">Hazlo en orden. La app pone la palomita sola cuando cada paso queda hecho.</div>${L.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${L.map(m=>`<button onclick="arrAbrir('${m.nombre}')" style="border:3px solid ${m.color};border-radius:999px;padding:8px 16px;font:inherit;font-weight:900;font-size:16px;cursor:pointer;${m.nombre===arrMod?`background:${m.color};color:#fff`:'background:var(--card);color:var(--ink)'}">${m.nombre}</button>`).join('')}</div>`:'<div style="margin-top:12px;font-weight:800;font-size:16px;color:#16a34a">✅ Todos tus módulos ya arrancaron.</div>'}</div>`;
+  if(!arrMod){ $('#main').innerHTML = cab; return; }
+  if(!_arr || _arr.mod!==arrMod){ $('#main').innerHTML = cab+'<div class="card">Revisando en qué paso va…</div>'; const m = arrMod; arrCargar(m).then(x=>{ _arr = x; if(current==='arr' && arrMod===m) renderArr(); }).catch(e=>{ $('#main').innerHTML = cab+`<div class="card">No se pudo revisar: ${herrEsc(e.message)}</div>`; }); return; }
+  const a = _arr, M = MODULOS.find(m=>m.nombre===arrMod), nom = coordNom[arrMod]||'', f = x => new Date(x).toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short'}), bt = (c, i, t, s, js) => `<button class="b3 b3f ${c}" style="margin-top:10px;font-size:16.5px" onclick="${js}">${ico3(i,26,2.5)}<span>${t}${s?`<small style="font-size:13.5px">${s}</small>`:''}</span></button>`;
+  const P = [
+    {t:'Su usuario y su nombre', ok:!!(a.usr && nom), hecho:`${herrEsc(nom)}, ${herrEsc(a.usr)}`, d:'Con su usuario entra a la app, y su nombre sale en las hojas que firma.',
+      b:`<label style="display:block;font-weight:900;font-size:16px;margin-top:12px">¿Cómo se llama el coordinador?</label><div style="display:flex;gap:8px;margin-top:6px"><input id="arr-nom" value="${herrEsc(nom)}" placeholder="Nombre" style="flex:1;font-size:17px"><button class="b3 b3v" style="padding:9px 16px 13px;font-weight:900;font-size:16px" onclick="arrNombre()">Guardar</button></div>${nom?'<div style="margin-top:6px;font-weight:800;color:#16a34a">✅ Nombre guardado</div>':''}
+        ${a.usr ? `<div style="margin-top:10px;font-weight:800;color:#16a34a">✅ Usuario: ${herrEsc(a.usr)}</div>` : esDireccion() ? bt('b3a','ed','Crear su usuario','Correo, contraseña, «Coordinador» y este módulo',`arrUsuario('${arrMod}')`) : bt('b3a','envio','Pedirle el usuario a Dirección','Ella lo crea y te avisa',`pregNueva('${arrMod}','Créame el usuario del coordinador de ${arrMod}. Se llama ${nom||'____'} y su correo es ____')`)}`},
+    {t:'Que abra la app en su celular', ok:!!a.ver, hecho:a.ver?`La abrió el ${f(a.ver.fecha)}`:'', d:'Mándale la liga. Entra con su correo y su contraseña, y toca «Instalar».', b:bt('b3a','envio','Mandarle la liga','Por WhatsApp o como quieras','arrLiga()')+bt('b3s','reloj','Ya la abrió, revisar otra vez','',`arrAbrir('${arrMod}')`)},
+    {t:'Paso 0: lo que está apartado', ok:a.on, hecho:'El sistema nuevo ya está prendido', d:'Antes de contar: ¿hay material apartado para una instalación? Si no hay, solo toca «Guardar». Con esto el módulo entra al sistema nuevo.', b:bt('b3a','lista','Abrir el Paso 0','',`entrarModulo('${arrMod}','home').then(()=>abrirPaso0())`)},
+    {t:'Contar todo el módulo', ok:!!(a.cont || a.ini), hecho:a.cont?`Contado el ${f(a.cont.fecha)}`:'', d:'Con el taller parado y junto con el coordinador. Hojas completas, herrajes, piezas cortadas, muebles armados y retazos con su medida. Si paras, sigues donde te quedaste.', b:bt('b3a','lupa','Empezar a contar','Conteo inicial',`entrarModulo('${arrMod}','home').then(()=>audConteoDir())`)},
+    {t:'Usarlo como punto de partida', ok:!!a.ini, hecho:a.ini?`Empieza desde el ${f(a.ini.fecha)}`:'', d:'Revisa el conteo. Al aceptarlo, el módulo queda exactamente con lo que contaste. Pide tu PIN.', b:bt('b3v','ok','Revisar y usar este conteo','«✅ Usar como stock inicial»',`histTab='aud';entrarModulo('${arrMod}','hist')`)},
+    {t:'El coordinador firma lo que recibe', ok:!!(a.acta && a.acta.firma), hecho:a.acta && a.acta.firma?`Firmó el ${f(a.acta.firma.en||a.acta.fecha)}`:'', d:`${nom||'El coordinador'} abre la app, revisa el Acta de entrega y la firma. Mientras no firme, no puede capturar.`, b:bt('b3a','envio','Avisarle que firme','Le sale en la pantalla',`avisoComponer('${arrMod}','','Abre la app, revisa el Acta de entrega con lo que hay en ${arrMod} y fírmala.')`)},
+    {t:'Su primer día', ok:a.dia.hoja && a.dia.cierre && a.dia.corte, hecho:'Ya hizo todo lo del día', d:'Es el día siguiente del conteo. Quédate con él: en la mañana firma la hoja del día; en la tarde hace el cierre y la hoja de corte.', b:`<div style="margin-top:10px;font-size:16.5px;line-height:1.9;font-weight:800">${[['hoja','Hoja del día firmada'],['cierre','Cierre del turno'],['corte','Hoja de corte']].map(([k,t])=>`<div style="color:${a.dia[k]?'#16a34a':'var(--ink)'}">${a.dia[k]?'✅':'⬜'} ${t}</div>`).join('')}</div>`+bt('b3s','reloj','Revisar otra vez','',`arrAbrir('${arrMod}')`)}];
+  const n = P.filter(x=>x.ok).length, ya = P.findIndex(x=>!x.ok);
+  $('#main').innerHTML = cab + `<div style="background:${M.color};color:#fff;border-radius:18px;padding:14px 16px 18px;margin:0 0 14px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)"><div style="font-size:20px;font-weight:900">${arrMod}: ${ya<0?'ya está trabajando':`vas en el paso ${ya+1} de ${P.length}`}</div><div style="height:12px;border-radius:99px;background:rgba(255,255,255,.3);margin-top:10px;overflow:hidden"><div style="height:100%;width:${Math.round(n/P.length*100)}%;background:#fff;border-radius:99px"></div></div></div>
+    ${P.map((x,i)=>{ const aq = i===ya; return `<div style="background:var(--card);border:${aq?'3px solid '+M.color:'2px solid var(--line)'};border-radius:18px;padding:13px 14px;margin-bottom:10px;${!x.ok && !aq?'opacity:.62':''}"><div style="display:flex;gap:12px;align-items:center"><span style="flex:none;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px;color:#fff;background:${x.ok?'#16994a':aq?M.color:'#8a93a8'}">${x.ok?ico3('ok',22,3.4):i+1}</span><div style="flex:1;min-width:0"><div style="font-weight:900;font-size:17.5px;line-height:1.2">${x.t}</div>${x.ok && x.hecho?`<div style="color:#16a34a;font-weight:700;font-size:14.5px;margin-top:2px;overflow-wrap:anywhere">${x.hecho}</div>`:''}</div></div>${aq?`<div style="font-size:16px;line-height:1.45;margin-top:10px">${x.d}</div>${x.b}`:''}</div>`; }).join('')}
+    ${ya<0?`<button class="b3 b3f b3v" style="margin-bottom:12px" onclick="arrListo('${arrMod}')">${ico3('ok',26,2.8)}<span>Listo, ya no enseñar ${arrMod} aquí</span></button>`:''}`; }
+async function arrNombre(){ const n = ((document.getElementById('arr-nom')||{}).value||'').trim(); if(n.length<2) return alert('Escribe su nombre.');
+  try{ await db.collection('config').doc('coord_'+arrMod).set({modulo:arrMod, tipo:'coordNombre', nombre:n, por:getCurrentUserEmail?getCurrentUserEmail():'', en:new Date().toISOString()}); coordNom[arrMod] = n; toast('✅ Nombre guardado'); arrAbrir(arrMod); }catch(e){ alert('Error: '+e.message); } }
+function arrUsuario(mod){ irA('usr'); let k = 0; const t = setInterval(()=>{ const r = document.getElementById('uu-rol'), m = document.getElementById('uu-modulo'); if(r && m){ r.value = 'coordinador'; m.value = mod; clearInterval(t); } else if(++k>40) clearInterval(t); }, 150); }
+async function arrLiga(){ const u = location.origin+location.pathname.replace(/index\.html$/,''), t = `Esta es la app de Closets Vera. Ábrela en tu celular, entra con tu correo y tu contraseña, y toca «Instalar»:\n${u}`;
+  try{ if(navigator.share) return await navigator.share({text:t}); }catch(e){ if(e && e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(t); toast('📋 Copiado: pégalo en el mensaje'); }catch(e){ prompt('Copia esta liga:', u); } }
+function arrListo(mod){ _arrListo[mod] = 1; try{ localStorage.setItem('am_arrListo', JSON.stringify(_arrListo)); }catch(e){} arrMod = ''; volverDireccion(); }
+pregEnviar = unaSolaVez('pregEnviar', pregEnviar); pregContestar = unaSolaVez('pregContestar', pregContestar); pinMiGuardar = unaSolaVez('pinMiGuardar', pinMiGuardar); arrNombre = unaSolaVez('arrNombre', arrNombre);

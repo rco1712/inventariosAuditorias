@@ -4,6 +4,22 @@ Cada versión que se sube va aquí, **la más nueva arriba**. Formato: `## vNNN 
 Al hacer un cambio: agrega su sección en el mismo PR (y actualiza `CLAUDE.md` si cambia cómo funciona algo).
 Las versiones anteriores a este archivo se reconstruyeron del historial de git.
 
+## v400 — ene-2027
+
+Los dueños (dic): desde enero hay **6 módulos en dos zonas**. La 1 (Saltillo, Escobedo, Apodaca) la lleva Dirección; la 2 (Guadalajara, Tlaquepaque, Querétaro), un **auditor de zona**. Nada cambia en los números ni en las pantallas de los 3
+módulos que ya trabajan (0 diferencias en inventario y piezas contra la v399).
+
+- **Módulo Querétaro** (`MODULOS_TODOS`).
+- **Rol «Auditor de zona»** (`auditor_zona`, `esAudZona`): hace lo mismo que Dirección con los módulos de su zona y no ve los demás. Lo limita la nube (`sql/v400-auditor-de-zona.sql`, se pega una vez en Supabase; probado en una base local); la app recorta
+  `MODULOS` al entrar. No ve Usuarios, zona peligrosa, multas, maquinaria, gasolina ni valores. Su almacén de herramienta es aparte (`ALM`, `__almacen2`).
+- **Su PIN** (`pinOk`, `config/pin_<módulo>`, revuelto): también sirve en el celular de sus coordinadores. Al cambiar el de Dirección, ahora también vale en los celulares de su zona (antes ahí seguía el de fábrica).
+- **✈️ Preguntar a Dirección** (`preg_…`): la duda del auditor sale en rojo en el Hoy de Dirección y la respuesta le llega al suyo.
+- **Las dos zonas en Hoy** (`_dirZona`): Dirección ve la suya y abajo un resumen de la zona 2; al tocarlo ve lo mismo que el auditor.
+- **🚀 Arrancar un módulo** (`arrAbrir`): los 7 pasos con palomitas automáticas. Solo junta pantallas que ya existían.
+- **Nombre del coordinador** (`config/coord_<módulo>`): el que sale en sus actas; se pone en el paso 1.
+- **Hoja de corte del día del conteo inicial** (`hcCorteTrasConteo`): si ese día se cortó después de contar, ya se puede pasar. Antes Dirección veía «Falta la hoja de corte» y la pantalla no dejaba.
+- Los textos «los 5 módulos» ahora dicen los que ve cada quien (`nMods`).
+
 ## v399 — 1-ene-2027
 
 Dirección, 30-dic: «quiero que los movimientos dentro de la app sean los adecuados y no cambiar lo que ya tenemos, haz un análisis». Se revisaron los 9,502 movimientos de diciembre: instalaciones, entradas,

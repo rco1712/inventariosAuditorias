@@ -12,11 +12,11 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 ## 1. Qué es
 
 - **AuditoriaModulos**: PWA de inventario, despiece, instalaciones, auditorías y herramienta de **Closets Vera**.
-- 5 módulos: Saltillo, Escobedo, Apodaca, Guadalajara y Tlaquepaque. La usan a diario Escobedo, Apodaca y Saltillo.
+- 6 módulos en dos zonas (v400, `ZONAS`): 1 = Saltillo, Escobedo y Apodaca (Dirección; la usan a diario) · 2 = Guadalajara, Tlaquepaque y Querétaro (auditor de zona; arrancan en enero).
 - En vivo: `https://rco1712.github.io/inventariosAuditorias/` (GitHub Pages, se publica al fusionar a `main`).
   Repo: `rco1712/inventariosAuditorias` (**público**). Nube: Supabase.
 - Roles (tabla `perfiles`): **admin = Dirección** ve y corrige todo; **coordinador** solo su módulo;
-  **supervisor** solo lectura. Dirección también hace de **auditor**. En diciembre se planea un rol de auditor de zona.
+  **supervisor** solo lectura. Dirección también hace de **auditor**. **auditor_zona** (v400) = Dirección, pero solo de su zona.
 - El usuario que pide los cambios es **Dirección**. Hay que responderle en español, de forma breve y con ejemplos en imágenes.
   No está físicamente en los módulos: supervisa desde la app.
 
@@ -106,6 +106,14 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
   Si `cfg_<módulo>` no está en el celular, `hcCfgDe` lo busca en la nube (`buscarRemotos`) y reintenta cada minuto.
 
 ## 5. Flujos importantes y sus reglas
+
+- **Auditor de zona y zonas** (v400, sección «v400 · Auditor de zona y módulos nuevos»). `esAdmin()` = manda en lo que ve (Dirección o auditor de zona); `esDireccion()` = solo Dirección. Lo que solo ella hace va con `esDireccion()` y su pantalla en `ZONA_NO`.
+  - La nube lo limita (`sql/v400-auditor-de-zona.sql`): `perfiles.modulo` lleva la lista `Guadalajara,Tlaquepaque,Querétaro,_zona2,__almacen2` (`zonaPerfilTxt`). **Todo lo que escriba debe llevar `modulo` de esa lista**, o se queda «por sincronizar»: lo de toda la zona va con
+    `modGlobal()` y `docZona(id)`; nunca `_global`. Prueba: `fakeboot.js` con rol `auditor_zona` junta en `__rls` lo que escribe fuera.
+  - `MODULOS` = los que ve la cuenta; `MODULOS_TODOS` = los 6 (a quién se manda o de quién llegó). `ALM` cambia con la zona; un regreso va al almacén de la zona del módulo (`almDe`).
+  - PIN: compara siempre con `await pinOk(pin)` y pide con `elPin()`; nunca leas `getPinCero()` directo.
+  - Hoy de Dirección enseña una zona (`_dirZona`); `chk` se arma para todas.
+  - Arranque (`renderArr`): los pasos se leen de los datos (`arrCargar`). Si cambia el arranque de un módulo, cambia su paso.
 
 - **Pestañas de Dirección (v358): 🏠 Hoy · 📋 Auditoría · 📊 Reportes · ☰ Más.** Hoy = `renderHomeDir` (Tu día + 🌙 respaldo); al módulo
   se entra tocándolo en el clóset → «Entrar a …» (v389). Dentro de un módulo del sistema nuevo, `renderHomeModDir`: «📍 Módulo hoy» (`_dirChk`/`_dirMS`), diferencias cerradas
@@ -412,6 +420,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 | `v399 · Salió de un módulo` | Salidas entre módulos que no llegaron igual (`salMod*`) |
 | `v397 · ¿Por qué no cuadra?` | Material cortado sin explicar, puertas cortadas sin instalar y frases de los avisos (`pzc*`, `DIR_EXP`) |
 | `v363 · Te recomiendo` | Recomendación en mermas, piezas sin explicar y herrajes (`recMerma`, `recSx`, `recHerr`) |
+| `v400 · Auditor de zona y módulos nuevos` | Zonas, PIN, preguntas a Dirección, arranque de un módulo (`zona*`, `pin*`, `preg*`, `arr*`) |
 | `v360 · Cierre y hoja de corte al día` | Celular al día, «¿Hiciste el cierre…?», hoja de corte completa y las correcciones de Dirección (`dirCorr*`, `audTarde*`) |
 
 ## 7. Cómo probar (Playwright, fuera del repo)
@@ -452,7 +461,7 @@ Historial de cambios: **`CHANGELOG.md`**. Todo está en español porque la app y
 - **Piezas y cortado, etapas 2 y 3 (propuestas 2-dic, pendientes):** 2 · conteo diario de 3 piezas al azar en la hoja del día y lista de
   retazos para escoger el usado (lo pidió Chino, Escobedo); 3 · el cortado se calcula de las piezas (una sola cuenta) cuando 1 y 2 lleven
   2 semanas sin diferencias. Visto: el retazo del inventario de piezas está en negativo en varios colores (retazos que no se anotan).
-- Rol de auditor de zona y módulo Querétaro (diciembre). Conteo inicial nuevo de Saltillo.
+- Hecho en v400: rol de auditor de zona y módulo Querétaro. Falta arrancar Guadalajara, Tlaquepaque y Querétaro.
 - Ideas en evaluación para cortadores que no registran retazos ni recortes:
   - candado de merma (más de 12% y más de 0.75 hoja → registrar en 🧩 Sobrantes o foto);
   - conteo diario aleatorio de 3 piezas.

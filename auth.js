@@ -87,6 +87,10 @@ export function crearUsuario(email, password, rol, modulo){ return llamarAdminUs
 export function actualizarPerfilUsuario(user_id, rol, modulo){ return llamarAdminUsuarios({ accion: 'actualizar_perfil', user_id, rol, modulo }); }
 export function cambiarPasswordUsuario(user_id, password){ return llamarAdminUsuarios({ accion: 'cambiar_password', user_id, password }); }
 export function eliminarUsuario(user_id){ return llamarAdminUsuarios({ accion: 'eliminar', user_id }); }
+// v400: nombrar al auditor de zona (o un coordinador de un módulo nuevo). La función de la base revisa que quien llama sea Dirección (sql/v400-auditor-de-zona.sql).
+export async function ponerPerfilZona(user_id, rol, modulo){ const sb = getSupabase(); if (!sb) throw new Error('Supabase no está configurado.'); const { error } = await sb.rpc('am_poner_perfil', { p_user: user_id, p_rol: rol, p_modulo: modulo || '' }); if (error) throw new Error(error.message || 'No se pudo guardar.'); }
+// Correos de los coordinadores de un módulo (para saber si su usuario ya está creado).
+export async function perfilesDeModulo(modulo){ const sb = getSupabase(); if (!sb) return []; const { data, error } = await sb.from('perfiles').select('email').eq('rol', 'coordinador').eq('modulo', modulo); if (error) throw error; return (data || []).map(x => x.email).filter(Boolean); }
 
 export function onAuthChange(cb){
   if (!supabaseReady) return () => {};
